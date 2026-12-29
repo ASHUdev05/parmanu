@@ -5,16 +5,16 @@ The native compiler is an experimental Windows x64 developer build. [Examples](.
 | Area | Working subset | Remaining work |
 | --- | --- | --- |
 | Native bootstrap | Direct x64 PE output, single-file build and check, byte-identical self-rebuild | Other targets, optimization pipeline, debug information |
-| Values | Signed 64-bit int, bool, UTF-8 string, char, arithmetic, comparisons, simple bindings | Additional integer widths, floats, general conversions |
-| Control | Conditions, condition loops, ranges, scalar switch and switch expressions, break and continue | Full patterns and exhaustive enum analysis |
-| Functions | Typed arguments, final expressions, expression bodies, pairs, explicit and inferred one-parameter generic specialization | General constraints, higher-order functions, general closure capture |
+| Values | Signed 64-bit int, basic f64, bool, UTF-8 string, char, arithmetic, comparisons, simple bindings | Additional integer widths, general conversions, full floating-point formatting |
+| Control | Conditions, C-style and condition loops, ranges, scalar switch and switch expressions, break and continue | Nested patterns and multiple payload fields |
+| Functions | Named scalar arguments and literal defaults, typed arguments, final expressions, expression bodies, pairs, explicit and inferred one-parameter generic specialization | General constraints, higher-order functions, general closure capture |
 | Safety | Definite initialization by syntax, immutable bindings, scalar inout, scoped object arguments and explicit consuming calls | Control-flow loan analysis, reference returns, full move paths, resource types and safety proof |
-| Objects | Primary constructors, scalar fields, methods, one base with prefix forwarding, virtual overrides, interface checks and dispatch | General constructor bodies, object return values, nested owned fields, complete visibility rules |
-| Errors | Optional scalar results, Some, None, if let, lazy fallback, one payload-free checked error per function, propagation and typed catches | Multiple checked variants, payloads, general error interfaces |
+| Objects | Primary constructors, explicit straight-line initializers, structs, scalar fields, methods, one base with prefix forwarding, virtual overrides, interface checks and dispatch | General constructor bodies, object return values, nested owned fields, complete visibility rules |
+| Errors | Optional scalar results, Some, None, if let, lazy fallback, multiple payload-free checked errors, propagation and typed catches | Error payloads, general error interfaces |
 | Cleanup | Local list storage, reverse scope cleanup, defer and errdefer for procedure calls | General deterministic destructors and complete capture analysis |
-| Collections | Fixed scalar arrays, growing scalar lists, iteration, where, select, sum, count, any, all, none, first, last and toList | Maps, sets, general iterators, sorting, grouping, joins, general array views |
+| Collections | Fixed scalar arrays and constant-bound slices, growing scalar lists, linear maps and sets, iteration, where, select, sum, count, any, all, none, first, last and toList | Hashed collections, general iterators, sorting, grouping, joins, general array views |
 | Tooling | UTF-8 PowerShell wrapper, directory modules, explicit Git installs, vendored checksum verification, basic HTML docs | Transitive solver, robust syntax-aware module compilation, integrated formatting, linting, LSP, full doc validation |
-| Systems | Standalone executable and small Win32 runtime | Concurrency, native FFI, custom allocators, compile-time execution and broader standard library |
+| Systems | Standalone executable, built-in tests, integer constants, limited recursive comptime functions and a small Win32 runtime | Concurrency, native FFI, custom allocators, general compile-time execution and broader standard library |
 
 ## Unicode contract
 

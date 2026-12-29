@@ -9,7 +9,14 @@ These instructions cover the entire repository. Start with README.md and read th
 - Document any proposed incompatible change and its migration impact before implementing it. Flag conflicts between specifications. Keep examples and diagnostics consistent with accepted changes.
 - Preserve the user's work. Keep changes scoped to the requested phase. Do not create a compiler scaffold during a documentation-only task.
 
+## Git workflow
+
+- Commit every new feature separately, including its focused tests and matching documentation. Use imperative summaries. Review staged changes, exclude tools and build outputs, preserve unrelated work, and never embed credentials.
+- The user chose a public GitHub repository. Review files and commit metadata for private information before publication. Use normal fast-forward pushes to the authorized origin. Never force-push or rewrite published history.
+
 ## Coding standards
+
+- Follow [Idiomatic Parmanu](docs/style.md) and .editorconfig for all .pr code. The formatter must use literal tabs for indentation, preserve literals and comments, and be idempotent. Every formatter rule needs a regression example.
 
 Apply the conventions of the language being edited. Preserve the Parmanu syntax and naming in docs/language.md for Parmanu examples. Keep changes focused and leave unrelated formatting alone.
 

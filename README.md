@@ -1,5 +1,7 @@
 # Parmanu
 
+**A native programming language with explicit ownership and no garbage collector.**
+
 Parmanu is an experimental, self-hosted programming language for Windows x64. Files use `.pr`. The native compiler writes Windows executables directly. It does not invoke Rust, a C compiler, an assembler, or a linker during normal builds.
 
 ```parmanu
@@ -7,12 +9,12 @@ package main
 import "std/io"
 
 fn add(int a, int b) -> int {
-    a + b
+	a + b
 }
 
 fn main() {
-    let answer = add(20, 22)
-    io.println("Answer: {answer}")
+	let answer = add(20, 22)
+	io.println("Answer: {answer}")
 }
 ```
 
@@ -37,6 +39,10 @@ The example prints `Answer: 42`. The executable accepts a single file. The Power
 .\parmanu.ps1 test
 .\tests\standalone.ps1
 ```
+
+## Writing Parmanu
+
+Read [Idiomatic Parmanu](docs/style.md) for naming, literal tab indentation, error handling, and ownership conventions. See [the multilingual example](examples/संगणना.pr) for Unicode identifiers and scalar iteration.
 
 ## Explore the implementation
 
