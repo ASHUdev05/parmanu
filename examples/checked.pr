@@ -5,19 +5,19 @@ class Negative implements Error {}
 class Zero implements Error {}
 
 fn positive(int n) -> int throws Negative, Zero {
-    if n < 0 { throw Negative() }
-    if n == 0 { throw Zero() }
-    n
+	if n < 0 { throw Negative() }
+	if n == 0 { throw Zero() }
+	n
 }
 
 fn main() {
-    for n in -1..2 {
-        try {
-            io.println(positive(n))
-        } catch Zero e {
-            io.println("zero")
-        } catch Negative e {
-            io.println("negative")
-        }
-    }
+	for n in -1..2 {
+		try {
+			io.println(positive(n))
+		} catch Zero e {
+			io.println("zero")
+		} catch Negative e {
+			io.println("negative")
+		}
+	}
 }

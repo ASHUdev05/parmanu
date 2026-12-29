@@ -1,175 +1,175 @@
 // Type codes: 0 procedure, 1 int, 2 bool, 3 string.
 fn kind(string s, int p) -> int {
-    let t = token(s, p);
-    if io.load(1048588) != 0 && t == token(s, io.load(1048588)) { return io.load(1048589); }
-    if t == "f64" { return 35; }
-    if t == "int" { return 1; }
-    if t == "bool" { return 2; }
-    if t == "string" { return 3; }
-    if t == "char" { return 4; }
-    let variant_type = enum_id(s, t);
-    if variant_type != 0 { return variant_type; }
-    let id = class_id(s, t);
-    if id != 0 { return id; }
-    if t != "int" { io.fail(p, "unsupported type"); }
-    0
+	let t = token(s, p);
+	if io.load(1048588) != 0 && t == token(s, io.load(1048588)) { return io.load(1048589); }
+	if t == "f64" { return 35; }
+	if t == "int" { return 1; }
+	if t == "bool" { return 2; }
+	if t == "string" { return 3; }
+	if t == "char" { return 4; }
+	let variant_type = enum_id(s, t);
+	if variant_type != 0 { return variant_type; }
+	let id = class_id(s, t);
+	if id != 0 { return id; }
+	if t != "int" { io.fail(p, "unsupported type"); }
+	0
 }
 
 fn check(int p, int actual, int wanted) {
-    if actual != wanted && !(actual == 5 && optional(wanted)) { io.fail(p, "type mismatch"); }
+	if actual != wanted && !(actual == 5 && optional(wanted)) { io.fail(p, "type mismatch"); }
 }
 
 fn result() -> int { io.load(1048577) }
 fn typed(int t, int cursor) -> int {
-    io.store(1048577, t);
-    cursor
+	io.store(1048577, t);
+	cursor
 }
 
 fn identifier(string s, int p) {
-    let name = token(s, p);
-    if !word_start(s, p) || name == "null" || name == "nil" || name == "true" || name == "false" {
-        io.fail(p, "expected identifier");
-    }
+	let name = token(s, p);
+	if !word_start(s, p) || name == "null" || name == "nil" || name == "true" || name == "false" {
+		io.fail(p, "expected identifier");
+	}
 }
 
 // Function records hold name, body, output type, arity, code offset,
 // then pairs of parameter names and types. Resolve signatures before bodies.
 fn lookup(string s, string name) -> int {
-    int f = 1050000;
-    for f < io.load(1048578) {
-        if io.load(owner(f)) == 0 && token(s, io.load(f)) == name { return f; }
-        f += 40;
-    }
-    0
+	int f = 1050000;
+	for f < io.load(1048578) {
+		if io.load(owner(f)) == 0 && token(s, io.load(f)) == name { return f; }
+		f += 40;
+	}
+	0
 }
 
 fn signature(string s, int start) -> int {
-    let f = io.load(1048578);
-    if f >= 1100000 { io.fail(start, "too many functions"); }
-    let name = expect(s, start, "fn");
-    identifier(s, name);
-    if io.load(owner(f)) == 0 && lookup(s, token(s, name)) != 0 { io.fail(name, "duplicate function"); }
-    io.store(f, name);
-    int i = advance(s, name);
-    if token(s, i) == "<" {
-        if io.load(owner(f)) != 0 { io.fail(i, "generic method unsupported"); }
-        i = advance(s, i);
-        identifier(s, i);
-        io.store(f + 37, -1);
-        io.store(f + 38, i);
-        io.store(1048588, i);
-        io.store(1048589, 90);
-        i = advance(s, i);
-        if token(s, i) == ":" { i = expect(s, advance(s, i), "Ordered"); }
-        i = expect(s, i, ">");
-    }
-    i = expect(s, i, "(");
-    int count = 0;
-    for token(s, i) != ")" {
-        if count >= 16 { io.fail(i, "too many parameters"); }
-        int mode = 0;
-        if token(s, i) == "inout" { mode = 100; i = advance(s, i); }
-        else if token(s, i) == "take" { mode = 200; i = advance(s, i); }
-        if token(s, i) == "&" {
-            i = expect(s, advance(s, i), "dyn");
-            if io.load(record(kind(s, i)) + 5) != 1 { io.fail(i, "expected interface"); }
-        }
-        i = parse_type(s, i);
-        if wide(result()) && mode == 100 { io.fail(i, "wide inout unsupported"); }
-        let t = result() + mode;
-        identifier(s, i);
-        io.store(f + 5 + count * 2, i);
-        io.store(f + 6 + count * 2, t);
-        i = advance(s, i);
-        if token(s, i) == "=" {
-            i = default_argument(s, f, count, advance(s, i), t);
-        } else if count > 0 && io.load(default_slot(f, count - 1)) != 0 { io.fail(i, "required parameter after default"); }
-        count += 1;
-        if token(s, i) != ")" { i = expect(s, i, ","); }
-    }
-    io.store(f + 3, count);
-    i = advance(s, i);
-    if token(s, i) == "->" {
-        i = advance(s, i);
-        i = parse_type(s, i);
-        if object_type(result()) { io.fail(i, "cannot return a frame-bound object"); }
-        io.store(f + 2, result());
-    }
-    if token(s, i) == "throws" {
-        i = advance(s, i);
-        if io.load(f + 37) == -1 { io.fail(i, "generic checked errors unsupported"); }
-        i = throw_signature(s, f, i);
-    }
-    io.store(1048588, 0);
-    io.store(f + 1, i);
-    if io.load(record(io.load(owner(f))) + 5) == 1 {
-        io.store(1048578, f + 40);
-        return i;
-    }
-    if token(s, i) == "=>" {
-        i = advance(s, i);
-        for text.byte(s, i) >= 0 && token(s, i) != "fn" && token(s, i) != "const" && token(s, i) != "comptime" { i = advance(s, i); }
-        io.store(1048578, f + 40);
-        return i;
-    }
-    i = expect(s, i, "{");
-    int depth = 1;
-    for depth > 0 {
-        let t = token(s, i);
-        if t == "" { io.fail(i, "unclosed block"); }
-        if t == "{" { depth += 1; }
-        if t == "}" { depth -= 1; }
-        i = advance(s, i);
-    }
-    io.store(1048578, f + 40);
-    i
+	let f = io.load(1048578);
+	if f >= 1100000 { io.fail(start, "too many functions"); }
+	let name = expect(s, start, "fn");
+	identifier(s, name);
+	if io.load(owner(f)) == 0 && lookup(s, token(s, name)) != 0 { io.fail(name, "duplicate function"); }
+	io.store(f, name);
+	int i = advance(s, name);
+	if token(s, i) == "<" {
+		if io.load(owner(f)) != 0 { io.fail(i, "generic method unsupported"); }
+		i = advance(s, i);
+		identifier(s, i);
+		io.store(f + 37, -1);
+		io.store(f + 38, i);
+		io.store(1048588, i);
+		io.store(1048589, 90);
+		i = advance(s, i);
+		if token(s, i) == ":" { i = expect(s, advance(s, i), "Ordered"); }
+		i = expect(s, i, ">");
+	}
+	i = expect(s, i, "(");
+	int count = 0;
+	for token(s, i) != ")" {
+		if count >= 16 { io.fail(i, "too many parameters"); }
+		int mode = 0;
+		if token(s, i) == "inout" { mode = 100; i = advance(s, i); }
+		else if token(s, i) == "take" { mode = 200; i = advance(s, i); }
+		if token(s, i) == "&" {
+			i = expect(s, advance(s, i), "dyn");
+			if io.load(record(kind(s, i)) + 5) != 1 { io.fail(i, "expected interface"); }
+		}
+		i = parse_type(s, i);
+		if wide(result()) && mode == 100 { io.fail(i, "wide inout unsupported"); }
+		let t = result() + mode;
+		identifier(s, i);
+		io.store(f + 5 + count * 2, i);
+		io.store(f + 6 + count * 2, t);
+		i = advance(s, i);
+		if token(s, i) == "=" {
+			i = default_argument(s, f, count, advance(s, i), t);
+		} else if count > 0 && io.load(default_slot(f, count - 1)) != 0 { io.fail(i, "required parameter after default"); }
+		count += 1;
+		if token(s, i) != ")" { i = expect(s, i, ","); }
+	}
+	io.store(f + 3, count);
+	i = advance(s, i);
+	if token(s, i) == "->" {
+		i = advance(s, i);
+		i = parse_type(s, i);
+		if object_type(result()) { io.fail(i, "cannot return a frame-bound object"); }
+		io.store(f + 2, result());
+	}
+	if token(s, i) == "throws" {
+		i = advance(s, i);
+		if io.load(f + 37) == -1 { io.fail(i, "generic checked errors unsupported"); }
+		i = throw_signature(s, f, i);
+	}
+	io.store(1048588, 0);
+	io.store(f + 1, i);
+	if io.load(record(io.load(owner(f))) + 5) == 1 {
+		io.store(1048578, f + 40);
+		return i;
+	}
+	if token(s, i) == "=>" {
+		i = advance(s, i);
+		for text.byte(s, i) >= 0 && token(s, i) != "fn" && token(s, i) != "const" && token(s, i) != "comptime" { i = advance(s, i); }
+		io.store(1048578, f + 40);
+		return i;
+	}
+	i = expect(s, i, "{");
+	int depth = 1;
+	for depth > 0 {
+		let t = token(s, i);
+		if t == "" { io.fail(i, "unclosed block"); }
+		if t == "{" { depth += 1; }
+		if t == "}" { depth -= 1; }
+		i = advance(s, i);
+	}
+	io.store(1048578, f + 40);
+	i
 }
 
 // Local records contain a source location, type, stack offset and mutability.
 fn local(string s, int p) -> int {
-    if io.load(1048591) != 0 && token(s, p) == "self" { return 1101800; }
-    int v = io.load(1048579);
-    for v > 1100100 {
-        v -= 4;
-        if token(s, io.load(v)) == token(s, p) { return v; }
-    }
-    0
+	if io.load(1048591) != 0 && token(s, p) == "self" { return 1101800; }
+	int v = io.load(1048579);
+	for v > 1100100 {
+		v -= 4;
+		if token(s, io.load(v)) == token(s, p) { return v; }
+	}
+	0
 }
 
 fn bind(string s, int p, int t, int offset, int mutable) {
-    identifier(s, p);
-    let v = io.load(1048579);
-    if v >= 1101700 { io.fail(p, "too many live locals"); }
-    if local(s, p) >= io.load(1048580) { io.fail(p, "duplicate binding"); }
-    if t == 0 { io.fail(p, "expected a value"); }
-    io.store(v, p);
-    io.store(v + 1, t);
-    io.store(v + 2, offset);
-    io.store(v + 3, mutable);
-    io.store(1048579, v + 4);
+	identifier(s, p);
+	let v = io.load(1048579);
+	if v >= 1101700 { io.fail(p, "too many live locals"); }
+	if local(s, p) >= io.load(1048580) { io.fail(p, "duplicate binding"); }
+	if t == 0 { io.fail(p, "expected a value"); }
+	io.store(v, p);
+	io.store(v + 1, t);
+	io.store(v + 2, offset);
+	io.store(v + 3, mutable);
+	io.store(1048579, v + 4);
 }
 
 fn variable(string s, int p) -> int {
-    let v = local(s, p);
-    if v == 0 { io.fail(p, "unknown variable"); }
-    if is_list(io.load(v + 1)) || dictionary(io.load(v + 1)) { io.fail(p, "collection requires an operation"); }
-    if object_type(io.load(v + 1)) { io.fail(p, "use a borrow or an explicit move"); }
-    if io.load(v + 3) >= 10 && io.load(v + 3) < 100 { io.fail(p, "value is exclusively borrowed"); }
-    if io.load(v + 1) >= 1000 { return indexed(s, p, v); }
-    machine("488B85");
-    word32(io.load(v + 2));
-    if wide(io.load(v + 1)) {
-        machine("488B95");
-        word32(io.load(v + 2) + 8);
-    }
-    if io.load(v + 3) == 2 { machine("488B00"); }
-    typed(io.load(v + 1), advance(s, p))
+	let v = local(s, p);
+	if v == 0 { io.fail(p, "unknown variable"); }
+	if is_list(io.load(v + 1)) || dictionary(io.load(v + 1)) { io.fail(p, "collection requires an operation"); }
+	if object_type(io.load(v + 1)) { io.fail(p, "use a borrow or an explicit move"); }
+	if io.load(v + 3) >= 10 && io.load(v + 3) < 100 { io.fail(p, "value is exclusively borrowed"); }
+	if io.load(v + 1) >= 1000 { return indexed(s, p, v); }
+	machine("488B85");
+	word32(io.load(v + 2));
+	if wide(io.load(v + 1)) {
+		machine("488B95");
+		word32(io.load(v + 2) + 8);
+	}
+	if io.load(v + 3) == 2 { machine("488B00"); }
+	typed(io.load(v + 1), advance(s, p))
 }
 
 fn fixup(int f) {
-    let at = io.load(1048581);
-    if at >= 1800000 { io.fail(0, "too many calls"); }
-    io.store(at, branch("E8"));
-    io.store(at + 1, f);
-    io.store(1048581, at + 2);
+	let at = io.load(1048581);
+	if at >= 1800000 { io.fail(0, "too many calls"); }
+	io.store(at, branch("E8"));
+	io.store(at + 1, f);
+	io.store(1048581, at + 2);
 }

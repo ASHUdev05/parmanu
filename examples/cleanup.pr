@@ -2,30 +2,30 @@ package main
 import "std/io"
 class Failed implements Error {}
 fn work(bool stop) -> int throws Failed {
-    defer io.println("outer")
-    errdefer io.println("failed")
-    if stop { throw Failed() }
-    for i in 1..10 {
-        defer io.println(i)
-        if i == 1 { continue }
-        if i == 3 { break }
-        io.println("inside")
-    }
-    42
+	defer io.println("outer")
+	errdefer io.println("failed")
+	if stop { throw Failed() }
+	for i in 1..10 {
+		defer io.println(i)
+		if i == 1 { continue }
+		if i == 3 { break }
+		io.println("inside")
+	}
+	42
 }
 fn category(int age) -> string {
-    switch age {
-        case 0..13: "child"
-        case 13..18: "teenager"
-        default: "adult"
-    }
+	switch age {
+		case 0..13: "child"
+		case 13..18: "teenager"
+		default: "adult"
+	}
 }
 fn main() {
-    io.println(work(false) catch 0)
-    io.println(work(true) catch 0)
-    io.println(category(13))
-    switch 6 {
-        case 6, 7: io.println("weekend")
-        default: io.println("weekday")
-    }
+	io.println(work(false) catch 0)
+	io.println(work(true) catch 0)
+	io.println(category(13))
+	switch 6 {
+		case 6, 7: io.println("weekend")
+		default: io.println("weekday")
+	}
 }

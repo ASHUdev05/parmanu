@@ -1,10 +1,10 @@
 package main
 
 import (
-    "std/io"
-    "github.com/nyad/shop/services/billing"
+	"std/io"
+	"github.com/nyad/shop/services/billing"
 )
 
 fn main() {
-    io.println(billing.total(20, 2))
+	io.println(billing.total(20, 2))
 }

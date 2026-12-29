@@ -3,169 +3,169 @@ fn is_enum(int t) -> bool { t >= 91 && t <= 99 }
 fn wide(int t) -> bool { optional(t) || is_enum(t) || t >= 16 && t <= 34 }
 
 fn enum_id(string s, string name) -> int {
-    int t = 91;
-    for t < io.load(1048599) {
-        if token(s, io.load(record(t))) == name { return t; }
-        t += 1;
-    }
-    0
+	int t = 91;
+	for t < io.load(1048599) {
+		if token(s, io.load(record(t))) == name { return t; }
+		t += 1;
+	}
+	0
 }
 
 fn variant(string s, string name) -> int {
-    int t = 91;
-    for t < io.load(1048599) {
-        let r = record(t);
-        int j = 0;
-        for j < io.load(r + 1) {
-            let k = r + 2 + j * 3;
-            if token(s, io.load(k)) == name { return k; }
-            j += 1;
-        }
-        t += 1;
-    }
-    0
+	int t = 91;
+	for t < io.load(1048599) {
+		let r = record(t);
+		int j = 0;
+		for j < io.load(r + 1) {
+			let k = r + 2 + j * 3;
+			if token(s, io.load(k)) == name { return k; }
+			j += 1;
+		}
+		t += 1;
+	}
+	0
 }
 
 fn enum_decl(string s, int p) -> int {
-    let t = io.load(1048599);
-    let name = advance(s, p);
-    identifier(s, name);
-    if t > 99 || enum_id(s, token(s, name)) != 0 { io.fail(name, "duplicate or excess enum"); }
-    let r = record(t);
-    io.store(r, name);
-    io.store(1048599, t + 1);
-    int i = expect(s, advance(s, name), "{");
-    int n = 0;
-    for token(s, i) != "}" {
-        identifier(s, i);
-        if n >= 40 || variant(s, token(s, i)) != 0 { io.fail(i, "duplicate or excess variant"); }
-        let slot = r + 2 + n * 3;
-        io.store(slot, i);
-        io.store(slot + 1, t);
-        i = advance(s, i);
-        if token(s, i) == "(" {
-            i = advance(s, i);
-            let payload = kind(s, i);
-            if payload > 4 { io.fail(i, "expected scalar payload"); }
-            io.store(slot + 2, payload);
-            i = advance(s, i);
-            if token(s, i) != ")" { identifier(s, i); i = advance(s, i); }
-            i = expect(s, i, ")");
-        }
-        n += 1;
-        io.store(r + 1, n);
-        if token(s, i) == "," { i = advance(s, i); }
-    }
-    if n == 0 { io.fail(name, "empty enum"); }
-    advance(s, i)
+	let t = io.load(1048599);
+	let name = advance(s, p);
+	identifier(s, name);
+	if t > 99 || enum_id(s, token(s, name)) != 0 { io.fail(name, "duplicate or excess enum"); }
+	let r = record(t);
+	io.store(r, name);
+	io.store(1048599, t + 1);
+	int i = expect(s, advance(s, name), "{");
+	int n = 0;
+	for token(s, i) != "}" {
+		identifier(s, i);
+		if n >= 40 || variant(s, token(s, i)) != 0 { io.fail(i, "duplicate or excess variant"); }
+		let slot = r + 2 + n * 3;
+		io.store(slot, i);
+		io.store(slot + 1, t);
+		i = advance(s, i);
+		if token(s, i) == "(" {
+			i = advance(s, i);
+			let payload = kind(s, i);
+			if payload > 4 { io.fail(i, "expected scalar payload"); }
+			io.store(slot + 2, payload);
+			i = advance(s, i);
+			if token(s, i) != ")" { identifier(s, i); i = advance(s, i); }
+			i = expect(s, i, ")");
+		}
+		n += 1;
+		io.store(r + 1, n);
+		if token(s, i) == "," { i = advance(s, i); }
+	}
+	if n == 0 { io.fail(name, "empty enum"); }
+	advance(s, i)
 }
 
 fn make_variant(string s, int slot, int next) -> int {
-    let t = io.load(slot + 1);
-    let payload = io.load(slot + 2);
-    int i = next;
-    if payload == 0 { machine("31C0"); }
-    else {
-        i = expression(s, expect(s, next, "("), 1);
-        check(next, result(), payload);
-        i = expect(s, i, ")");
-    }
-    emit(186);
-    word32((slot - record(t) - 2) / 3);
-    typed(t, i)
+	let t = io.load(slot + 1);
+	let payload = io.load(slot + 2);
+	int i = next;
+	if payload == 0 { machine("31C0"); }
+	else {
+		i = expression(s, expect(s, next, "("), 1);
+		check(next, result(), payload);
+		i = expect(s, i, ")");
+	}
+	emit(186);
+	word32((slot - record(t) - 2) / 3);
+	typed(t, i)
 }
 
 fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
-    let tag = reserve(1, p);
-    machine("488995");
-    word32(tag);
-    let level = io.load(1048600) + 1;
-    if level > 100 { io.fail(p, "pattern nesting limit"); }
-    io.store(1048600, level);
-    let seen = 2070000 + level * 40;
-    int count = 2;
-    if is_enum(t) { count = io.load(record(t) + 1); }
-    int j = 0;
-    for j < count { io.store(seen + j, 0); j += 1; }
-    let first = branch("E9");
-    let done = branch("E9");
-    link(first);
-    int handled = 0;
-    int output = 0;
-    int all_return = 1;
-    int i = expect(s, p, "{");
-    for token(s, i) != "}" {
-        let locals = io.load(1048579);
-        let frame = io.load(1048584);
-        let outer = io.load(1048580);
-        io.store(1048580, locals);
-        int miss = 0;
-        if handled == count { io.fail(i, "unreachable arm"); }
-        if token(s, i) == "default" { handled = count; i = advance(s, i); }
-        else {
-            i = expect(s, i, "case");
-            int k = 0;
-            int payload = 0;
-            if is_enum(t) {
-                let slot = variant(s, token(s, i));
-                if slot == 0 || io.load(slot + 1) != t { io.fail(i, "wrong variant"); }
-                k = (slot - record(t) - 2) / 3;
-                payload = io.load(slot + 2);
-            } else if token(s, i) == "Some" { k = 1; payload = t - 5; }
-            else if token(s, i) != "None" { io.fail(i, "expected Some or None"); }
-            if io.load(seen + k) != 0 { io.fail(i, "duplicate pattern"); }
-            io.store(seen + k, 1);
-            handled += 1;
-            load_slot(tag);
-            machine("4883F8");
-            emit(k);
-            miss = branch("0F85");
-            i = advance(s, i);
-            if payload != 0 {
-                i = expect(s, i, "(");
-                if token(s, i) != "_" { bind(s, i, payload, input, 0); }
-                i = expect(s, advance(s, i), ")");
-            }
-        }
-        i = expect(s, i, ":");
-        if as_expression == 1 {
-            i = expression(s, i, 1);
-            if result() == 0 { io.fail(i, "expected case value"); }
-            if output == 0 { output = result(); }
-            check(i, result(), output);
-            if token(s, i) == ";" { i = advance(s, i); }
-        } else {
-            io.store(1048592, io.load(1048592) + 1);
-            io.store(1048583, 0);
-            for token(s, i) != "case" && token(s, i) != "default" && token(s, i) != "}" {
-                io.store(1048583, 0);
-                i = statement(s, i);
-            }
-            if io.load(1048583) == 0 { all_return = 0; }
-            drop_lists(locals);
-            release_views(locals);
-            io.store(1048592, io.load(1048592) - 1);
-        }
-        io.store(1048580, outer);
-        io.store(1048584, frame);
-        io.store(1048579, locals);
-        relative(branch("E9"), done - 1);
-        if miss != 0 { link(miss); }
-    }
-    if handled != count { io.fail(i, "non-exhaustive switch"); }
-    if as_expression == 0 { io.store(1048583, all_return); }
-    io.store(1048600, level - 1);
-    link(done);
-    typed(output, advance(s, i))
+	let tag = reserve(1, p);
+	machine("488995");
+	word32(tag);
+	let level = io.load(1048600) + 1;
+	if level > 100 { io.fail(p, "pattern nesting limit"); }
+	io.store(1048600, level);
+	let seen = 2070000 + level * 40;
+	int count = 2;
+	if is_enum(t) { count = io.load(record(t) + 1); }
+	int j = 0;
+	for j < count { io.store(seen + j, 0); j += 1; }
+	let first = branch("E9");
+	let done = branch("E9");
+	link(first);
+	int handled = 0;
+	int output = 0;
+	int all_return = 1;
+	int i = expect(s, p, "{");
+	for token(s, i) != "}" {
+		let locals = io.load(1048579);
+		let frame = io.load(1048584);
+		let outer = io.load(1048580);
+		io.store(1048580, locals);
+		int miss = 0;
+		if handled == count { io.fail(i, "unreachable arm"); }
+		if token(s, i) == "default" { handled = count; i = advance(s, i); }
+		else {
+			i = expect(s, i, "case");
+			int k = 0;
+			int payload = 0;
+			if is_enum(t) {
+				let slot = variant(s, token(s, i));
+				if slot == 0 || io.load(slot + 1) != t { io.fail(i, "wrong variant"); }
+				k = (slot - record(t) - 2) / 3;
+				payload = io.load(slot + 2);
+			} else if token(s, i) == "Some" { k = 1; payload = t - 5; }
+			else if token(s, i) != "None" { io.fail(i, "expected Some or None"); }
+			if io.load(seen + k) != 0 { io.fail(i, "duplicate pattern"); }
+			io.store(seen + k, 1);
+			handled += 1;
+			load_slot(tag);
+			machine("4883F8");
+			emit(k);
+			miss = branch("0F85");
+			i = advance(s, i);
+			if payload != 0 {
+				i = expect(s, i, "(");
+				if token(s, i) != "_" { bind(s, i, payload, input, 0); }
+				i = expect(s, advance(s, i), ")");
+			}
+		}
+		i = expect(s, i, ":");
+		if as_expression == 1 {
+			i = expression(s, i, 1);
+			if result() == 0 { io.fail(i, "expected case value"); }
+			if output == 0 { output = result(); }
+			check(i, result(), output);
+			if token(s, i) == ";" { i = advance(s, i); }
+		} else {
+			io.store(1048592, io.load(1048592) + 1);
+			io.store(1048583, 0);
+			for token(s, i) != "case" && token(s, i) != "default" && token(s, i) != "}" {
+				io.store(1048583, 0);
+				i = statement(s, i);
+			}
+			if io.load(1048583) == 0 { all_return = 0; }
+			drop_lists(locals);
+			release_views(locals);
+			io.store(1048592, io.load(1048592) - 1);
+		}
+		io.store(1048580, outer);
+		io.store(1048584, frame);
+		io.store(1048579, locals);
+		relative(branch("E9"), done - 1);
+		if miss != 0 { link(miss); }
+	}
+	if handled != count { io.fail(i, "non-exhaustive switch"); }
+	if as_expression == 0 { io.store(1048583, all_return); }
+	io.store(1048600, level - 1);
+	link(done);
+	typed(output, advance(s, i))
 }
 
 fn parameter_words(int f) -> int {
-    int n = 0;
-    int j = 0;
-    for j < io.load(f + 3) {
-        n += 1;
-        if wide(io.load(f + 6 + j * 2) % 100) { n += 1; }
-        j += 1;
-    }
-    n
+	int n = 0;
+	int j = 0;
+	for j < io.load(f + 3) {
+		n += 1;
+		if wide(io.load(f + 6 + j * 2) % 100) { n += 1; }
+		j += 1;
+	}
+	n
 }

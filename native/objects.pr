@@ -5,283 +5,283 @@ fn record(int t) -> int { 2000000 + t * 128 }
 fn owner(int f) -> int { 2020000 + (f - 1050000) / 40 * 4 }
 
 fn class_id(string s, string name) -> int {
-    int t = 40;
-    for t < io.load(1048590) {
-        if token(s, io.load(record(t))) == name { return t; }
-        t += 1;
-    }
-    0
+	int t = 40;
+	for t < io.load(1048590) {
+		if token(s, io.load(record(t))) == name { return t; }
+		t += 1;
+	}
+	0
 }
 
 fn method(string s, int t, string name) -> int {
-    int current = t;
-    for current != 0 {
-        let r = record(current);
-        int f = io.load(r + 3);
-        for f < io.load(r + 4) {
-            if token(s, io.load(f)) == name { return f; }
-            f += 40;
-        }
-        current = io.load(r + 2);
-    }
-    0
+	int current = t;
+	for current != 0 {
+		let r = record(current);
+		int f = io.load(r + 3);
+		for f < io.load(r + 4) {
+			if token(s, io.load(f)) == name { return f; }
+			f += 40;
+		}
+		current = io.load(r + 2);
+	}
+	0
 }
 
 fn same_signature(int a, int b) -> bool {
-    if a == 0 || b == 0 || throws_type(a) != throws_type(b) || io.load(a + 2) != io.load(b + 2) || io.load(a + 3) != io.load(b + 3) || io.load(owner(a) + 1) != io.load(owner(b) + 1) {
-        return false;
-    }
-    int j = 0;
-    for j < io.load(a + 3) {
-        if io.load(a + 6 + j * 2) != io.load(b + 6 + j * 2) { return false; }
-        j += 1;
-    }
-    true
+	if a == 0 || b == 0 || throws_type(a) != throws_type(b) || io.load(a + 2) != io.load(b + 2) || io.load(a + 3) != io.load(b + 3) || io.load(owner(a) + 1) != io.load(owner(b) + 1) {
+		return false;
+	}
+	int j = 0;
+	for j < io.load(a + 3) {
+		if io.load(a + 6 + j * 2) != io.load(b + 6 + j * 2) { return false; }
+		j += 1;
+	}
+	true
 }
 
 fn conforms(string s, int actual, int wanted) -> bool {
-    if actual == wanted { return true; }
-    if !object_type(actual) || !object_type(wanted) { return false; }
-    let r = record(wanted);
-    if io.load(r + 5) == 1 {
-        int f = io.load(r + 3);
-        for f < io.load(r + 4) {
-            let impl = method(s, actual, token(s, io.load(f)));
-            if !same_signature(f, impl) { return false; }
-            f += 40;
-        }
-        return true;
-    }
-    int t = actual;
-    for t != 0 {
-        if t == wanted { return true; }
-        t = io.load(record(t) + 2);
-    }
-    false
+	if actual == wanted { return true; }
+	if !object_type(actual) || !object_type(wanted) { return false; }
+	let r = record(wanted);
+	if io.load(r + 5) == 1 {
+		int f = io.load(r + 3);
+		for f < io.load(r + 4) {
+			let impl = method(s, actual, token(s, io.load(f)));
+			if !same_signature(f, impl) { return false; }
+			f += 40;
+		}
+		return true;
+	}
+	int t = actual;
+	for t != 0 {
+		if t == wanted { return true; }
+		t = io.load(record(t) + 2);
+	}
+	false
 }
 
 fn field(string s, int t, int p) -> int {
-    let r = record(t);
-    int j = 0;
-    for j < io.load(r + 1) {
-        let slot = r + 8 + j * 3;
-        if token(s, io.load(slot)) == token(s, p) { return slot; }
-        j += 1;
-    }
-    0
+	let r = record(t);
+	int j = 0;
+	for j < io.load(r + 1) {
+		let slot = r + 8 + j * 3;
+		if token(s, io.load(slot)) == token(s, p) { return slot; }
+		j += 1;
+	}
+	0
 }
 
 fn class_decl(string s, int start) -> int {
-    let name = advance(s, start);
-    identifier(s, name);
-    let t = io.load(1048590);
-    if t >= 90 || class_id(s, token(s, name)) != 0 { io.fail(name, "duplicate or excess type"); }
-    let r = record(t);
-    io.store(1048590, t + 1);
-    io.store(r, name);
-    if token(s, start) == "struct" { io.store(1740100 + t, 1); }
-    if token(s, start) == "interface" { io.store(r + 5, 1); }
-    int i = advance(s, name);
-    if token(s, i) == "(" {
-        i = advance(s, i);
-        for token(s, i) != ")" {
-            i = field_decl(s, i, t);
-            if token(s, i) != ")" { i = expect(s, i, ","); }
-        }
-        i = advance(s, i);
-    }
-    if token(s, i) == "extends" {
-        i = advance(s, i);
-        let base = class_id(s, token(s, i));
-        if io.load(1740100 + t) != 0 || io.load(1740100 + base) != 0 { io.fail(i, "struct inheritance is forbidden"); }
-        if base == 0 || base >= t || io.load(record(base) + 5) != 0 { io.fail(i, "invalid base"); }
-        io.store(r + 2, base);
-        i = expect(s, advance(s, i), "(");
-        int j = 0;
-        for j < io.load(record(base) + 1) {
-            if j > 0 { i = expect(s, i, ","); }
-            let slot = r + 8 + j * 3;
-            let parent = record(base) + 8 + j * 3;
-            if j >= io.load(r + 1) || token(s, i) != token(s, io.load(slot)) || token(s, i) != token(s, io.load(parent)) || io.load(slot + 1) != io.load(parent + 1) {
-                io.fail(i, "base fields must be forwarded in order");
-            }
-            io.store(slot + 2, io.load(parent + 2));
-            j += 1;
-            i = advance(s, i);
-        }
-        i = expect(s, i, ")");
-    }
-    int contracts = 0;
-    if token(s, i) == "implements" {
-        contracts = advance(s, i);
-        i = contracts;
-        for token(s, i) != "{" {
-            i = advance(s, i);
-            if token(s, i) != "{" { i = expect(s, i, ","); }
-        }
-    }
-    i = expect(s, i, "{");
-    int fields = 1;
-    for fields == 1 {
-        int scan = i;
-        if token(s, scan) == "pub" { scan = advance(s, scan); }
-        let w = token(s, scan);
-        if w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" {
-            if io.load(r + 5) != 0 { io.fail(scan, "interface fields are forbidden"); }
-            i = field_decl(s, i, t);
-            if token(s, i) == ";" { i = advance(s, i); }
-        } else { fields = 0; }
-    }
-    io.store(r + 3, io.load(1048578));
-    io.store(r + 4, io.load(1048578));
-    for token(s, i) != "}" {
-        let f = io.load(1048578);
-        let m = owner(f);
-        io.store(m, t);
-        if token(s, i) == "pub" { i = advance(s, i); }
-        if token(s, i) == "virtual" || token(s, i) == "override" {
-            if io.load(1740100 + t) != 0 { io.fail(i, "struct methods cannot be virtual"); }
-            io.store(m + 2, 1);
-            if token(s, i) == "override" { io.store(m + 2, 2); }
-            i = advance(s, i);
-        }
-        if token(s, i) == "mut" { io.store(m + 1, 1); i = advance(s, i); }
-        i = signature(s, i);
-        if token(s, io.load(f)) == "init" {
-            if io.load(f + 2) != 0 || throws_type(f) != 0 || io.load(r + 2) != 0 || io.load(r + 5) != 0 { io.fail(i, "invalid initializer"); }
-            io.store(r + 7, f);
-            io.store(m + 1, 1);
-        }
-        let inherited = method(s, t, token(s, io.load(f)));
-        if inherited != 0 || io.load(m + 2) == 2 {
-            if inherited == 0 || io.load(owner(inherited)) == t || io.load(m + 2) != 2 || io.load(owner(inherited) + 2) == 0 || !same_signature(inherited, f) {
-                io.fail(io.load(f), "invalid method override");
-            }
-        }
-        io.store(r + 4, io.load(1048578));
-    }
-    if contracts != 0 {
-        int j = contracts;
-        for token(s, j) != "{" {
-            let contract = class_id(s, token(s, j));
-            if token(s, j) == "Error" {
-                if io.load(r + 1) != 0 { io.fail(j, "error payloads unsupported"); }
-                io.store(r + 6, 1);
-            } else if contract == 0 || io.load(record(contract) + 5) != 1 || !conforms(s, t, contract) { io.fail(j, "unsatisfied interface"); }
-            j = advance(s, j);
-            if token(s, j) == "," { j = advance(s, j); }
-        }
-    }
-    advance(s, i)
+	let name = advance(s, start);
+	identifier(s, name);
+	let t = io.load(1048590);
+	if t >= 90 || class_id(s, token(s, name)) != 0 { io.fail(name, "duplicate or excess type"); }
+	let r = record(t);
+	io.store(1048590, t + 1);
+	io.store(r, name);
+	if token(s, start) == "struct" { io.store(1740100 + t, 1); }
+	if token(s, start) == "interface" { io.store(r + 5, 1); }
+	int i = advance(s, name);
+	if token(s, i) == "(" {
+		i = advance(s, i);
+		for token(s, i) != ")" {
+			i = field_decl(s, i, t);
+			if token(s, i) != ")" { i = expect(s, i, ","); }
+		}
+		i = advance(s, i);
+	}
+	if token(s, i) == "extends" {
+		i = advance(s, i);
+		let base = class_id(s, token(s, i));
+		if io.load(1740100 + t) != 0 || io.load(1740100 + base) != 0 { io.fail(i, "struct inheritance is forbidden"); }
+		if base == 0 || base >= t || io.load(record(base) + 5) != 0 { io.fail(i, "invalid base"); }
+		io.store(r + 2, base);
+		i = expect(s, advance(s, i), "(");
+		int j = 0;
+		for j < io.load(record(base) + 1) {
+			if j > 0 { i = expect(s, i, ","); }
+			let slot = r + 8 + j * 3;
+			let parent = record(base) + 8 + j * 3;
+			if j >= io.load(r + 1) || token(s, i) != token(s, io.load(slot)) || token(s, i) != token(s, io.load(parent)) || io.load(slot + 1) != io.load(parent + 1) {
+				io.fail(i, "base fields must be forwarded in order");
+			}
+			io.store(slot + 2, io.load(parent + 2));
+			j += 1;
+			i = advance(s, i);
+		}
+		i = expect(s, i, ")");
+	}
+	int contracts = 0;
+	if token(s, i) == "implements" {
+		contracts = advance(s, i);
+		i = contracts;
+		for token(s, i) != "{" {
+			i = advance(s, i);
+			if token(s, i) != "{" { i = expect(s, i, ","); }
+		}
+	}
+	i = expect(s, i, "{");
+	int fields = 1;
+	for fields == 1 {
+		int scan = i;
+		if token(s, scan) == "pub" { scan = advance(s, scan); }
+		let w = token(s, scan);
+		if w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" {
+			if io.load(r + 5) != 0 { io.fail(scan, "interface fields are forbidden"); }
+			i = field_decl(s, i, t);
+			if token(s, i) == ";" { i = advance(s, i); }
+		} else { fields = 0; }
+	}
+	io.store(r + 3, io.load(1048578));
+	io.store(r + 4, io.load(1048578));
+	for token(s, i) != "}" {
+		let f = io.load(1048578);
+		let m = owner(f);
+		io.store(m, t);
+		if token(s, i) == "pub" { i = advance(s, i); }
+		if token(s, i) == "virtual" || token(s, i) == "override" {
+			if io.load(1740100 + t) != 0 { io.fail(i, "struct methods cannot be virtual"); }
+			io.store(m + 2, 1);
+			if token(s, i) == "override" { io.store(m + 2, 2); }
+			i = advance(s, i);
+		}
+		if token(s, i) == "mut" { io.store(m + 1, 1); i = advance(s, i); }
+		i = signature(s, i);
+		if token(s, io.load(f)) == "init" {
+			if io.load(f + 2) != 0 || throws_type(f) != 0 || io.load(r + 2) != 0 || io.load(r + 5) != 0 { io.fail(i, "invalid initializer"); }
+			io.store(r + 7, f);
+			io.store(m + 1, 1);
+		}
+		let inherited = method(s, t, token(s, io.load(f)));
+		if inherited != 0 || io.load(m + 2) == 2 {
+			if inherited == 0 || io.load(owner(inherited)) == t || io.load(m + 2) != 2 || io.load(owner(inherited) + 2) == 0 || !same_signature(inherited, f) {
+				io.fail(io.load(f), "invalid method override");
+			}
+		}
+		io.store(r + 4, io.load(1048578));
+	}
+	if contracts != 0 {
+		int j = contracts;
+		for token(s, j) != "{" {
+			let contract = class_id(s, token(s, j));
+			if token(s, j) == "Error" {
+				if io.load(r + 1) != 0 { io.fail(j, "error payloads unsupported"); }
+				io.store(r + 6, 1);
+			} else if contract == 0 || io.load(record(contract) + 5) != 1 || !conforms(s, t, contract) { io.fail(j, "unsatisfied interface"); }
+			j = advance(s, j);
+			if token(s, j) == "," { j = advance(s, j); }
+		}
+	}
+	advance(s, i)
 }
 
 fn construct(string s, int start, int t, int name, int mutable) -> int {
-    let r = record(t);
-    if io.load(r + 5) != 0 { io.fail(start, "cannot construct an interface"); }
-    let count = io.load(r + 1);
-    let base = reserve(count + 1, start);
-    emit(184);
-    word32(t);
-    store_slot(base);
-    int i = expect(s, advance(s, start), "(");
-    int j = 0;
-    if io.load(r + 7) != 0 {
-        i = init_call(s, i, io.load(r + 7), base);
-        j = count;
-    }
-    for j < count {
-        if j > 0 { i = expect(s, i, ","); }
-        i = expression(s, i, 1);
-        check(i, result(), io.load(r + 9 + j * 3));
-        store_slot(base + 8 + j * 8);
-        j += 1;
-    }
-    machine("488D85");
-    word32(base);
-    let slot = reserve(1, name);
-    store_slot(slot);
-    bind(s, name, t, slot, mutable);
-    expect(s, i, ")")
+	let r = record(t);
+	if io.load(r + 5) != 0 { io.fail(start, "cannot construct an interface"); }
+	let count = io.load(r + 1);
+	let base = reserve(count + 1, start);
+	emit(184);
+	word32(t);
+	store_slot(base);
+	int i = expect(s, advance(s, start), "(");
+	int j = 0;
+	if io.load(r + 7) != 0 {
+		i = init_call(s, i, io.load(r + 7), base);
+		j = count;
+	}
+	for j < count {
+		if j > 0 { i = expect(s, i, ","); }
+		i = expression(s, i, 1);
+		check(i, result(), io.load(r + 9 + j * 3));
+		store_slot(base + 8 + j * 8);
+		j += 1;
+	}
+	machine("488D85");
+	word32(base);
+	let slot = reserve(1, name);
+	store_slot(slot);
+	bind(s, name, t, slot, mutable);
+	expect(s, i, ")")
 }
 
 fn lend(int v, int exclusive_mode, int p) {
-    let state = io.load(v + 3);
-    let top = io.load(1048586);
-    if exclusive_mode == 1 {
-        if state != 1 { io.fail(p, "expected unborrowed mutable receiver"); }
-        io.store(v + 3, state + 10);
-        io.store(1150000 + top, v);
-    } else {
-        io.store(v + 3, state + 100);
-        io.store(1150000 + top, -v);
-    }
-    io.store(1048586, top + 1);
+	let state = io.load(v + 3);
+	let top = io.load(1048586);
+	if exclusive_mode == 1 {
+		if state != 1 { io.fail(p, "expected unborrowed mutable receiver"); }
+		io.store(v + 3, state + 10);
+		io.store(1150000 + top, v);
+	} else {
+		io.store(v + 3, state + 100);
+		io.store(1150000 + top, -v);
+	}
+	io.store(1048586, top + 1);
 }
 
 fn object_arg(string s, int start, int spec) -> int {
-    int p = start;
-    if spec / 100 == 1 { p = expect(s, p, "&"); }
-    if spec / 100 == 2 { p = expect(s, p, "move"); }
-    let v = receiver(s, p);
-    if !conforms(s, io.load(v + 1), spec % 100) { io.fail(p, "object type mismatch"); }
-    if spec / 100 == 2 {
-        if io.load(v + 2) >= 0 || io.load(v + 3) >= 10 || io.load(1048592) != 1 { io.fail(p, "cannot move borrowed or conditional value"); }
-        io.store(v + 3, -1);
-    } else { lend(v, spec / 100, p); }
-    emit(80);
-    advance(s, p)
+	int p = start;
+	if spec / 100 == 1 { p = expect(s, p, "&"); }
+	if spec / 100 == 2 { p = expect(s, p, "move"); }
+	let v = receiver(s, p);
+	if !conforms(s, io.load(v + 1), spec % 100) { io.fail(p, "object type mismatch"); }
+	if spec / 100 == 2 {
+		if io.load(v + 2) >= 0 || io.load(v + 3) >= 10 || io.load(1048592) != 1 { io.fail(p, "cannot move borrowed or conditional value"); }
+		io.store(v + 3, -1);
+	} else { lend(v, spec / 100, p); }
+	emit(80);
+	advance(s, p)
 }
 
 fn receiver(string s, int p) -> int {
-    let v = local(s, p);
-    if v == 0 || !object_type(io.load(v + 1)) { io.fail(p, "expected object"); }
-    if io.load(v + 3) == -1 { io.fail(p, "use after move"); }
-    if io.load(v + 3) >= 10 && io.load(v + 3) < 100 { io.fail(p, "exclusive loan in progress"); }
-    load_slot(io.load(v + 2));
-    v
+	let v = local(s, p);
+	if v == 0 || !object_type(io.load(v + 1)) { io.fail(p, "expected object"); }
+	if io.load(v + 3) == -1 { io.fail(p, "use after move"); }
+	if io.load(v + 3) >= 10 && io.load(v + 3) < 100 { io.fail(p, "exclusive loan in progress"); }
+	load_slot(io.load(v + 2));
+	v
 }
 
 fn field_value(string s, int p, int member, int write) -> int {
-    let v = receiver(s, p);
-    let t = io.load(v + 1);
-    let slot = field(s, t, member);
-    if slot == 0 { io.fail(member, "unknown field"); }
-    let access = io.load(slot + 2);
-    if access < 0 && io.load(1048591) != -access { io.fail(member, "private field"); }
-    if access > 0 && !conforms(s, io.load(1048591), access) { io.fail(member, "inaccessible field"); }
-    if io.load(1048606) != 0 && v == 1101800 && io.load(1740000 + (slot - record(t) - 8) / 3) == 0 {
-        io.fail(member, "field read before initialization");
-    }
-    if write == 1 {
-        if io.load(v + 3) != 1 { io.fail(p, "immutable receiver"); }
-        machine("488D80");
-    } else { machine("488B80"); }
-    word32(8 + (slot - record(t) - 8) / 3 * 8);
-    typed(io.load(slot + 1), advance(s, member))
+	let v = receiver(s, p);
+	let t = io.load(v + 1);
+	let slot = field(s, t, member);
+	if slot == 0 { io.fail(member, "unknown field"); }
+	let access = io.load(slot + 2);
+	if access < 0 && io.load(1048591) != -access { io.fail(member, "private field"); }
+	if access > 0 && !conforms(s, io.load(1048591), access) { io.fail(member, "inaccessible field"); }
+	if io.load(1048606) != 0 && v == 1101800 && io.load(1740000 + (slot - record(t) - 8) / 3) == 0 {
+		io.fail(member, "field read before initialization");
+	}
+	if write == 1 {
+		if io.load(v + 3) != 1 { io.fail(p, "immutable receiver"); }
+		machine("488D80");
+	} else { machine("488B80"); }
+	word32(8 + (slot - record(t) - 8) / 3 * 8);
+	typed(io.load(slot + 1), advance(s, member))
 }
 
 fn dispatch(string s, int f) {
-    let target = io.load(owner(f));
-    if io.load(owner(f) + 2) == 0 && io.load(record(target) + 5) == 0 { fixup(f); }
-    else {
-        machine("488B8424");
-        word32(parameter_words(f) * 8);
-        int t = 40;
-        int count = 0;
-        for t < io.load(1048590) {
-            if io.load(record(t) + 5) == 0 && conforms(s, t, target) {
-                let implementation = method(s, t, token(s, io.load(f)));
-                machine("488338");
-                emit(t);
-                let skip_call = branch("0F85");
-                fixup(implementation);
-                io.store(1120000 + count, branch("E9"));
-                count += 1;
-                link(skip_call);
-            }
-            t += 1;
-        }
-        relative(branch("E9"), 736);
-        for count > 0 { count -= 1; link(io.load(1120000 + count)); }
-    }
+	let target = io.load(owner(f));
+	if io.load(owner(f) + 2) == 0 && io.load(record(target) + 5) == 0 { fixup(f); }
+	else {
+		machine("488B8424");
+		word32(parameter_words(f) * 8);
+		int t = 40;
+		int count = 0;
+		for t < io.load(1048590) {
+			if io.load(record(t) + 5) == 0 && conforms(s, t, target) {
+				let implementation = method(s, t, token(s, io.load(f)));
+				machine("488338");
+				emit(t);
+				let skip_call = branch("0F85");
+				fixup(implementation);
+				io.store(1120000 + count, branch("E9"));
+				count += 1;
+				link(skip_call);
+			}
+			t += 1;
+		}
+		relative(branch("E9"), 736);
+		for count > 0 { count -= 1; link(io.load(1120000 + count)); }
+	}
 }

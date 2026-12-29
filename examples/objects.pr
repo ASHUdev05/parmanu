@@ -2,16 +2,16 @@ package main
 import "std/io"
 
 interface Speaker {
-    fn speak()
+	fn speak()
 }
 
 class Animal(protected string name) {
-    pub virtual fn speak() { io.println(self.name) }
+	pub virtual fn speak() { io.println(self.name) }
 }
 
 class Dog(string name, pub int age) extends Animal(name) implements Speaker {
-    pub override fn speak() { io.println("{self.name} says woof!") }
-    pub mut fn birthday() { self.age += 1 }
+	pub override fn speak() { io.println("{self.name} says woof!") }
+	pub mut fn birthday() { self.age += 1 }
 }
 
 fn display(&dyn Speaker animal) { animal.speak() }
@@ -19,9 +19,9 @@ fn introduce(Animal animal) { animal.speak() }
 fn adopt(take Dog pet) { io.println(pet.age) }
 
 fn main() {
-    dog := Dog("Max", 3)
-    display(dog)
-    introduce(dog)
-    dog.birthday()
-    adopt(move dog)
+	dog := Dog("Max", 3)
+	display(dog)
+	introduce(dog)
+	dog.birthday()
+	adopt(move dog)
 }

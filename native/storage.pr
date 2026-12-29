@@ -1,100 +1,100 @@
 // Stack offsets are negative, with slot reuse on scope exit.
 fn reserve(int count, int p) -> int {
-    let used = io.load(1048584) + count * 8;
-    if used > 3584 { io.fail(p, "stack frame too large"); }
-    io.store(1048584, used);
-    if used > io.load(1048585) { io.store(1048585, used); }
-    -used
+	let used = io.load(1048584) + count * 8;
+	if used > 3584 { io.fail(p, "stack frame too large"); }
+	io.store(1048584, used);
+	if used > io.load(1048585) { io.store(1048585, used); }
+	-used
 }
 
 fn number(string s, int p) -> int {
-    if !digit(text.byte(s, p)) { io.fail(p, "expected array length"); }
-    int i = p;
-    int n = 0;
-    for digit(text.byte(s, i)) {
-        n = n * 10 + text.byte(s, i) - 48;
-        if n > 448 { io.fail(p, "array too large"); }
-        i += 1;
-    }
-    n
+	if !digit(text.byte(s, p)) { io.fail(p, "expected array length"); }
+	int i = p;
+	int n = 0;
+	for digit(text.byte(s, i)) {
+		n = n * 10 + text.byte(s, i) - 48;
+		if n > 448 { io.fail(p, "array too large"); }
+		i += 1;
+	}
+	n
 }
 
 // Fixed arrays use consecutive frame slots in descending address order.
 // Type encoding is 1000 + 8 * length + element type.
 fn array_init(string s, int name, int start, int mutable, int expected, int length) -> int {
-    int i = expect(s, start, "[");
-    int t = expected;
-    int count = 0;
-    let first = -io.load(1048584) - 8;
-    for token(s, i) != "]" {
-        i = expression(s, i, 1);
-        if t == 0 { t = result(); }
-        if t == 0 || t > 4 { io.fail(i, "expected scalar element"); }
-        check(i, result(), t);
-        machine("488985");
-        word32(reserve(1, i));
-        count += 1;
-        if token(s, i) != "]" { i = expect(s, i, ","); }
-    }
-    if count == 0 { io.fail(i, "empty array"); }
-    if length >= 0 && length != count { io.fail(i, "array length mismatch"); }
-    bind(s, name, 1000 + count * 8 + t, first, mutable);
-    advance(s, i)
+	int i = expect(s, start, "[");
+	int t = expected;
+	int count = 0;
+	let first = -io.load(1048584) - 8;
+	for token(s, i) != "]" {
+		i = expression(s, i, 1);
+		if t == 0 { t = result(); }
+		if t == 0 || t > 4 { io.fail(i, "expected scalar element"); }
+		check(i, result(), t);
+		machine("488985");
+		word32(reserve(1, i));
+		count += 1;
+		if token(s, i) != "]" { i = expect(s, i, ","); }
+	}
+	if count == 0 { io.fail(i, "empty array"); }
+	if length >= 0 && length != count { io.fail(i, "array length mismatch"); }
+	bind(s, name, 1000 + count * 8 + t, first, mutable);
+	advance(s, i)
 }
 
 fn array_address(int v) {
-    machine("49B8");
-    put(pos(), (io.load(v + 1) - 1000) / 8, 8);
-    io.store(1048576, pos() + 8);
-    machine("4C39C0");
-    relative(branch("0F83"), 736);
-    machine("48F7D8488D84C5");
-    word32(io.load(v + 2));
+	machine("49B8");
+	put(pos(), (io.load(v + 1) - 1000) / 8, 8);
+	io.store(1048576, pos() + 8);
+	machine("4C39C0");
+	relative(branch("0F83"), 736);
+	machine("48F7D8488D84C5");
+	word32(io.load(v + 2));
 }
 
 fn indexed(string s, int p, int v) -> int {
-    let first = expect(s, advance(s, p), "[");
-    let i = expression(s, first, 1);
-    check(p, result(), 1);
-    array_address(v);
-    machine("488B00");
-    typed(io.load(v + 1) % 8, expect(s, i, "]"))
+	let first = expect(s, advance(s, p), "[");
+	let i = expression(s, first, 1);
+	check(p, result(), 1);
+	array_address(v);
+	machine("488B00");
+	typed(io.load(v + 1) % 8, expect(s, i, "]"))
 }
 
 fn exclusive(string s, int start) -> int {
-    let p = expect(s, start, "&");
-    let v = local(s, p);
-    if v == 0 || io.load(v + 3) == 0 { io.fail(p, "expected mutable binding"); }
-    if io.load(v + 3) >= 10 { io.fail(p, "overlapping exclusive borrows"); }
-    if io.load(v + 3) == 2 { machine("488B85"); }
-    else { machine("488D85"); }
-    word32(io.load(v + 2));
-    emit(80);
-    io.store(v + 3, io.load(v + 3) + 10);
-    let top = io.load(1048586);
-    io.store(1150000 + top, v);
-    io.store(1048586, top + 1);
-    v
+	let p = expect(s, start, "&");
+	let v = local(s, p);
+	if v == 0 || io.load(v + 3) == 0 { io.fail(p, "expected mutable binding"); }
+	if io.load(v + 3) >= 10 { io.fail(p, "overlapping exclusive borrows"); }
+	if io.load(v + 3) == 2 { machine("488B85"); }
+	else { machine("488D85"); }
+	word32(io.load(v + 2));
+	emit(80);
+	io.store(v + 3, io.load(v + 3) + 10);
+	let top = io.load(1048586);
+	io.store(1150000 + top, v);
+	io.store(1048586, top + 1);
+	v
 }
 
 fn release(int mark) {
-    int top = io.load(1048586);
-    for top > mark {
-        top -= 1;
-        let v = io.load(1150000 + top);
-        if v < 0 { io.store(0 - v + 3, io.load(0 - v + 3) - 100); }
-        else { io.store(v + 3, io.load(v + 3) - 10); }
-    }
-    io.store(1048586, top);
+	int top = io.load(1048586);
+	for top > mark {
+		top -= 1;
+		let v = io.load(1150000 + top);
+		if v < 0 { io.store(0 - v + 3, io.load(0 - v + 3) - 100); }
+		else { io.store(v + 3, io.load(v + 3) - 10); }
+	}
+	io.store(1048586, top);
 }
 
 fn save(int v) {
-    if io.load(v + 3) == 2 {
-        machine("488B8D");
-        word32(io.load(v + 2));
-        machine("488901");
-    } else {
-        machine("488985");
-        word32(io.load(v + 2));
-    }
+	if io.load(v + 3) == 2 {
+		machine("488B8D");
+		word32(io.load(v + 2));
+		machine("488901");
+	} else {
+		machine("488985");
+		word32(io.load(v + 2));
+	}
 }

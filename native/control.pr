@@ -1,150 +1,150 @@
 // Each loop owns two forward trampolines. Nested loops restore the
 // enclosing targets, so break and continue only unwind their own scope.
 fn loop_open() {
-    let level = io.load(1048597) + 1;
-    if level > 500 { io.fail(0, "too many nested loops"); }
-    io.store(1048597, level);
-    let base = 2060000 + level * 3;
-    let skip = branch("E9");
-    io.store(base, branch("E9"));
-    io.store(base + 1, branch("E9"));
-    io.store(base + 2, io.load(1048579));
-    link(skip);
+	let level = io.load(1048597) + 1;
+	if level > 500 { io.fail(0, "too many nested loops"); }
+	io.store(1048597, level);
+	let base = 2060000 + level * 3;
+	let skip = branch("E9");
+	io.store(base, branch("E9"));
+	io.store(base + 1, branch("E9"));
+	io.store(base + 2, io.load(1048579));
+	link(skip);
 }
 
 fn loop_close(int next) {
-    let level = io.load(1048597);
-    let base = 2060000 + level * 3;
-    link(io.load(base));
-    relative(io.load(base + 1), next);
-    io.store(1048597, level - 1);
+	let level = io.load(1048597);
+	let base = 2060000 + level * 3;
+	link(io.load(base));
+	relative(io.load(base + 1), next);
+	io.store(1048597, level - 1);
 }
 
 fn loop_jump(string s, int p) -> int {
-    let level = io.load(1048597);
-    if level == 0 { io.fail(p, "loop control outside loop"); }
-    let base = 2060000 + level * 3;
-    drop_lists(io.load(base + 2));
-    int slot = base;
-    if token(s, p) == "continue" { slot += 1; }
-    relative(branch("E9"), io.load(slot) - 1);
-    let i = advance(s, p);
-    if token(s, i) == ";" { return advance(s, i); }
-    i
+	let level = io.load(1048597);
+	if level == 0 { io.fail(p, "loop control outside loop"); }
+	let base = 2060000 + level * 3;
+	drop_lists(io.load(base + 2));
+	int slot = base;
+	if token(s, p) == "continue" { slot += 1; }
+	relative(branch("E9"), io.load(slot) - 1);
+	let i = advance(s, p);
+	if token(s, i) == ";" { return advance(s, i); }
+	i
 }
 
 // Compile the action once as a local subroutine sharing the caller's
 // frame. Its registration participates in reverse-order scope cleanup.
 fn deferred(string s, int p) -> int {
-    let skip = branch("E9");
-    let action = pos();
-    io.store(1048598, 1);
-    let i = expression(s, advance(s, p), 1);
-    io.store(1048598, 0);
-    check(p, result(), 0);
-    emit(195);
-    link(skip);
-    let v = io.load(1048579);
-    if v >= 1101700 { io.fail(p, "too many cleanup actions"); }
-    io.store(v, p);
-    io.store(v + 1, 500);
-    if token(s, p) == "errdefer" { io.store(v + 1, 501); }
-    io.store(v + 2, action);
-    io.store(1048579, v + 4);
-    if token(s, i) == ";" { return advance(s, i); }
-    i
+	let skip = branch("E9");
+	let action = pos();
+	io.store(1048598, 1);
+	let i = expression(s, advance(s, p), 1);
+	io.store(1048598, 0);
+	check(p, result(), 0);
+	emit(195);
+	link(skip);
+	let v = io.load(1048579);
+	if v >= 1101700 { io.fail(p, "too many cleanup actions"); }
+	io.store(v, p);
+	io.store(v + 1, 500);
+	if token(s, p) == "errdefer" { io.store(v + 1, 501); }
+	io.store(v + 2, action);
+	io.store(1048579, v + 4);
+	if token(s, i) == ";" { return advance(s, i); }
+	i
 }
 
 fn switch_value(string s, int start, int as_expression) -> int {
-    let frame = io.load(1048584);
-    let input = reserve(1, start);
-    int i = expression(s, advance(s, start), 1);
-    let t = result();
-    store_slot(input);
-    if is_enum(t) || optional(t) && t != 5 {
-        let after = pattern_switch(s, i, t, input, as_expression);
-        io.store(1048584, frame);
-        return after;
-    }
-    if t < 1 || t > 4 { io.fail(start, "expected switch value"); }
-    i = expect(s, i, "{");
-    let skip = branch("E9");
-    let done = branch("E9");
-    link(skip);
-    int fallback = 0;
-    int output = 0;
-    int all_return = 1;
-    for token(s, i) != "}" {
-        if fallback != 0 { io.fail(i, "default must be last"); }
-        int miss = 0;
-        if token(s, i) == "default" {
-            fallback = 1;
-            i = advance(s, i);
-        } else {
-            i = expect(s, i, "case");
-            let first = branch("E9");
-            let hit = branch("E9");
-            link(first);
-            int more = 1;
-            for more == 1 {
-                load_slot(input);
-                emit(80);
-                i = expression(s, i, 1);
-                check(i, result(), t);
-                if token(s, i) == "." {
-                    check(i, t, 1);
-                    binary(">=", t, i);
-                    machine("4885C0");
-                    let outside = branch("0F84");
-                    i = expect(s, advance(s, i), ".");
-                    let inclusive = token(s, i) == "=";
-                    if inclusive { i = advance(s, i); }
-                    load_slot(input);
-                    emit(80);
-                    i = expression(s, i, 1);
-                    check(i, result(), 1);
-                    if inclusive { binary("<=", t, i); }
-                    else { binary("<", t, i); }
-                    link(outside);
-                } else { binary("==", t, i); }
-                machine("4885C0");
-                relative(branch("0F85"), hit - 1);
-                if token(s, i) == "," { i = advance(s, i); }
-                else { more = 0; }
-            }
-            miss = branch("E9");
-            link(hit);
-        }
-        i = expect(s, i, ":");
-        if as_expression == 1 {
-            i = expression(s, i, 1);
-            if result() == 0 { io.fail(i, "expected case value"); }
-            if output == 0 { output = result(); }
-            check(i, result(), output);
-            if token(s, i) == ";" { i = advance(s, i); }
-        } else {
-            let locals = io.load(1048579);
-            let outer = io.load(1048580);
-            io.store(1048580, locals);
-            io.store(1048592, io.load(1048592) + 1);
-            io.store(1048583, 0);
-            for token(s, i) != "case" && token(s, i) != "default" && token(s, i) != "}" {
-                io.store(1048583, 0);
-                i = statement(s, i);
-            }
-            if io.load(1048583) == 0 { all_return = 0; }
-            drop_lists(locals);
-            release_views(locals);
-            io.store(1048579, locals);
-            io.store(1048580, outer);
-            io.store(1048592, io.load(1048592) - 1);
-        }
-        relative(branch("E9"), done - 1);
-        if miss != 0 { link(miss); }
-    }
-    if as_expression == 1 && fallback == 0 { io.fail(i, "switch expression requires default"); }
-    if as_expression == 0 { io.store(1048583, fallback * all_return); }
-    link(done);
-    io.store(1048584, frame);
-    typed(output, advance(s, i))
+	let frame = io.load(1048584);
+	let input = reserve(1, start);
+	int i = expression(s, advance(s, start), 1);
+	let t = result();
+	store_slot(input);
+	if is_enum(t) || optional(t) && t != 5 {
+		let after = pattern_switch(s, i, t, input, as_expression);
+		io.store(1048584, frame);
+		return after;
+	}
+	if t < 1 || t > 4 { io.fail(start, "expected switch value"); }
+	i = expect(s, i, "{");
+	let skip = branch("E9");
+	let done = branch("E9");
+	link(skip);
+	int fallback = 0;
+	int output = 0;
+	int all_return = 1;
+	for token(s, i) != "}" {
+		if fallback != 0 { io.fail(i, "default must be last"); }
+		int miss = 0;
+		if token(s, i) == "default" {
+			fallback = 1;
+			i = advance(s, i);
+		} else {
+			i = expect(s, i, "case");
+			let first = branch("E9");
+			let hit = branch("E9");
+			link(first);
+			int more = 1;
+			for more == 1 {
+				load_slot(input);
+				emit(80);
+				i = expression(s, i, 1);
+				check(i, result(), t);
+				if token(s, i) == "." {
+					check(i, t, 1);
+					binary(">=", t, i);
+					machine("4885C0");
+					let outside = branch("0F84");
+					i = expect(s, advance(s, i), ".");
+					let inclusive = token(s, i) == "=";
+					if inclusive { i = advance(s, i); }
+					load_slot(input);
+					emit(80);
+					i = expression(s, i, 1);
+					check(i, result(), 1);
+					if inclusive { binary("<=", t, i); }
+					else { binary("<", t, i); }
+					link(outside);
+				} else { binary("==", t, i); }
+				machine("4885C0");
+				relative(branch("0F85"), hit - 1);
+				if token(s, i) == "," { i = advance(s, i); }
+				else { more = 0; }
+			}
+			miss = branch("E9");
+			link(hit);
+		}
+		i = expect(s, i, ":");
+		if as_expression == 1 {
+			i = expression(s, i, 1);
+			if result() == 0 { io.fail(i, "expected case value"); }
+			if output == 0 { output = result(); }
+			check(i, result(), output);
+			if token(s, i) == ";" { i = advance(s, i); }
+		} else {
+			let locals = io.load(1048579);
+			let outer = io.load(1048580);
+			io.store(1048580, locals);
+			io.store(1048592, io.load(1048592) + 1);
+			io.store(1048583, 0);
+			for token(s, i) != "case" && token(s, i) != "default" && token(s, i) != "}" {
+				io.store(1048583, 0);
+				i = statement(s, i);
+			}
+			if io.load(1048583) == 0 { all_return = 0; }
+			drop_lists(locals);
+			release_views(locals);
+			io.store(1048579, locals);
+			io.store(1048580, outer);
+			io.store(1048592, io.load(1048592) - 1);
+		}
+		relative(branch("E9"), done - 1);
+		if miss != 0 { link(miss); }
+	}
+	if as_expression == 1 && fallback == 0 { io.fail(i, "switch expression requires default"); }
+	if as_expression == 0 { io.store(1048583, fallback * all_return); }
+	link(done);
+	io.store(1048584, frame);
+	typed(output, advance(s, i))
 }

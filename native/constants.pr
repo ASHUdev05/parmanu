@@ -1,134 +1,134 @@
 // The constant evaluator accepts pure integer expressions and simple
 // one-parameter comptime functions. Bound recursion and total work.
 fn constant_slot(string s, string name) -> int {
-    int j = 0;
-    for j < io.load(1048603) {
-        let slot = 1800000 + j * 2;
-        if token(s, io.load(slot)) == name { return slot; }
-        j += 1;
-    }
-    0
+	int j = 0;
+	for j < io.load(1048603) {
+		let slot = 1800000 + j * 2;
+		if token(s, io.load(slot)) == name { return slot; }
+		j += 1;
+	}
+	0
 }
 
 fn const_apply(string op, int a, int b, int p) -> int {
-    if op == "+" { return a + b; }
-    if op == "-" { return a - b; }
-    if op == "*" { return a * b; }
-    if op == "/" || op == "%" {
-        if b == 0 { io.fail(p, "division by zero in constant"); }
-        if op == "/" { return a / b; }
-        return a % b;
-    }
-    if op == "==" && a == b || op == "!=" && a != b || op == "<" && a < b || op == ">" && a > b || op == "<=" && a <= b || op == ">=" && a >= b { return 1; }
-    if op == "&&" || op == "||" { io.fail(p, "expected integer operator"); }
-    0
+	if op == "+" { return a + b; }
+	if op == "-" { return a - b; }
+	if op == "*" { return a * b; }
+	if op == "/" || op == "%" {
+		if b == 0 { io.fail(p, "division by zero in constant"); }
+		if op == "/" { return a / b; }
+		return a % b;
+	}
+	if op == "==" && a == b || op == "!=" && a != b || op == "<" && a < b || op == ">" && a > b || op == "<=" && a <= b || op == ">=" && a >= b { return 1; }
+	if op == "&&" || op == "||" { io.fail(p, "expected integer operator"); }
+	0
 }
 
 fn evaluated(int n, int after) -> int {
-    io.store(1048604, n);
-    after
+	io.store(1048604, n);
+	after
 }
 
 fn const_call(string s, int f, int n, int depth) -> int {
-    let body = io.load(f + 1);
-    let name = io.load(f + 5);
-    if token(s, body) == "=>" {
-        const_expression(s, advance(s, body), 1, name, n, depth);
-        return io.load(1048604);
-    }
-    int i = expect(s, body, "{");
-    if token(s, i) == "if" {
-        i = const_expression(s, advance(s, i), 1, name, n, depth);
-        let condition = io.load(1048604);
-        i = expect(s, i, "{");
-        if condition != 0 {
-            i = expect(s, i, "return");
-            const_expression(s, i, 1, name, n, depth);
-            return io.load(1048604);
-        }
-        for token(s, i) != "}" {
-            if token(s, i) == "" { io.fail(i, "unterminated constant branch"); }
-            i = advance(s, i);
-        }
-        i = advance(s, i);
-    }
-    if token(s, i) == "return" { i = advance(s, i); }
-    i = const_expression(s, i, 1, name, n, depth);
-    if token(s, i) == ";" { i = advance(s, i); }
-    expect(s, i, "}");
-    io.load(1048604)
+	let body = io.load(f + 1);
+	let name = io.load(f + 5);
+	if token(s, body) == "=>" {
+		const_expression(s, advance(s, body), 1, name, n, depth);
+		return io.load(1048604);
+	}
+	int i = expect(s, body, "{");
+	if token(s, i) == "if" {
+		i = const_expression(s, advance(s, i), 1, name, n, depth);
+		let condition = io.load(1048604);
+		i = expect(s, i, "{");
+		if condition != 0 {
+			i = expect(s, i, "return");
+			const_expression(s, i, 1, name, n, depth);
+			return io.load(1048604);
+		}
+		for token(s, i) != "}" {
+			if token(s, i) == "" { io.fail(i, "unterminated constant branch"); }
+			i = advance(s, i);
+		}
+		i = advance(s, i);
+	}
+	if token(s, i) == "return" { i = advance(s, i); }
+	i = const_expression(s, i, 1, name, n, depth);
+	if token(s, i) == ";" { i = advance(s, i); }
+	expect(s, i, "}");
+	io.load(1048604)
 }
 
 fn const_atom(string s, int p, int name, int n, int depth) -> int {
-    let word = token(s, p);
-    let next = advance(s, p);
-    if word == "(" {
-        let i = const_expression(s, next, 1, name, n, depth + 1);
-        return expect(s, i, ")");
-    }
-    if word == "-" {
-        let i = const_expression(s, next, 6, name, n, depth + 1);
-        return evaluated(-io.load(1048604), i);
-    }
-    if digit(text.byte(s, p)) {
-        int i = p;
-        int value = 0;
-        for i < end(s, p) {
-            if !digit(text.byte(s, i)) { io.fail(i, "expected integer constant"); }
-            value = value * 10 + (text.byte(s, i) - 48);
-            i += 1;
-        }
-        return evaluated(value, next);
-    }
-    if name != 0 && word == token(s, name) { return evaluated(n, next); }
-    if token(s, next) == "(" {
-        let f = lookup(s, word);
-        if f == 0 || io.load(1820000 + (f - 1050000) / 40) != 1 { io.fail(p, "expected comptime function"); }
-        let i = const_expression(s, advance(s, next), 1, name, n, depth + 1);
-        let value = const_call(s, f, io.load(1048604), depth + 1);
-        return evaluated(value, expect(s, i, ")"));
-    }
-    let slot = constant_slot(s, word);
-    if slot == 0 { io.fail(p, "unknown constant"); }
-    evaluated(io.load(slot + 1), next)
+	let word = token(s, p);
+	let next = advance(s, p);
+	if word == "(" {
+		let i = const_expression(s, next, 1, name, n, depth + 1);
+		return expect(s, i, ")");
+	}
+	if word == "-" {
+		let i = const_expression(s, next, 6, name, n, depth + 1);
+		return evaluated(-io.load(1048604), i);
+	}
+	if digit(text.byte(s, p)) {
+		int i = p;
+		int value = 0;
+		for i < end(s, p) {
+			if !digit(text.byte(s, i)) { io.fail(i, "expected integer constant"); }
+			value = value * 10 + (text.byte(s, i) - 48);
+			i += 1;
+		}
+		return evaluated(value, next);
+	}
+	if name != 0 && word == token(s, name) { return evaluated(n, next); }
+	if token(s, next) == "(" {
+		let f = lookup(s, word);
+		if f == 0 || io.load(1820000 + (f - 1050000) / 40) != 1 { io.fail(p, "expected comptime function"); }
+		let i = const_expression(s, advance(s, next), 1, name, n, depth + 1);
+		let value = const_call(s, f, io.load(1048604), depth + 1);
+		return evaluated(value, expect(s, i, ")"));
+	}
+	let slot = constant_slot(s, word);
+	if slot == 0 { io.fail(p, "unknown constant"); }
+	evaluated(io.load(slot + 1), next)
 }
 
 fn const_expression(string s, int p, int minimum, int name, int n, int depth) -> int {
-    let budget = io.load(1048605);
-    if depth > 96 || budget <= 0 { io.fail(p, "constant evaluation limit"); }
-    io.store(1048605, budget - 1);
-    int i = const_atom(s, p, name, n, depth);
-    for precedence(token(s, i)) >= minimum {
-        let left = io.load(1048604);
-        let op = token(s, i);
-        i = const_expression(s, advance(s, i), precedence(op) + 1, name, n, depth + 1);
-        io.store(1048604, const_apply(op, left, io.load(1048604), i));
-    }
-    i
+	let budget = io.load(1048605);
+	if depth > 96 || budget <= 0 { io.fail(p, "constant evaluation limit"); }
+	io.store(1048605, budget - 1);
+	int i = const_atom(s, p, name, n, depth);
+	for precedence(token(s, i)) >= minimum {
+		let left = io.load(1048604);
+		let op = token(s, i);
+		i = const_expression(s, advance(s, i), precedence(op) + 1, name, n, depth + 1);
+		io.store(1048604, const_apply(op, left, io.load(1048604), i));
+	}
+	i
 }
 
 fn constant_decl(string s, int p) -> int {
-    let name = advance(s, p);
-    identifier(s, name);
-    if constant_slot(s, token(s, name)) != 0 { io.fail(name, "duplicate constant"); }
-    let n = io.load(1048603);
-    if n >= 10000 { io.fail(p, "constant limit"); }
-    io.store(1048605, 1000000);
-    let first = expect(s, advance(s, name), "=");
-    let i = const_expression(s, first, 1, 0, 0, 0);
-    io.store(1800000 + n * 2, name);
-    io.store(1800001 + n * 2, io.load(1048604));
-    io.store(1048603, n + 1);
-    if token(s, i) == ";" { return advance(s, i); }
-    i
+	let name = advance(s, p);
+	identifier(s, name);
+	if constant_slot(s, token(s, name)) != 0 { io.fail(name, "duplicate constant"); }
+	let n = io.load(1048603);
+	if n >= 10000 { io.fail(p, "constant limit"); }
+	io.store(1048605, 1000000);
+	let first = expect(s, advance(s, name), "=");
+	let i = const_expression(s, first, 1, 0, 0, 0);
+	io.store(1800000 + n * 2, name);
+	io.store(1800001 + n * 2, io.load(1048604));
+	io.store(1048603, n + 1);
+	if token(s, i) == ";" { return advance(s, i); }
+	i
 }
 
 fn const_function(string s, int p) -> int {
-    let f = io.load(1048578);
-    let i = signature(s, advance(s, p));
-    if io.load(f + 3) != 1 || io.load(f + 2) != 1 || io.load(f + 6) != 1 || throws_type(f) != 0 {
-        io.fail(p, "expected comptime fn(int) returning int");
-    }
-    io.store(1820000 + (f - 1050000) / 40, 1);
-    i
+	let f = io.load(1048578);
+	let i = signature(s, advance(s, p));
+	if io.load(f + 3) != 1 || io.load(f + 2) != 1 || io.load(f + 6) != 1 || throws_type(f) != 0 {
+		io.fail(p, "expected comptime fn(int) returning int");
+	}
+	io.store(1820000 + (f - 1050000) / 40, 1);
+	i
 }

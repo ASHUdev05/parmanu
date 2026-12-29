@@ -1,91 +1,91 @@
 fn is_list(int t) -> bool { t >= 101 && t <= 104 }
 
 fn empty_list(int p) -> int {
-    let slot = reserve(3, p);
-    machine("31C0");
-    store_slot(slot);
-    store_slot(slot + 8);
-    store_slot(slot + 16);
-    slot
+	let slot = reserve(3, p);
+	machine("31C0");
+	store_slot(slot);
+	store_slot(slot + 8);
+	store_slot(slot + 16);
+	slot
 }
 
 fn list_type(string s, int p) -> int {
-    let i = expect(s, advance(s, p), "<");
-    let t = kind(s, i);
-    if t > 4 { io.fail(i, "list requires scalar type"); }
-    typed(100 + t, expect(s, advance(s, i), ">"))
+	let i = expect(s, advance(s, p), "<");
+	let t = kind(s, i);
+	if t > 4 { io.fail(i, "list requires scalar type"); }
+	typed(100 + t, expect(s, advance(s, i), ">"))
 }
 
 fn list_init(string s, int p, int name, int mutable, int wanted) -> int {
-    int i = list_type(s, p);
-    let t = result();
-    if wanted != 0 { check(p, t, wanted); }
-    i = expect(s, expect(s, i, "("), ")");
-    bind(s, name, t, empty_list(p), mutable);
-    i
+	int i = list_type(s, p);
+	let t = result();
+	if wanted != 0 { check(p, t, wanted); }
+	i = expect(s, expect(s, i, "("), ")");
+	bind(s, name, t, empty_list(p), mutable);
+	i
 }
 
 fn list_append(int slot) {
-    machine("488D8D");
-    word32(slot);
-    machine("5150");
-    intrinsic(24, 2);
+	machine("488D8D");
+	word32(slot);
+	machine("5150");
+	intrinsic(24, 2);
 }
 
 fn list_element(int slot) {
-    machine("488B8D");
-    word32(slot + 16);
-    machine("488B04C1");
+	machine("488B8D");
+	word32(slot + 16);
+	machine("488B04C1");
 }
 
 fn list_member(string s, int p, int v, int member) -> int {
-    let name = token(s, member);
-    let t = io.load(v + 1) - 100;
-    let slot = io.load(v + 2);
-    let start = expect(s, advance(s, member), "(");
-    if name == "append" {
-        if io.load(v + 3) != 1 { io.fail(p, "list must be mutable and unborrowed"); }
-        let i = expression(s, start, 1);
-        check(start, result(), t);
-        list_append(slot);
-        return typed(0, expect(s, i, ")"));
-    }
-    if name == "get" {
-        let i = expression(s, start, 1);
-        check(start, result(), 1);
-        machine("483B85");
-        word32(slot);
-        let missing = branch("0F83");
-        list_element(slot);
-        machine("BA01000000");
-        let done = branch("E9");
-        link(missing);
-        machine("31C031D2");
-        link(done);
-        return typed(5 + t, expect(s, i, ")"));
-    }
-    query(s, p, v)
+	let name = token(s, member);
+	let t = io.load(v + 1) - 100;
+	let slot = io.load(v + 2);
+	let start = expect(s, advance(s, member), "(");
+	if name == "append" {
+		if io.load(v + 3) != 1 { io.fail(p, "list must be mutable and unborrowed"); }
+		let i = expression(s, start, 1);
+		check(start, result(), t);
+		list_append(slot);
+		return typed(0, expect(s, i, ")"));
+	}
+	if name == "get" {
+		let i = expression(s, start, 1);
+		check(start, result(), 1);
+		machine("483B85");
+		word32(slot);
+		let missing = branch("0F83");
+		list_element(slot);
+		machine("BA01000000");
+		let done = branch("E9");
+		link(missing);
+		machine("31C031D2");
+		link(done);
+		return typed(5 + t, expect(s, i, ")"));
+	}
+	query(s, p, v)
 }
 
 // Preserve both return registers and the checked-error discriminator.
 fn drop_lists(int first) { cleanup(first, 0); }
 
 fn cleanup(int first, int error_path) {
-    int v = io.load(1048579);
-    for v > first {
-        v -= 4;
-        let t = io.load(v + 1);
-        if t == 500 || t == 501 && error_path == 1 {
-            machine("50524152");
-            relative(branch("E8"), io.load(v + 2));
-            machine("415A5A58");
-        }
-        if is_list(t) || dictionary(t) {
-            machine("50524152");
-            load_slot(io.load(v + 2) + 16);
-            emit(80);
-            intrinsic(40, 1);
-            machine("415A5A58");
-        }
-    }
+	int v = io.load(1048579);
+	for v > first {
+		v -= 4;
+		let t = io.load(v + 1);
+		if t == 500 || t == 501 && error_path == 1 {
+			machine("50524152");
+			relative(branch("E8"), io.load(v + 2));
+			machine("415A5A58");
+		}
+		if is_list(t) || dictionary(t) {
+			machine("50524152");
+			load_slot(io.load(v + 2) + 16);
+			emit(80);
+			intrinsic(40, 1);
+			machine("415A5A58");
+		}
+	}
 }

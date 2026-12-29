@@ -1,45 +1,45 @@
 // A double uses one scalar slot. Perform arithmetic in SSE registers
 // and transfer the resulting bits back into the internal integer ABI.
 fn decimal_literal(string s, int p, int whole, int dot, int next) -> int {
-    int numerator = whole;
-    int denominator = 1;
-    int i = dot + 1;
-    for digit(text.byte(s, i)) {
-        if denominator >= 100000000000000000 || numerator > 922337203685477579 {
-            io.fail(p, "decimal literal outside supported precision");
-        }
-        numerator = numerator * 10 + (text.byte(s, i) - 48);
-        denominator = denominator * 10;
-        i += 1;
-    }
-    machine("48B8");
-    put(pos(), numerator, 8);
-    io.store(1048576, pos() + 8);
-    machine("F2480F2AC048B9");
-    put(pos(), denominator, 8);
-    io.store(1048576, pos() + 8);
-    machine("F2480F2AC9F20F5EC166480F7EC0");
-    typed(35, next)
+	int numerator = whole;
+	int denominator = 1;
+	int i = dot + 1;
+	for digit(text.byte(s, i)) {
+		if denominator >= 100000000000000000 || numerator > 922337203685477579 {
+			io.fail(p, "decimal literal outside supported precision");
+		}
+		numerator = numerator * 10 + (text.byte(s, i) - 48);
+		denominator = denominator * 10;
+		i += 1;
+	}
+	machine("48B8");
+	put(pos(), numerator, 8);
+	io.store(1048576, pos() + 8);
+	machine("F2480F2AC048B9");
+	put(pos(), denominator, 8);
+	io.store(1048576, pos() + 8);
+	machine("F2480F2AC9F20F5EC166480F7EC0");
+	typed(35, next)
 }
 
 fn double_op(string op, int p) -> int {
-    machine("4889C15866480F6EC066480F6EC9");
-    if op == "+" { machine("F20F58C1"); }
-    else if op == "-" { machine("F20F5CC1"); }
-    else if op == "*" { machine("F20F59C1"); }
-    else if op == "/" { machine("F20F5EC1"); }
-    else {
-        machine("660F2EC1");
-        if op == "==" { machine("0F94C00F9BC120C8"); }
-        else if op == "!=" { machine("0F95C00F9AC108C8"); }
-        else if op == "<" { machine("0F92C00F9BC120C8"); }
-        else if op == "<=" { machine("0F96C00F9BC120C8"); }
-        else if op == ">" { machine("0F97C0"); }
-        else if op == ">=" { machine("0F93C0"); }
-        else { io.fail(p, "unsupported f64 operator"); }
-        machine("0FB6C0");
-        return 2;
-    }
-    machine("66480F7EC0");
-    35
+	machine("4889C15866480F6EC066480F6EC9");
+	if op == "+" { machine("F20F58C1"); }
+	else if op == "-" { machine("F20F5CC1"); }
+	else if op == "*" { machine("F20F59C1"); }
+	else if op == "/" { machine("F20F5EC1"); }
+	else {
+		machine("660F2EC1");
+		if op == "==" { machine("0F94C00F9BC120C8"); }
+		else if op == "!=" { machine("0F95C00F9AC108C8"); }
+		else if op == "<" { machine("0F92C00F9BC120C8"); }
+		else if op == "<=" { machine("0F96C00F9BC120C8"); }
+		else if op == ">" { machine("0F97C0"); }
+		else if op == ">=" { machine("0F93C0"); }
+		else { io.fail(p, "unsupported f64 operator"); }
+		machine("0FB6C0");
+		return 2;
+	}
+	machine("66480F7EC0");
+	35
 }

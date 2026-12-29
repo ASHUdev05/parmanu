@@ -3,103 +3,103 @@
 fn loan_record(int v) -> int { 1140000 + v - 1100100 }
 
 fn release_views(int first) {
-    int v = io.load(1048579);
-    for v > first {
-        v -= 4;
-        release_view(v);
-    }
+	int v = io.load(1048579);
+	for v > first {
+		v -= 4;
+		release_view(v);
+	}
 }
 
 fn slice_init(string s, int name, int p, int v) -> int {
-    let count = (io.load(v + 1) - 1000) / 8;
-    int i = advance(s, advance(s, p));
-    int first = 0;
-    if digit(text.byte(s, i)) { first = number(s, i); i = advance(s, i); }
-    i = expect(s, expect(s, i, "."), ".");
-    int limit = count;
-    if token(s, i) != "]" {
-        int add = 0;
-        if token(s, i) == "=" { add = 1; i = advance(s, i); }
-        limit = number(s, i) + add;
-        i = advance(s, i);
-    }
-    if first > limit || limit > count { io.fail(p, "invalid slice bounds"); }
-    let slot = io.load(1048579);
-    bind(s, name, 1000 + (limit - first) * 8 + io.load(v + 1) % 8, io.load(v + 2) - first * 8, 0);
-    io.store(loan_record(slot), v);
-    io.store(1048607, io.load(1048607) + 1);
-    io.store(v + 3, io.load(v + 3) + 100);
-    expect(s, i, "]")
+	let count = (io.load(v + 1) - 1000) / 8;
+	int i = advance(s, advance(s, p));
+	int first = 0;
+	if digit(text.byte(s, i)) { first = number(s, i); i = advance(s, i); }
+	i = expect(s, expect(s, i, "."), ".");
+	int limit = count;
+	if token(s, i) != "]" {
+		int add = 0;
+		if token(s, i) == "=" { add = 1; i = advance(s, i); }
+		limit = number(s, i) + add;
+		i = advance(s, i);
+	}
+	if first > limit || limit > count { io.fail(p, "invalid slice bounds"); }
+	let slot = io.load(1048579);
+	bind(s, name, 1000 + (limit - first) * 8 + io.load(v + 1) % 8, io.load(v + 2) - first * 8, 0);
+	io.store(loan_record(slot), v);
+	io.store(1048607, io.load(1048607) + 1);
+	io.store(v + 3, io.load(v + 3) + 100);
+	expect(s, i, "]")
 }
 
 fn array_assignment(string s, int p, int v) -> int {
-    let index = advance(s, advance(s, p));
-    int i = expression(s, index, 1);
-    check(index, result(), 1);
-    i = expect(s, i, "]");
-    if io.load(v + 3) != 1 { io.fail(p, "array is immutable or borrowed"); }
-    array_address(v);
-    emit(80);
-    let t = io.load(v + 1) % 8;
-    let op = token(s, i);
-    let at = i;
-    if op != "=" {
-        if op != "+=" && op != "-=" { io.fail(i, "expected assignment"); }
-        check(i, t, 1);
-        machine("488B0050");
-    }
-    i = expression(s, advance(s, i), 1);
-    check(index, result(), t);
-    if op != "=" { binary(text.slice(s, at, at + 1), t, p); }
-    machine("59488901");
-    if token(s, i) == ";" { return advance(s, i); }
-    i
+	let index = advance(s, advance(s, p));
+	int i = expression(s, index, 1);
+	check(index, result(), 1);
+	i = expect(s, i, "]");
+	if io.load(v + 3) != 1 { io.fail(p, "array is immutable or borrowed"); }
+	array_address(v);
+	emit(80);
+	let t = io.load(v + 1) % 8;
+	let op = token(s, i);
+	let at = i;
+	if op != "=" {
+		if op != "+=" && op != "-=" { io.fail(i, "expected assignment"); }
+		check(i, t, 1);
+		machine("488B0050");
+	}
+	i = expression(s, advance(s, i), 1);
+	check(index, result(), t);
+	if op != "=" { binary(text.slice(s, at, at + 1), t, p); }
+	machine("59488901");
+	if token(s, i) == ";" { return advance(s, i); }
+	i
 }
 
 fn assignment_follows(string s, int start) -> bool {
-    int depth = 1;
-    int i = start;
-    for depth > 0 {
-        let op = token(s, i);
-        if op == "" { io.fail(start, "unclosed index"); }
-        if op == "[" { depth += 1; }
-        if op == "]" { depth -= 1; }
-        i = advance(s, i);
-    }
-    token(s, i) == "=" || token(s, i) == "+=" || token(s, i) == "-="
+	int depth = 1;
+	int i = start;
+	for depth > 0 {
+		let op = token(s, i);
+		if op == "" { io.fail(start, "unclosed index"); }
+		if op == "[" { depth += 1; }
+		if op == "]" { depth -= 1; }
+		i = advance(s, i);
+	}
+	token(s, i) == "=" || token(s, i) == "+=" || token(s, i) == "-="
 }
 
 fn counted_loop(string s, int p) -> int {
-    let locals = io.load(1048579);
-    let outer = io.load(1048580);
-    let frame = io.load(1048584);
-    io.store(1048580, locals);
-    int i = statement(s, p);
-    let test = pos();
-    i = expression(s, i, 1);
-    check(p, result(), 2);
-    machine("4885C0");
-    let exit = branch("0F84");
-    let body = branch("E9");
-    let step = pos();
-    i = expect(s, i, ";");
-    let op = token(s, advance(s, i));
-    if op != "++" && op != "--" && op != "+=" && op != "-=" && op != "=" {
-        io.fail(i, "expected loop update");
-    }
-    i = statement(s, i);
-    relative(branch("E9"), test);
-    link(body);
-    loop_open();
-    i = block(s, i, 0);
-    relative(branch("E9"), step);
-    loop_close(step);
-    link(exit);
-    drop_lists(locals);
-    release_views(locals);
-    io.store(1048579, locals);
-    io.store(1048580, outer);
-    io.store(1048584, frame);
-    io.store(1048583, 0);
-    i
+	let locals = io.load(1048579);
+	let outer = io.load(1048580);
+	let frame = io.load(1048584);
+	io.store(1048580, locals);
+	int i = statement(s, p);
+	let test = pos();
+	i = expression(s, i, 1);
+	check(p, result(), 2);
+	machine("4885C0");
+	let exit = branch("0F84");
+	let body = branch("E9");
+	let step = pos();
+	i = expect(s, i, ";");
+	let op = token(s, advance(s, i));
+	if op != "++" && op != "--" && op != "+=" && op != "-=" && op != "=" {
+		io.fail(i, "expected loop update");
+	}
+	i = statement(s, i);
+	relative(branch("E9"), test);
+	link(body);
+	loop_open();
+	i = block(s, i, 0);
+	relative(branch("E9"), step);
+	loop_close(step);
+	link(exit);
+	drop_lists(locals);
+	release_views(locals);
+	io.store(1048579, locals);
+	io.store(1048580, outer);
+	io.store(1048584, frame);
+	io.store(1048583, 0);
+	i
 }

@@ -2,21 +2,21 @@ package main
 import "std/io"
 
 fn sum(int limit) -> int {
-    int i = 0
-    total := 0
-    for i < limit {
-        i += 1
-        if i % 2 == 0 {
-            total += i * 2
-        } else {
-            total += 1
-        }
-    }
-    total
+	int i = 0
+	total := 0
+	for i < limit {
+		i += 1
+		if i % 2 == 0 {
+			total += i * 2
+		} else {
+			total += 1
+		}
+	}
+	total
 }
 
 fn main() {
-    let result = sum(6)
-    io.println(result)
-    io.println(result == 27 && 2 + 3 * 4 == 14)
+	let result = sum(6)
+	io.println(result)
+	io.println(result == 27 && 2 + 3 * 4 == 14)
 }

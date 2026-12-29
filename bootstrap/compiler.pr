@@ -4,285 +4,285 @@ import "std/text"
 
 // All cursors are byte offsets into the immutable input.
 fn digit(int c) -> bool {
-    c >= 48 && c <= 57
+	c >= 48 && c <= 57
 }
 
 fn letter(int c) -> bool {
-    c == 95 || c >= 65 && c <= 90 || c >= 97 && c <= 122
+	c == 95 || c >= 65 && c <= 90 || c >= 97 && c <= 122
 }
 
 fn skip(string s, int start) -> int {
-    int p = start;
-    for text.byte(s, p) >= 0 {
-        let c = text.byte(s, p);
-        let next = text.byte(s, p + 1);
-        if c == 32 || c == 9 || c == 10 || c == 13 {
-            p += 1;
-        } else if c == 47 && next == 47 {
-            for text.byte(s, p) >= 0 && text.byte(s, p) != 10 {
-                p += 1;
-            }
-        } else if c == 47 && next == 42 {
-            p += 2;
-            for !(text.byte(s, p) == 42 && text.byte(s, p + 1) == 47) {
-                if text.byte(s, p) < 0 { io.fail(start, "unterminated comment"); }
-                p += 1;
-            }
-            p += 2;
-        } else { return p; }
-    }
-    p
+	int p = start;
+	for text.byte(s, p) >= 0 {
+		let c = text.byte(s, p);
+		let next = text.byte(s, p + 1);
+		if c == 32 || c == 9 || c == 10 || c == 13 {
+			p += 1;
+		} else if c == 47 && next == 47 {
+			for text.byte(s, p) >= 0 && text.byte(s, p) != 10 {
+				p += 1;
+			}
+		} else if c == 47 && next == 42 {
+			p += 2;
+			for !(text.byte(s, p) == 42 && text.byte(s, p + 1) == 47) {
+				if text.byte(s, p) < 0 { io.fail(start, "unterminated comment"); }
+				p += 1;
+			}
+			p += 2;
+		} else { return p; }
+	}
+	p
 }
 
 fn end(string s, int p) -> int {
-    let c = text.byte(s, p);
-    if c < 0 { return p; }
-    int i = p + 1;
-    if letter(c) {
-        for letter(text.byte(s, i)) || digit(text.byte(s, i)) { i += 1; }
-    } else if digit(c) {
-        for digit(text.byte(s, i)) { i += 1; }
-    } else if c == 34 {
-        for text.byte(s, i) != 34 {
-            if text.byte(s, i) < 0 { io.fail(p, "unterminated string"); }
-            if text.byte(s, i) == 92 { i += 1; }
-            i += 1;
-        }
-        i += 1;
-    } else {
-        if c >= 128 { io.fail(p, "expected ASCII token"); }
-        let d = text.byte(s, i);
-        if d == 61 && (c == 33 || c == 61 || c == 60 || c == 62 || c == 43 || c == 45 || c == 58) {
-            i += 1;
-        } else if c == 45 && d == 62 || c == 38 && d == 38 || c == 124 && d == 124 {
-            i += 1;
-        }
-    }
-    i
+	let c = text.byte(s, p);
+	if c < 0 { return p; }
+	int i = p + 1;
+	if letter(c) {
+		for letter(text.byte(s, i)) || digit(text.byte(s, i)) { i += 1; }
+	} else if digit(c) {
+		for digit(text.byte(s, i)) { i += 1; }
+	} else if c == 34 {
+		for text.byte(s, i) != 34 {
+			if text.byte(s, i) < 0 { io.fail(p, "unterminated string"); }
+			if text.byte(s, i) == 92 { i += 1; }
+			i += 1;
+		}
+		i += 1;
+	} else {
+		if c >= 128 { io.fail(p, "expected ASCII token"); }
+		let d = text.byte(s, i);
+		if d == 61 && (c == 33 || c == 61 || c == 60 || c == 62 || c == 43 || c == 45 || c == 58) {
+			i += 1;
+		} else if c == 45 && d == 62 || c == 38 && d == 38 || c == 124 && d == 124 {
+			i += 1;
+		}
+	}
+	i
 }
 
 fn token(string s, int p) -> string {
-    text.slice(s, p, end(s, p))
+	text.slice(s, p, end(s, p))
 }
 
 fn advance(string s, int p) -> int {
-    skip(s, end(s, p))
+	skip(s, end(s, p))
 }
 
 fn expect(string s, int p, string expected) -> int {
-    if token(s, p) != expected { io.fail(p, expected); }
-    advance(s, p)
+	if token(s, p) != expected { io.fail(p, expected); }
+	advance(s, p)
 }
 
 fn identifier(string s, int p) -> int {
-    let name = token(s, p);
-    if !letter(text.byte(s, p)) || name == "null" || name == "nil" {
-        io.fail(p, "expected identifier");
-    }
-    io.print("g_");
-    io.print(name);
-    advance(s, p)
+	let name = token(s, p);
+	if !letter(text.byte(s, p)) || name == "null" || name == "nil" {
+		io.fail(p, "expected identifier");
+	}
+	io.print("g_");
+	io.print(name);
+	advance(s, p)
 }
 
 fn type_name(string s, int p) -> int {
-    let name = token(s, p);
-    if name == "int" { io.print("i64"); }
-    else if name == "bool" { io.print("bool"); }
-    else if name == "string" { io.print("&'static str"); }
-    else { io.fail(p, "unsupported type"); }
-    advance(s, p)
+	let name = token(s, p);
+	if name == "int" { io.print("i64"); }
+	else if name == "bool" { io.print("bool"); }
+	else if name == "string" { io.print("&'static str"); }
+	else { io.fail(p, "unsupported type"); }
+	advance(s, p)
 }
 
 fn precedence(string op) -> int {
-    if op == "||" { return 1; }
-    if op == "&&" { return 2; }
-    if op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=" { return 3; }
-    if op == "+" || op == "-" { return 4; }
-    if op == "*" || op == "/" || op == "%" { return 5; }
-    0
+	if op == "||" { return 1; }
+	if op == "&&" { return 2; }
+	if op == "==" || op == "!=" || op == "<" || op == ">" || op == "<=" || op == ">=" { return 3; }
+	if op == "+" || op == "-" { return 4; }
+	if op == "*" || op == "/" || op == "%" { return 5; }
+	0
 }
 
 // Interpolate simple names in a literal passed to io.println.
 fn line_literal(string s, int p) -> int {
-    let last = end(s, p) - 1;
-    int i = p + 1;
-    int start = i;
-    for i < last {
-        if text.byte(s, i) == 123 {
-            io.print("rt::print(\"");
-            io.print(text.slice(s, start, i));
-            io.print("\"); rt::print(");
-            i = identifier(s, i + 1);
-            i = expect(s, i, "}");
-            io.print("); ");
-            start = i;
-        } else { i += 1; }
-    }
-    io.print("rt::println(\"");
-    io.print(text.slice(s, start, last));
-    io.print("\")");
-    expect(s, advance(s, p), ")")
+	let last = end(s, p) - 1;
+	int i = p + 1;
+	int start = i;
+	for i < last {
+		if text.byte(s, i) == 123 {
+			io.print("rt::print(\"");
+			io.print(text.slice(s, start, i));
+			io.print("\"); rt::print(");
+			i = identifier(s, i + 1);
+			i = expect(s, i, "}");
+			io.print("); ");
+			start = i;
+		} else { i += 1; }
+	}
+	io.print("rt::println(\"");
+	io.print(text.slice(s, start, last));
+	io.print("\")");
+	expect(s, advance(s, p), ")")
 }
 
 fn atom(string s, int p) -> int {
-    let word = token(s, p);
-    let c = text.byte(s, p);
-    int i = advance(s, p);
-    if word == "-" || word == "!" {
-        io.print(word);
-        return atom(s, i);
-    }
-    if word == "(" {
-        io.print("(");
-        i = expression(s, i, 1);
-        io.print(")");
-        return expect(s, i, ")");
-    }
-    if digit(c) { io.print(word); io.print("i64"); return i; }
-    if c == 34 || word == "true" || word == "false" {
-        io.print(word);
-        return i;
-    }
-    if word == "io" || word == "text" {
-        i = expect(s, i, ".");
-        let member = token(s, i);
-        if word == "io" {
-            if member != "print" && member != "println" && member != "read" && member != "fail" && member != "load" && member != "store" && member != "flush" && member != "command" {
-                io.fail(i, "unknown io member");
-            }
-        } else if member != "byte" && member != "slice" { io.fail(i, "unknown text member"); }
-        i = advance(s, i);
-        if member == "println" && text.byte(s, advance(s, i)) == 34 {
-            return line_literal(s, expect(s, i, "("));
-        }
-        io.print("rt::");
-        io.print(member);
-    } else { i = identifier(s, p); }
-    if token(s, i) == "(" {
-        io.print("(");
-        i = advance(s, i);
-        if token(s, i) != ")" {
-            i = expression(s, i, 1);
-            for token(s, i) == "," {
-                io.print(", ");
-                i = expression(s, advance(s, i), 1);
-            }
-        }
-        io.print(")");
-        i = expect(s, i, ")");
-    }
-    i
+	let word = token(s, p);
+	let c = text.byte(s, p);
+	int i = advance(s, p);
+	if word == "-" || word == "!" {
+		io.print(word);
+		return atom(s, i);
+	}
+	if word == "(" {
+		io.print("(");
+		i = expression(s, i, 1);
+		io.print(")");
+		return expect(s, i, ")");
+	}
+	if digit(c) { io.print(word); io.print("i64"); return i; }
+	if c == 34 || word == "true" || word == "false" {
+		io.print(word);
+		return i;
+	}
+	if word == "io" || word == "text" {
+		i = expect(s, i, ".");
+		let member = token(s, i);
+		if word == "io" {
+			if member != "print" && member != "println" && member != "read" && member != "fail" && member != "load" && member != "store" && member != "flush" && member != "command" {
+				io.fail(i, "unknown io member");
+			}
+		} else if member != "byte" && member != "slice" { io.fail(i, "unknown text member"); }
+		i = advance(s, i);
+		if member == "println" && text.byte(s, advance(s, i)) == 34 {
+			return line_literal(s, expect(s, i, "("));
+		}
+		io.print("rt::");
+		io.print(member);
+	} else { i = identifier(s, p); }
+	if token(s, i) == "(" {
+		io.print("(");
+		i = advance(s, i);
+		if token(s, i) != ")" {
+			i = expression(s, i, 1);
+			for token(s, i) == "," {
+				io.print(", ");
+				i = expression(s, advance(s, i), 1);
+			}
+		}
+		io.print(")");
+		i = expect(s, i, ")");
+	}
+	i
 }
 
 fn expression(string s, int p, int minimum) -> int {
-    int i = atom(s, p);
-    for precedence(token(s, i)) >= minimum {
-        let op = token(s, i);
-        io.print(" ");
-        io.print(op);
-        io.print(" ");
-        i = expression(s, advance(s, i), precedence(op) + 1);
-    }
-    i
+	int i = atom(s, p);
+	for precedence(token(s, i)) >= minimum {
+		let op = token(s, i);
+		io.print(" ");
+		io.print(op);
+		io.print(" ");
+		i = expression(s, advance(s, i), precedence(op) + 1);
+	}
+	i
 }
 
 fn block(string s, int start) -> int {
-    int i = expect(s, start, "{");
-    io.print(" {\n");
-    for token(s, i) != "}" {
-        i = statement(s, i);
-    }
-    io.print("}\n");
-    advance(s, i)
+	int i = expect(s, start, "{");
+	io.print(" {\n");
+	for token(s, i) != "}" {
+		i = statement(s, i);
+	}
+	io.print("}\n");
+	advance(s, i)
 }
 
 fn statement(string s, int start) -> int {
-    let word = token(s, start);
-    int i = advance(s, start);
-    if word == "if" || word == "for" {
-        if word == "if" { io.print("if "); }
-        else { io.print("while "); }
-        i = expression(s, i, 1);
-        i = block(s, i);
-        if word == "if" && token(s, i) == "else" {
-            io.print("else ");
-            i = advance(s, i);
-            if token(s, i) == "if" { return statement(s, i); }
-            i = block(s, i);
-        }
-        return i;
-    }
-    if word == "let" || word == "int" || word == "string" || word == "bool" {
-        io.print("let ");
-        if word != "let" { io.print("mut "); }
-        i = identifier(s, i);
-        if word != "let" {
-            io.print(": ");
-            type_name(s, start);
-        }
-        i = expect(s, i, "=");
-        io.print(" = ");
-    } else if word == "return" {
-        io.print("return ");
-    } else if token(s, i) == ":=" || token(s, i) == "=" || token(s, i) == "+=" || token(s, i) == "-=" {
-        let op = token(s, i);
-        if op == ":=" { io.print("let mut "); }
-        identifier(s, start);
-        if op == ":=" { io.print(" = "); }
-        else { io.print(op); }
-        i = advance(s, i);
-    } else { i = start; }
-    i = expression(s, i, 1);
-    if token(s, i) == ";" {
-        i = advance(s, i);
-    } else if token(s, i) == "}" {
-        io.print("\n");
-        return i;
-    }
-    io.print(";\n");
-    i
+	let word = token(s, start);
+	int i = advance(s, start);
+	if word == "if" || word == "for" {
+		if word == "if" { io.print("if "); }
+		else { io.print("while "); }
+		i = expression(s, i, 1);
+		i = block(s, i);
+		if word == "if" && token(s, i) == "else" {
+			io.print("else ");
+			i = advance(s, i);
+			if token(s, i) == "if" { return statement(s, i); }
+			i = block(s, i);
+		}
+		return i;
+	}
+	if word == "let" || word == "int" || word == "string" || word == "bool" {
+		io.print("let ");
+		if word != "let" { io.print("mut "); }
+		i = identifier(s, i);
+		if word != "let" {
+			io.print(": ");
+			type_name(s, start);
+		}
+		i = expect(s, i, "=");
+		io.print(" = ");
+	} else if word == "return" {
+		io.print("return ");
+	} else if token(s, i) == ":=" || token(s, i) == "=" || token(s, i) == "+=" || token(s, i) == "-=" {
+		let op = token(s, i);
+		if op == ":=" { io.print("let mut "); }
+		identifier(s, start);
+		if op == ":=" { io.print(" = "); }
+		else { io.print(op); }
+		i = advance(s, i);
+	} else { i = start; }
+	i = expression(s, i, 1);
+	if token(s, i) == ";" {
+		i = advance(s, i);
+	} else if token(s, i) == "}" {
+		io.print("\n");
+		return i;
+	}
+	io.print(";\n");
+	i
 }
 
 fn function(string s, int start) -> int {
-    int i = expect(s, start, "fn");
-    io.print("fn ");
-    if token(s, i) == "main" {
-        io.print("main");
-        i = advance(s, i);
-    } else { i = identifier(s, i); }
-    i = expect(s, i, "(");
-    io.print("(");
-    for token(s, i) != ")" {
-        let kind = i;
-        i = identifier(s, advance(s, i));
-        io.print(": ");
-        type_name(s, kind);
-        if token(s, i) != ")" {
-            io.print(", ");
-            i = expect(s, i, ",");
-        }
-    }
-    i = advance(s, i);
-    io.print(")");
-    if token(s, i) == "->" {
-        io.print(" -> ");
-        i = type_name(s, advance(s, i));
-    }
-    block(s, i)
+	int i = expect(s, start, "fn");
+	io.print("fn ");
+	if token(s, i) == "main" {
+		io.print("main");
+		i = advance(s, i);
+	} else { i = identifier(s, i); }
+	i = expect(s, i, "(");
+	io.print("(");
+	for token(s, i) != ")" {
+		let kind = i;
+		i = identifier(s, advance(s, i));
+		io.print(": ");
+		type_name(s, kind);
+		if token(s, i) != ")" {
+			io.print(", ");
+			i = expect(s, i, ",");
+		}
+	}
+	i = advance(s, i);
+	io.print(")");
+	if token(s, i) == "->" {
+		io.print(" -> ");
+		i = type_name(s, advance(s, i));
+	}
+	block(s, i)
 }
 
 fn main() {
-    let s = io.read();
-    int i = expect(s, skip(s, 0), "package");
-    i = expect(s, i, "main");
-    for token(s, i) == "import" {
-        i = advance(s, i);
-        if token(s, i) != "\"std/io\"" && token(s, i) != "\"std/text\"" {
-            io.fail(i, "unknown bootstrap package");
-        }
-        i = advance(s, i);
-    }
-    for text.byte(s, i) >= 0 {
-        i = function(s, i);
-    }
+	let s = io.read();
+	int i = expect(s, skip(s, 0), "package");
+	i = expect(s, i, "main");
+	for token(s, i) == "import" {
+		i = advance(s, i);
+		if token(s, i) != "\"std/io\"" && token(s, i) != "\"std/text\"" {
+			io.fail(i, "unknown bootstrap package");
+		}
+		i = advance(s, i);
+	}
+	for text.byte(s, i) >= 0 {
+		i = function(s, i);
+	}
 }

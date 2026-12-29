@@ -4,13 +4,13 @@ import "std/io"
 fn double(int x) -> int { x * 2 }
 
 test "positive multiplication" {
-    assert(double(21) == 42)
+	assert(double(21) == 42)
 }
 
 test "ऋणात्मक संख्या" {
-    assert(double(-7) == -14)
+	assert(double(-7) == -14)
 }
 
 fn main() {
-    io.println("production")
+	io.println("production")
 }

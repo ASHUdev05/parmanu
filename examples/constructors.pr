@@ -2,24 +2,24 @@ package main
 import "std/io"
 
 struct Point {
-    f64 x
-    f64 y
-    pub fn area() -> f64 { self.x * self.y }
+	f64 x
+	f64 y
+	pub fn area() -> f64 { self.x * self.y }
 }
 
 class Account {
-    private int balance
-    private int limit
-    pub fn init(int amount) {
-        self.balance = amount
-        self.limit = self.balance * 2
-    }
-    pub fn available() -> int { self.limit - self.balance }
+	private int balance
+	private int limit
+	pub fn init(int amount) {
+		self.balance = amount
+		self.limit = self.balance * 2
+	}
+	pub fn available() -> int { self.limit - self.balance }
 }
 
 fn main() {
-    let point = Point(2.0, 3.5)
-    let account = Account(70)
-    io.println(point.area())
-    io.println(account.available())
+	let point = Point(2.0, 3.5)
+	let account = Account(70)
+	io.println(point.area())
+	io.println(account.available())
 }

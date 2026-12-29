@@ -7,5 +7,5 @@ package billing
  * @return Total with fees.
  */
 pub fn total(int price, int quantity) -> int {
-    fee() + price * quantity
+	fee() + price * quantity
 }

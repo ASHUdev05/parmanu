@@ -2,13 +2,13 @@ package main
 import "std/io"
 
 fn price(f64 unit, f64 qty) -> f64 {
-    unit * qty
+	unit * qty
 }
 
 fn main() {
-    f64 total = price(12.25, 4.0)
-    io.println("{total:.2}")
-    io.println(-1.25 + 0.50)
-    io.println(7.0 / 4.0)
-    io.println(3.75 > 2.5)
+	f64 total = price(12.25, 4.0)
+	io.println("{total:.2}")
+	io.println(-1.25 + 0.50)
+	io.println(7.0 / 4.0)
+	io.println(3.75 > 2.5)
 }

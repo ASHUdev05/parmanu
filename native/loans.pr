@@ -1,81 +1,81 @@
 // Local scalar references reuse the owner's stack slot. This avoids
 // materializing a pointer until a caller actually passes it to inout.
 fn scalar_ref(string s, int p, int name) -> int {
-    int i = advance(s, p);
-    int mode = 0;
-    if token(s, i) == "mut" { mode = 1; i = advance(s, i); }
-    let owner_slot = local(s, i);
-    if owner_slot == 0 { io.fail(i, "unknown borrow source"); }
-    let t = io.load(owner_slot + 1);
-    let state = io.load(owner_slot + 3);
-    if t > 4 && t != 35 || io.load(loan_record(owner_slot)) != 0 || state == 2 || state == 102 {
-        io.fail(i, "unsupported reborrow");
-    }
-    if state >= 10 && state < 100 { io.fail(i, "exclusive borrow is active"); }
-    if mode == 1 && state != 1 { io.fail(i, "exclusive borrow needs an unborrowed mutable owner"); }
-    let v = io.load(1048579);
-    bind(s, name, t, io.load(owner_slot + 2), mode);
-    if mode == 1 {
-        io.store(loan_record(v), -owner_slot);
-        io.store(owner_slot + 3, state + 10);
-    } else {
-        io.store(loan_record(v), owner_slot);
-        io.store(owner_slot + 3, state + 100);
-    }
-    io.store(1048607, io.load(1048607) + 1);
-    advance(s, i)
+	int i = advance(s, p);
+	int mode = 0;
+	if token(s, i) == "mut" { mode = 1; i = advance(s, i); }
+	let owner_slot = local(s, i);
+	if owner_slot == 0 { io.fail(i, "unknown borrow source"); }
+	let t = io.load(owner_slot + 1);
+	let state = io.load(owner_slot + 3);
+	if t > 4 && t != 35 || io.load(loan_record(owner_slot)) != 0 || state == 2 || state == 102 {
+		io.fail(i, "unsupported reborrow");
+	}
+	if state >= 10 && state < 100 { io.fail(i, "exclusive borrow is active"); }
+	if mode == 1 && state != 1 { io.fail(i, "exclusive borrow needs an unborrowed mutable owner"); }
+	let v = io.load(1048579);
+	bind(s, name, t, io.load(owner_slot + 2), mode);
+	if mode == 1 {
+		io.store(loan_record(v), -owner_slot);
+		io.store(owner_slot + 3, state + 10);
+	} else {
+		io.store(loan_record(v), owner_slot);
+		io.store(owner_slot + 3, state + 100);
+	}
+	io.store(1048607, io.load(1048607) + 1);
+	advance(s, i)
 }
 
 fn release_view(int v) {
-    let origin = io.load(loan_record(v));
-    if origin < 0 { io.store(0 - origin + 3, io.load(0 - origin + 3) - 10); }
-    if origin > 0 { io.store(origin + 3, io.load(origin + 3) - 100); }
-    if origin != 0 {
-        io.store(loan_record(v), 0);
-        io.store(1048607, io.load(1048607) - 1);
-    }
+	let origin = io.load(loan_record(v));
+	if origin < 0 { io.store(0 - origin + 3, io.load(0 - origin + 3) - 10); }
+	if origin > 0 { io.store(origin + 3, io.load(origin + 3) - 100); }
+	if origin != 0 {
+		io.store(loan_record(v), 0);
+		io.store(1048607, io.load(1048607) - 1);
+	}
 }
 
 // A structured statement is one unit of liveness. Never release an
 // outer loan inside a branch or loop: another path can still use it.
 fn mentioned(string s, int start, string name) -> bool {
-    int depth = 0;
-    int i = start;
-    for text.byte(s, i) >= 0 {
-        let w = token(s, i);
-        if w == "}" && depth == 0 { return false; }
-        if w == "{" { depth += 1; }
-        if w == "}" { depth -= 1; }
-        if w == name { return true; }
-        if text.byte(s, i) == 34 {
-            int j = i + 1;
-            let limit = end(s, i);
-            for j < limit {
-                if text.byte(s, j) == 123 { return true; }
-                j += 1;
-            }
-        }
-        i = advance(s, i);
-    }
-    false
+	int depth = 0;
+	int i = start;
+	for text.byte(s, i) >= 0 {
+		let w = token(s, i);
+		if w == "}" && depth == 0 { return false; }
+		if w == "{" { depth += 1; }
+		if w == "}" { depth -= 1; }
+		if w == name { return true; }
+		if text.byte(s, i) == 34 {
+			int j = i + 1;
+			let limit = end(s, i);
+			for j < limit {
+				if text.byte(s, j) == 123 { return true; }
+				j += 1;
+			}
+		}
+		i = advance(s, i);
+	}
+	false
 }
 
 fn finish_loans(string s, int first, int next) {
-    int v = io.load(1048579);
-    int pinned = 0;
-    for v > first {
-        v -= 4;
-        let t = io.load(v + 1);
-        if t == 500 || t == 501 || t >= 1000 && io.load(loan_record(v)) != 0 { pinned = 1; }
-        if pinned == 0 && io.load(loan_record(v)) != 0 && !mentioned(s, next, token(s, io.load(v))) {
-            release_view(v);
-        }
-    }
+	int v = io.load(1048579);
+	int pinned = 0;
+	for v > first {
+		v -= 4;
+		let t = io.load(v + 1);
+		if t == 500 || t == 501 || t >= 1000 && io.load(loan_record(v)) != 0 { pinned = 1; }
+		if pinned == 0 && io.load(loan_record(v)) != 0 && !mentioned(s, next, token(s, io.load(v))) {
+			release_view(v);
+		}
+	}
 }
 
 fn writable(int v, int p) {
-    let state = io.load(v + 3);
-    if state == 0 { io.fail(p, "immutable binding"); }
-    if state == -1 { io.fail(p, "use after move"); }
-    if state >= 10 { io.fail(p, "cannot mutate borrowed value"); }
+	let state = io.load(v + 3);
+	if state == 0 { io.fail(p, "immutable binding"); }
+	if state == -1 { io.fail(p, "use after move"); }
+	if state >= 10 { io.fail(p, "cannot mutate borrowed value"); }
 }

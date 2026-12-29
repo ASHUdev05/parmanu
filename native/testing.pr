@@ -1,67 +1,67 @@
 // Tests are separate zero-argument procedures. Their bodies produce
 // no machine code in a normal build.
 fn test_declaration(string s, int p) -> int {
-    let name = advance(s, p);
-    if text.byte(s, name) != 34 { io.fail(name, "expected test name"); }
-    let body = advance(s, name);
-    int i = expect(s, body, "{");
-    int depth = 1;
-    for depth > 0 {
-        let w = token(s, i);
-        if w == "" { io.fail(i, "unclosed test"); }
-        if w == "{" { depth += 1; }
-        if w == "}" { depth -= 1; }
-        i = advance(s, i);
-    }
-    let n = io.load(1048602);
-    if n >= 1000 { io.fail(p, "too many tests"); }
-    int j = 0;
-    for j < n {
-        if token(s, io.load(2075000 + j * 3)) == token(s, name) { io.fail(name, "duplicate test name"); }
-        j += 1;
-    }
-    io.store(2075000 + n * 3, name);
-    io.store(2075001 + n * 3, body);
-    io.store(1048602, n + 1);
-    i
+	let name = advance(s, p);
+	if text.byte(s, name) != 34 { io.fail(name, "expected test name"); }
+	let body = advance(s, name);
+	int i = expect(s, body, "{");
+	int depth = 1;
+	for depth > 0 {
+		let w = token(s, i);
+		if w == "" { io.fail(i, "unclosed test"); }
+		if w == "{" { depth += 1; }
+		if w == "}" { depth -= 1; }
+		i = advance(s, i);
+	}
+	let n = io.load(1048602);
+	if n >= 1000 { io.fail(p, "too many tests"); }
+	int j = 0;
+	for j < n {
+		if token(s, io.load(2075000 + j * 3)) == token(s, name) { io.fail(name, "duplicate test name"); }
+		j += 1;
+	}
+	io.store(2075000 + n * 3, name);
+	io.store(2075001 + n * 3, body);
+	io.store(1048602, n + 1);
+	i
 }
 
 fn test_harness(string s) {
-    let count = io.load(1048602);
-    if count == 0 { io.fail(0, "no test blocks"); }
-    int i = 0;
-    for i < count {
-        let f = io.load(1048578);
-        if f >= 1100000 { io.fail(0, "too many test procedures"); }
-        io.store(f, io.load(2075000 + i * 3));
-        io.store(f + 1, io.load(2075001 + i * 3));
-        io.store(2075002 + i * 3, f);
-        io.store(1048578, f + 40);
-        i += 1;
-    }
-    link(529);
-    i = 0;
-    for i < count {
-        let name = io.load(2075000 + i * 3);
-        literal(s, name + 1, end(s, name) - 1);
-        write_value(name, 3);
-        intrinsic(192, 0);
-        fixup(io.load(2075002 + i * 3));
-        i += 1;
-    }
-    emit(195);
+	let count = io.load(1048602);
+	if count == 0 { io.fail(0, "no test blocks"); }
+	int i = 0;
+	for i < count {
+		let f = io.load(1048578);
+		if f >= 1100000 { io.fail(0, "too many test procedures"); }
+		io.store(f, io.load(2075000 + i * 3));
+		io.store(f + 1, io.load(2075001 + i * 3));
+		io.store(2075002 + i * 3, f);
+		io.store(1048578, f + 40);
+		i += 1;
+	}
+	link(529);
+	i = 0;
+	for i < count {
+		let name = io.load(2075000 + i * 3);
+		literal(s, name + 1, end(s, name) - 1);
+		write_value(name, 3);
+		intrinsic(192, 0);
+		fixup(io.load(2075002 + i * 3));
+		i += 1;
+	}
+	emit(195);
 }
 
 fn assertion(string s, int next, int at) -> int {
-    let i = expression(s, expect(s, next, "("), 1);
-    check(at, result(), 2);
-    machine("4885C0");
-    let passed = branch("0F85");
-    machine("68");
-    word32(at);
-    literal("assertion failed", 0, 16);
-    emit(80);
-    intrinsic(208, 2);
-    link(passed);
-    typed(0, expect(s, i, ")"))
+	let i = expression(s, expect(s, next, "("), 1);
+	check(at, result(), 2);
+	machine("4885C0");
+	let passed = branch("0F85");
+	machine("68");
+	word32(at);
+	literal("assertion failed", 0, 16);
+	emit(80);
+	intrinsic(208, 2);
+	link(passed);
+	typed(0, expect(s, i, ")"))
 }
