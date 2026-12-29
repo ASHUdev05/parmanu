@@ -87,15 +87,17 @@ fn main() {
 		if blank == 1 { emit(10); blank = 0 }
 		let head = text.byte(s, p)
 		int levels = depth
+		for parent in 0..depth { levels += io.load(1050000 + parent) }
 		if block_comment == 0 {
-			if head == 125 || head == 41 || head == 93 { levels-- }
+			let closing = head == 125 || head == 41 || head == 93
+			if closing { levels-- }
 			if head == 46 { levels++ }
-			if token_at(s, p, "case ") || token_at(s, p, "default:") {
+			if token_at(s, p, "case ") || token_at(s, p, "case\t") || token_at(s, p, "default:") {
 				io.store(1050000 + depth, 1)
-			} else if head != 125 {
+			} else if !closing {
 				levels += io.load(1050000 + depth)
 			}
-		}
+		} else { levels += io.load(1050000 + depth) }
 		indent(levels)
 		let line = cursor()
 		if block_comment == 1 && head == 42 { emit(32) }

@@ -9,6 +9,14 @@ fn main() {
  let s="left, right {x}"
    data:=[1,2,3]
    io.println(s)
+switch n {
+case 1:
+if true {
+io.println("nested")
+}
+default:
+io.println("other")
+}
  }
 }
 '@
@@ -20,6 +28,14 @@ fn main() {
 		let s = "left, right {x}"
 		data := [1, 2, 3]
 		io.println(s)
+		switch n {
+			case 1:
+				if true {
+					io.println("nested")
+				}
+			default:
+				io.println("other")
+		}
 	}
 }
 '@

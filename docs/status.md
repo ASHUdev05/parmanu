@@ -13,7 +13,7 @@ The native compiler is an experimental Windows x64 developer build. [Examples](.
 | Errors | Optional scalar results, Some, None, if let, lazy fallback, multiple payload-free checked errors, propagation and typed catches | Error payloads, general error interfaces |
 | Cleanup | Local list storage, reverse scope cleanup, defer and errdefer for procedure calls | General deterministic destructors and complete capture analysis |
 | Collections | Fixed scalar arrays and constant-bound slices, growing scalar lists, linear maps and sets, iteration, where, select, sum, count, any, all, none, first, last and toList | Hashed collections, general iterators, sorting, grouping, joins, general array views |
-| Tooling | UTF-8 PowerShell wrapper, directory modules, explicit Git installs, vendored checksum verification, basic HTML docs | Transitive solver, robust syntax-aware module compilation, integrated formatting, linting, LSP, full doc validation |
+| Tooling | UTF-8 PowerShell wrapper, tab-based formatter, directory modules, explicit Git installs, vendored checksum verification, basic HTML docs | Transitive solver, robust syntax-aware module compilation, full layout formatting, linting, LSP, full doc validation |
 | Systems | Standalone executable, built-in tests, integer constants, limited recursive comptime functions and a small Win32 runtime | Concurrency, native FFI, custom allocators, general compile-time execution and broader standard library |
 
 ## Unicode contract
