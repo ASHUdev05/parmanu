@@ -14,7 +14,7 @@ try {
     $source = "// Generated from runtime.s by assemble.ps1`nfn runtime_code() {`n"
     for ($i=0; $i -lt $hex.Length; $i+=96) {
         $chunk = $hex.Substring($i,[Math]::Min(96,$hex.Length-$i))
-        $source += '    machine("' + $chunk + '");' + "`n"
+        $source += "`t" + 'machine("' + $chunk + '");' + "`n"
     }
     [IO.File]::WriteAllText("$PWD/native/runtime.pr",$source + "}`n")
 } finally { Pop-Location }

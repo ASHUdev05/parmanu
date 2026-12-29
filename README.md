@@ -44,6 +44,8 @@ The example prints `Answer: 42`. The executable accepts a single file. The Power
 
 Read [Idiomatic Parmanu](docs/style.md) for naming, literal tab indentation, error handling, and ownership conventions. See [the multilingual example](examples/संगणना.pr) for Unicode identifiers and scalar iteration.
 
+Format a source file or directory with `.\parmanu.ps1 fmt examples`. Check formatting without editing files using `.\parmanu.ps1 fmt . --check`. Run a program's built-in tests with `.\parmanu.ps1 test examples/unit.pr`.
+
 ## Explore the implementation
 
 - [Current capabilities and limits](docs/status.md) distinguish working features from the target specification.

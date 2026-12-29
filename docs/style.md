@@ -4,6 +4,8 @@ This guide defines how we write `.pr` files. Formatting rules are mechanical. Na
 
 ## Formatting contract
 
+Run `.\parmanu.ps1 fmt PATH` to format a file or directory. Add `--check` to report differences without writing. The first [formatter](../tools/fmt.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author. Directory walks omit build outputs, dependency trees, and this repository's intentionally malformed compiler fixtures.
+
 - Save UTF-8 with LF line endings and one final newline. Keep blank lines empty. Avoid more than one consecutive blank line.
 - Indent each block with **one literal tab** per nesting level. A tab is one indentation step regardless of display width. The repository's editor default is four columns. Reserve spaces for separation within a line.
 - Put opening braces on the declaration or condition line. Put closing braces at the surrounding indentation level. Join `else` and `catch` to the preceding closing brace.

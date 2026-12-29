@@ -1,5 +1,5 @@
 param(
-    [ValidateSet('bootstrap','rebuild','check','build','run','test','init','get','doc')]
+    [ValidateSet('bootstrap','rebuild','check','build','run','test','init','get','doc','fmt')]
     [string]$Command = 'bootstrap',
     [string]$Source,
     [string]$OutputPath,
@@ -10,6 +10,7 @@ $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot/native/driver.ps1"
 . "$PSScriptRoot/tools/packages.ps1"
 . "$PSScriptRoot/tools/documentation.ps1"
+. "$PSScriptRoot/tools/format.ps1"
 if ($Command -eq 'doc') {
     if (!$Source -or $Source -eq '--check') {
         if ($Source) { $OutputPath = '--check' }
@@ -83,6 +84,15 @@ if ($Command -in @('bootstrap','rebuild','test') -or $FromRust -or !(Test-Path $
     Build-Compiler
 }
 if ($Command -eq 'test' -and !$Source) { Test-Native; return }
+if ($Command -eq 'fmt') {
+    if (!$Source -or $Source -eq '--check') {
+        if ($Source) { $OutputPath = '--check' }
+        $Source = '.'
+    }
+    if ($OutputPath -and $OutputPath -ne '--check') { throw 'Expected fmt [path] [--check]' }
+    Format-Parmanu (Resolve-Path -LiteralPath $Source).Path ($OutputPath -eq '--check')
+    return
+}
 if ($Command -in @('bootstrap','rebuild')) { return }
 if (!$Source) { throw 'Provide a .pr source file' }
 $file = (Resolve-Path -LiteralPath $Source).Path

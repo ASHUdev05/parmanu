@@ -13,7 +13,7 @@ function Invoke-ParmanuProgram([string]$Program) {
     } finally { $proc.Dispose() }
 }
 
-function Invoke-ParmanuCompiler([string]$CompilerPath, [string]$SourcePath, [string]$Destination) {
+function Invoke-ParmanuCompiler([string]$CompilerPath, [string]$SourcePath, [string]$Destination, [switch]$TextResult) {
     $proc = [Diagnostics.Process]::new()
     $proc.StartInfo.FileName = $CompilerPath
     $proc.StartInfo.UseShellExecute = $false
@@ -31,6 +31,7 @@ function Invoke-ParmanuCompiler([string]$CompilerPath, [string]$SourcePath, [str
         $proc.WaitForExit()
         $outputTask.GetAwaiter().GetResult() | Out-Null
         if ($proc.ExitCode -ne 0) { throw "$SourcePath ($($proc.ExitCode)) $($errors.Result)" }
+        if ($TextResult) { return [Text.UTF8Encoding]::new($false,$true).GetString($stream.ToArray()) }
         if ($stream.Length -lt 1024) { throw 'Missing executable output' }
         if ($Destination) { [IO.File]::WriteAllBytes($Destination, $stream.ToArray()) }
     } finally {
