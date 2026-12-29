@@ -1,0 +1,4 @@
+package main
+fn runtime(int x) -> int { x }
+const N = runtime(10)
+fn main() {}

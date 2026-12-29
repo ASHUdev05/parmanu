@@ -1,0 +1,49 @@
+# Parmanu
+
+Parmanu is an experimental, self-hosted programming language for Windows x64. Files use `.pr`. The native compiler writes Windows executables directly. It does not invoke Rust, a C compiler, an assembler, or a linker during normal builds.
+
+```parmanu
+package main
+import "std/io"
+
+fn add(int a, int b) -> int {
+    a + b
+}
+
+fn main() {
+    let answer = add(20, 22)
+    io.println("Answer: {answer}")
+}
+```
+
+## Run a program
+
+From PowerShell at the repository root, bootstrap once using the included Windows seed. The seed is a compiled program. For a recovery build from source instead, see [bootstrap](docs/bootstrap.md).
+
+```powershell
+.\parmanu.ps1 bootstrap
+.\target\parmanu.exe version
+.\target\parmanu.exe check examples\hello.pr
+.\target\parmanu.exe build examples\hello.pr -o target\hello.exe
+.\target\hello.exe
+```
+
+The example prints `Answer: 42`. The executable accepts a single file. The PowerShell wrapper also supports modules, documentation, running programs, and tests.
+
+```powershell
+.\parmanu.ps1 run examples\संगणना.pr
+.\parmanu.ps1 run examples\shop
+.\parmanu.ps1 doc examples\shop --check
+.\parmanu.ps1 test
+.\tests\standalone.ps1
+```
+
+## Explore the implementation
+
+- [Current capabilities and limits](docs/status.md) distinguish working features from the target specification.
+- [Bootstrap and native architecture](docs/bootstrap.md) explains how to rebuild the compiler and reproduce the native executable.
+- [Examples](examples) include [objects](examples/objects.pr), [errors](examples/errors.pr), [generics and optionals](examples/types.pr), [collections](examples/lists.pr), and [Unicode](examples/संगणना.pr).
+- [Language](docs/language.md), [ownership](docs/ownership.md), [packages](docs/packages.md), and [ParmanuDoc](docs/documentation.md) describe the intended language.
+- [Roadmap](docs/compiler.md) and [agent instructions](AGENTS.md) guide future changes.
+
+Use trusted input during development. The compiler is a prototype. Its borrow analysis is incomplete and there are no benchmark results establishing performance relative to other languages.

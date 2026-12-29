@@ -1,0 +1,64 @@
+// Append the default value table after the reserved call-patch arena.
+fn default_slot(int f, int index) -> int {
+    1950000 + (f - 1050000) / 40 * 16 + index
+}
+
+fn default_argument(string s, int f, int index, int start, int t) -> int {
+    let w = token(s, start);
+    let c = text.byte(s, start);
+    if t == 1 && !digit(c) || t == 2 && w != "true" && w != "false" || t == 3 && c != 34 || t == 4 && c != 39 || t > 4 {
+        io.fail(start, "expected matching scalar default");
+    }
+    io.store(default_slot(f, index), start);
+    advance(s, start)
+}
+
+fn parameter_index(string s, int f, int p) -> int {
+    int j = 0;
+    for j < io.load(f + 3) {
+        if token(s, io.load(f + 5 + j * 2)) == token(s, p) { return j; }
+        j += 1;
+    }
+    if j == io.load(f + 3) { io.fail(p, "unknown named argument"); }
+    j
+}
+
+// Named arguments may be reordered. Hold each value in a frame temporary
+// while evaluating expressions in source order, then push in formal order.
+fn named_arguments(string s, int f, int start, int first) -> int {
+    let frame = io.load(1048584);
+    let count = io.load(f + 3);
+    let level = io.load(1048601) + 1;
+    if level > 300 { io.fail(start, "argument nesting limit"); }
+    io.store(1048601, level);
+    let table = 1130000 + level * 16;
+    int j = first;
+    for j < count { io.store(table + j, 0); j += 1; }
+    int i = start;
+    for token(s, i) != ")" {
+        let index = parameter_index(s, f, i);
+        if index < first || io.load(table + index) != 0 { io.fail(i, "duplicate argument"); }
+        let t = io.load(f + 6 + index * 2);
+        if t > 4 { io.fail(i, "named arguments require scalar parameters"); }
+        i = expression(s, expect(s, advance(s, i), ":"), 1);
+        check(i, result(), t);
+        let offset = reserve(1, i);
+        store_slot(offset);
+        io.store(table + index, offset);
+        if token(s, i) != ")" { i = expect(s, i, ","); }
+    }
+    j = first;
+    for j < count {
+        let slot = io.load(table + j);
+        if slot == 0 {
+            let value = io.load(default_slot(f, j));
+            if value == 0 { io.fail(start, "missing argument"); }
+            atom(s, value);
+        } else { load_slot(slot); }
+        emit(80);
+        j += 1;
+    }
+    io.store(1048601, level - 1);
+    io.store(1048584, frame);
+    i
+}

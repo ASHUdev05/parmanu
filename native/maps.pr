@@ -1,0 +1,110 @@
+// Small maps and sets preserve insertion order. The list descriptor
+// counts words, so a map entry advances by two and a set entry by one.
+fn dictionary(int t) -> bool { t >= 600 && t < 640 }
+
+fn dictionary_type(string s, int p) -> int {
+    let key = expect(s, advance(s, p), "<");
+    let k = kind(s, key);
+    if k > 4 { io.fail(key, "expected scalar key"); }
+    int i = advance(s, key);
+    int value = 0;
+    if token(s, p) == "Map" {
+        i = expect(s, i, ",");
+        value = kind(s, i);
+        if value > 4 { io.fail(i, "expected scalar value"); }
+        i = advance(s, i);
+    }
+    typed(600 + k * 8 + value, expect(s, i, ">"))
+}
+
+fn dictionary_init(string s, int p, int name, int mutable, int wanted) -> int {
+    int i = dictionary_type(s, p);
+    let t = result();
+    if wanted != 0 { check(p, t, wanted); }
+    i = expect(s, expect(s, i, "("), ")");
+    bind(s, name, t, empty_list(p), mutable);
+    i
+}
+
+fn find_key(int slot, int key, int key_type, int step, int index, int p) -> int {
+    machine("31C0");
+    store_slot(index);
+    let top = pos();
+    load_slot(index);
+    machine("483B85");
+    word32(slot);
+    let absent = branch("0F83");
+    list_element(slot);
+    emit(80);
+    load_slot(key);
+    binary("==", key_type, p);
+    machine("4885C0");
+    let found = branch("0F85");
+    machine("488385");
+    word32(index);
+    emit(step);
+    relative(branch("E9"), top);
+    link(found);
+    absent
+}
+
+fn dictionary_member(string s, int p, int v, int member) -> int {
+    let op = token(s, member);
+    let t = io.load(v + 1);
+    let k = (t - 600) / 8;
+    let value = t % 8;
+    let slot = io.load(v + 2);
+    let frame = io.load(1048584);
+    int step = 1;
+    if value != 0 { step = 2; }
+    int i = expect(s, advance(s, member), "(");
+    if op == "count" {
+        load_slot(slot);
+        if step == 2 { machine("48D1E8"); }
+        return typed(1, expect(s, i, ")"));
+    }
+    let key = reserve(1, p);
+    let payload = reserve(1, p);
+    let index = reserve(1, p);
+    i = expression(s, i, 1);
+    check(p, result(), k);
+    store_slot(key);
+    if op == "set" && value != 0 {
+        i = expression(s, expect(s, i, ","), 1);
+        check(i, result(), value);
+        store_slot(payload);
+    }
+    i = expect(s, i, ")");
+    let absent = find_key(slot, key, k, step, index, p);
+    int output = 0;
+    if op == "contains" {
+        output = 2;
+        machine("B801000000");
+    } else if op == "get" && value != 0 {
+        output = 5 + value;
+        load_slot(index);
+        machine("48FFC0");
+        list_element(slot);
+        machine("BA01000000");
+    } else if op == "set" && value != 0 || op == "add" && value == 0 {
+        if io.load(v + 3) != 1 { io.fail(p, "expected mutable collection"); }
+        if value != 0 {
+            load_slot(index);
+            machine("488B8D");
+            word32(slot + 16);
+            machine("488B95");
+            word32(payload);
+            machine("488954C108");
+        }
+    } else { io.fail(member, "unsupported dictionary operation"); }
+    let done = branch("E9");
+    link(absent);
+    if output == 0 {
+        load_slot(key);
+        list_append(slot);
+        if value != 0 { load_slot(payload); list_append(slot); }
+    } else { machine("31C031D2"); }
+    link(done);
+    io.store(1048584, frame);
+    typed(output, i)
+}

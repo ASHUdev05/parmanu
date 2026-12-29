@@ -1,0 +1,3 @@
+package main
+fn conflict(inout int a, inout int b) { a += b }
+fn main() { x := 0; conflict(&x, &x) }

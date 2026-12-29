@@ -1,0 +1,113 @@
+// A scalar occupies RAX. A pair adds RDX for the second scalar.
+// Optional values carry their presence flag in RDX. Code 5 is untyped None.
+fn optional(int t) -> bool { t >= 5 && t <= 9 }
+
+fn pair_type(int first, int second, int p) -> int {
+    if first < 1 || first > 4 || second < 1 || second > 4 { io.fail(p, "expected scalar pair"); }
+    10 + first * 5 + second
+}
+
+fn parse_type(string s, int p) -> int {
+    let w = token(s, p);
+    int i = advance(s, p);
+    if w == "Optional" {
+        i = expect(s, i, "<");
+        let element = kind(s, i);
+        if element > 4 { io.fail(i, "expected scalar type"); }
+        return typed(5 + element, expect(s, advance(s, i), ">"));
+    }
+    if w == "(" {
+        let left = kind(s, i);
+        i = expect(s, advance(s, i), ",");
+        let right = kind(s, i);
+        return typed(pair_type(left, right, p), expect(s, advance(s, i), ")"));
+    }
+    let t = kind(s, p);
+    if token(s, i) == "?" && t <= 4 { return typed(5 + t, advance(s, i)); }
+    typed(t, i)
+}
+
+fn some(string s, int p) -> int {
+    let i = expression(s, expect(s, p, "("), 1);
+    if result() < 1 || result() > 4 { io.fail(p, "expected scalar payload"); }
+    machine("BA01000000");
+    typed(result() + 5, expect(s, i, ")"))
+}
+
+fn destructure(string s, int p) -> int {
+    let left = advance(s, p);
+    let right = expect(s, advance(s, left), ",");
+    let eq = expect(s, advance(s, right), ")");
+    let i = expression(s, expect(s, eq, "="), 1);
+    let t = result();
+    if t < 16 || t > 34 { io.fail(p, "expected pair"); }
+    if token(s, left) != "_" {
+        let slot = reserve(1, left);
+        bind(s, left, (t - 10) / 5, slot, 0);
+        store_slot(slot);
+    }
+    if token(s, right) != "_" {
+        let slot = reserve(1, right);
+        bind(s, right, (t - 10) % 5, slot, 0);
+        machine("488995");
+        word32(slot);
+    }
+    if token(s, i) == ";" { return advance(s, i); }
+    i
+}
+
+fn unwrap_block(string s, int name) -> int {
+    let eq = expect(s, advance(s, name), "=");
+    int i = expression(s, eq, 1);
+    let t = result();
+    if !optional(t) || t == 5 { io.fail(eq, "expected typed optional"); }
+    machine("4885D2");
+    let absent = branch("0F84");
+    let outer = io.load(1048580);
+    let locals = io.load(1048579);
+    let frame = io.load(1048584);
+    io.store(1048580, locals);
+    let slot = reserve(1, name);
+    bind(s, name, t - 5, slot, 0);
+    store_slot(slot);
+    i = block(s, i, 0);
+    io.store(1048579, locals);
+    io.store(1048580, outer);
+    io.store(1048584, frame);
+    let done = branch("E9");
+    link(absent);
+    if token(s, i) == "else" { i = block(s, advance(s, i), 0); }
+    else { io.store(1048583, 0); }
+    link(done);
+    i
+}
+
+// The declaration table doubles as a work queue. A specialization is
+// appended once and can recursively refer to itself before code emission.
+fn specialize(int template_id, int t, int p) -> int {
+    if t < 1 || t > 4 { io.fail(p, "expected scalar type argument"); }
+    int f = 1050000;
+    for f < io.load(1048578) {
+        if io.load(f + 37) == template_id && io.load(f + 39) == t { return f; }
+        f += 40;
+    }
+    if f >= 1100000 { io.fail(p, "specialization capacity exceeded"); }
+    int j = 0;
+    for j < 37 {
+        io.store(f + j, io.load(template_id + j));
+        j += 1;
+    }
+    io.store(f + 37, template_id);
+    io.store(f + 38, io.load(template_id + 38));
+    io.store(f + 39, t);
+    if io.load(f + 2) == 90 { io.store(f + 2, t); }
+    j = 0;
+    for j < io.load(f + 3) {
+        let slot = f + 6 + j * 2;
+        let spec = io.load(slot);
+        if spec % 100 == 90 { io.store(slot, spec - 90 + t); }
+        j += 1;
+    }
+    io.store(1048578, f + 40);
+    f
+}

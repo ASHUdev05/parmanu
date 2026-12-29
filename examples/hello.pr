@@ -1,0 +1,13 @@
+package main
+
+import "std/io"
+
+/** Returns the sum of two integers. */
+fn add(int a, int b) -> int {
+    a + b
+}
+
+fn main() {
+    let answer = add(20, 22)
+    io.println("Answer: {answer}")
+}

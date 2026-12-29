@@ -1,0 +1,41 @@
+# The compiler child processes see no developer tools on PATH.
+$ErrorActionPreference = 'Stop'
+$root = (Resolve-Path "$PSScriptRoot/..").Path
+$dir = "$root/target/isolated build"
+[void][IO.Directory]::CreateDirectory($dir)
+$previousPath = $env:Path
+$env:Path = "$env:SystemRoot/System32"
+Copy-Item -LiteralPath "$root/target/parmanu.exe","$root/target/compiler.pr" -Destination $dir -Force
+Push-Location $dir
+try {
+    & .\parmanu.exe build compiler.pr -o 'second copy.exe'
+    if ($LASTEXITCODE -or (Get-FileHash 'second copy.exe').Hash -ne (Get-FileHash parmanu.exe).Hash) {
+        throw 'Standalone bootstrap mismatch'
+    }
+    $unicode = Get-ChildItem "$root/examples/*.pr" | Where-Object { $_.BaseName -match '[^\x00-\x7F]' } | Select-Object -First 1
+    $exe = "$dir/$($unicode.BaseName) demo.exe"
+    & '.\second copy.exe' build $unicode.FullName -o $exe
+    if ($LASTEXITCODE) { throw 'Unicode path failed' }
+    & .\parmanu.exe check $unicode.FullName
+    if ($LASTEXITCODE) { throw 'Standalone check failed' }
+    $prefix = [Text.Encoding]::UTF8.GetBytes("package main`n// invalid ")
+    foreach ($bytes in @('C0 AF','ED A0 80','F4 90 80 80','E2 82','80')) {
+        $bad = [byte[]]($bytes.Split(' ') | ForEach-Object { [Convert]::ToByte($_,16) })
+        [IO.File]::WriteAllBytes("$dir/invalid.pr", [byte[]]($prefix + $bad))
+        $proc = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'check invalid.pr' -RedirectStandardError "$dir/rejected.txt" -WindowStyle Hidden -Wait -PassThru
+        if ($proc.ExitCode -ne 1 -or [IO.File]::ReadAllText("$dir/rejected.txt") -notmatch 'invalid (UTF-8|Unicode)') {
+            throw "Failed UTF-8 case $bytes"
+        }
+    }
+    foreach ($test in Get-ChildItem "$root/tests/trap/*.pr") {
+        & .\parmanu.exe build $test.FullName -o trap.exe
+        if ($LASTEXITCODE) { throw "Could not compile $test" }
+        $proc = Start-Process -FilePath "$dir/trap.exe" -WindowStyle Hidden -RedirectStandardError "$dir/trap.txt" -Wait -PassThru
+        $expected = if ($test.BaseName -eq 'assert') { 'assertion failed' } else { 'runtime error' }
+        if ($proc.ExitCode -ne 1 -or [IO.File]::ReadAllText("$dir/trap.txt") -notmatch $expected) { throw "Expected a controlled failure for $test" }
+    }
+    Write-Host 'Standalone, Unicode paths, malformed UTF-8 and runtime traps passed'
+} finally {
+    Pop-Location
+    $env:Path = $previousPath
+}

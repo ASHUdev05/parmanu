@@ -1,0 +1,5 @@
+package main
+fn main() {
+    let 世界 = true
+    let योग = 世界 + 2
+}

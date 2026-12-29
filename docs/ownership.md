@@ -1,0 +1,38 @@
+# Ownership and safety
+
+Each resource has one owner unless explicitly shared. Scalars copy. Owned collections and ordinary class instances move. Moving invalidates the source until reinitialized. Deep copies require an explicit operation such as `clone()`. A value's ownership does not dictate its physical location. The compiler may keep it in registers, on the stack, or in place.
+
+## Calls
+
+| Parameter | Call | Effect |
+| --- | --- | --- |
+| `User user` | `display(user)` | Read-only borrow for non-copyable values |
+| `inout User user` | `rename(&user)` | Exclusive borrow of a mutable binding |
+| `take User user` | `save(move user)` | Ownership transfer |
+| `take User user` | `save(User("Ada", 25))` | Direct transfer of a temporary |
+
+Copyable values pass by value unless explicitly borrowed. Ordinary methods borrow their receiver. A `mut fn` requires exclusive access. A named non-copyable argument passed to an owning constructor field also requires `move`. Returning an owned local transfers it. A borrowed parameter cannot be returned as an owned value without creating an independent value.
+
+## Borrow checking
+
+Allow any number of readers or one exclusive writer per overlapping storage region. No move or destruction while borrowed. A borrow lasts through its last possible use along each control-flow path. Analyze branches, loops, early returns, captures, and deferred work. Reject reads after a possible move until all incoming paths restore initialization.
+
+```parmanu
+fn first(List<User> users) -> Optional<&User> {
+    users.first()
+}
+
+let found = first(users)
+users.append(User("Lin", 30))  // Error if found is used below.
+if let user = found { user.display() }
+```
+
+Returned views borrow from the receiver or the single eligible input. When ambiguous, declare the source, as in `fn choose(User a, User b) -> &User from a`. Verify that every returned borrow originates there. Reject escaping locals, temporary owners, and unsupported lifetime relationships. A collection of views carries the same restrictions.
+
+## Destruction and concurrency
+
+Destroy initialized owners exactly once in reverse creation order on normal and checked-error exits. Moved-out storage is skipped. Destroy derived state before base state. Use `defer` for scope-exit work and `errdefer` for checked-error exits. Register cleanup in execution order and run it in reverse, interleaved with owner destruction. Panic termination does not guarantee cleanup.
+
+`Box<T>` owns heap storage. Optional library types `Rc<T>`, `Arc<T>`, and `Weak<T>` support explicit sharing and weak edges. Strong reference cycles can leak. Atomic reference counts do not make payload mutation safe.
+
+Scoped tasks join before borrowed data expires, including on checked-error exits. Detached work requires independently valid captures. The compiler must reject unsafe transfers and unsynchronized conflicting access. Native threads precede an optional task scheduler. Reserve `unsafe` for explicitly audited low-level operations.

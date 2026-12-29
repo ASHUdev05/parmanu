@@ -1,0 +1,2 @@
+package main
+fn main() { let min = -9223372036854775807 - 1; let result = min / -1 }

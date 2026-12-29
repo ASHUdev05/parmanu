@@ -1,0 +1,103 @@
+// Iteration evaluates the source once. Reuse the index and item slots
+// on each pass. No allocation is required to traverse UTF-8 text.
+fn load_slot(int slot) {
+    machine("488B85");
+    word32(slot);
+}
+
+fn store_slot(int slot) {
+    machine("488985");
+    word32(slot);
+}
+
+fn iterate(string s, int name, int start) -> int {
+    let outer = io.load(1048580);
+    let locals = io.load(1048579);
+    let frame = io.load(1048584);
+    let index = reserve(1, name);
+    let source = reserve(1, name);
+    let item = reserve(1, name);
+    let v = local(s, start);
+    int i = start;
+    int t = 4;
+    int mode = 0;
+    machine("31C0");
+    store_slot(index);
+    if v != 0 && is_list(io.load(v + 1)) {
+        mode = 4;
+        t = io.load(v + 1) - 100;
+        i = advance(s, i);
+        load_slot(io.load(v + 2));
+        io.store(v + 3, io.load(v + 3) + 100);
+    } else if v != 0 && io.load(v + 1) >= 1000 {
+        mode = 1;
+        t = io.load(v + 1) % 8;
+        i = advance(s, i);
+        emit(184);
+        word32((io.load(v + 1) - 1000) / 8);
+    } else {
+        i = expression(s, i, 1);
+        if token(s, i) == "." {
+            check(start, result(), 1);
+            store_slot(index);
+            i = expect(s, advance(s, i), ".");
+            mode = 2;
+            if token(s, i) == "=" { mode = 3; i = advance(s, i); }
+            t = 1;
+            i = expression(s, i, 1);
+            check(i, result(), 1);
+        } else { check(start, result(), 3); }
+    }
+    store_slot(source);
+    io.store(1048580, locals);
+    bind(s, name, t, item, 0);
+    let top = pos();
+    let done = iteration_head(mode, source, index, v);
+    store_slot(item);
+    loop_open();
+    i = block(s, i, 0);
+    let step = pos();
+    if mode != 0 {
+        machine("48FF85");
+        word32(index);
+    }
+    if mode == 3 { relative(branch("0F81"), top); }
+    else { relative(branch("E9"), top); }
+    loop_close(step);
+    link(done);
+    if mode == 4 { io.store(v + 3, io.load(v + 3) - 100); }
+    io.store(1048583, 0);
+    io.store(1048580, outer);
+    io.store(1048579, locals);
+    io.store(1048584, frame);
+    i
+}
+
+fn iteration_head(int mode, int source, int index, int v) -> int {
+    if mode == 0 {
+        load_slot(source);
+        return next_scalar(index);
+    }
+    load_slot(index);
+    machine("483B85");
+    word32(source);
+    if mode == 3 { return branch("0F8F"); }
+    let done = branch("0F8D");
+    if mode == 4 { list_element(io.load(v + 2)); }
+    if mode == 1 {
+        array_address(v);
+        machine("488B00");
+    }
+    done
+}
+
+fn next_scalar(int index) -> int {
+    emit(80);
+    load_slot(index);
+    emit(80);
+    intrinsic(232, 2);
+    machine("488995");
+    word32(index);
+    machine("4883F8FF");
+    branch("0F84")
+}

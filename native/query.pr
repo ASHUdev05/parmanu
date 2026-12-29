@@ -1,0 +1,134 @@
+// Lower a chain to a single traversal. Each lambda borrows its element
+// for one evaluation. A rejected element jumps directly to the next pass.
+fn lambda(string s, int p, int t, int slot) -> int {
+    let locals = io.load(1048579);
+    let outer = io.load(1048580);
+    io.store(1048580, locals);
+    bind(s, p, t, slot, 0);
+    let i = expression(s, expect(s, advance(s, p), "=>"), 1);
+    io.store(1048579, locals);
+    io.store(1048580, outer);
+    expect(s, i, ")")
+}
+
+fn query(string s, int p, int v) -> int {
+    let frame = io.load(1048584);
+    let destination = empty_list(p);
+    let index = reserve(1, p);
+    let item = reserve(1, p);
+    let accumulator = reserve(1, p);
+    let flag = reserve(1, p);
+    let source = io.load(v + 1);
+    int t = source % 8;
+    machine("31C0");
+    store_slot(index);
+    store_slot(accumulator);
+    store_slot(flag);
+    let top = pos();
+    if source == 3 { t = 4; }
+    else if is_list(source) { t = source - 100; }
+    let done = query_head(source, v, index);
+    store_slot(item);
+    int i = advance(s, p);
+    int terminal = 0;
+    int exit = 0;
+    int negate = 0;
+    for terminal == 0 {
+        let member = expect(s, i, ".");
+        let op = token(s, member);
+        i = expect(s, advance(s, member), "(");
+        if op == "where" || op == "select" {
+            i = lambda(s, i, t, item);
+            if op == "where" {
+                check(i, result(), 2);
+                machine("4885C0");
+                relative(branch("0F84"), top);
+            } else {
+                t = result();
+                if t < 1 || t > 4 { io.fail(p, "expected scalar projection"); }
+                store_slot(item);
+            }
+        } else {
+            if token(s, i) != ")" {
+                i = lambda(s, i, t, item);
+                if op == "sum" {
+                    t = result();
+                    store_slot(item);
+                } else {
+                    check(i, result(), 2);
+                    machine("4885C0");
+                    if op == "all" { relative(branch("0F85"), top); }
+                    else { relative(branch("0F84"), top); }
+                }
+            } else {
+                if op == "all" { io.fail(member, "all requires a predicate"); }
+                i = advance(s, i);
+            }
+            if op == "toList" {
+                if io.load(1048595) != p { io.fail(p, "bind the materialized list to a local"); }
+                load_slot(item);
+                list_append(destination);
+                terminal = 100 + t;
+            } else if op == "count" || op == "sum" {
+                if op == "sum" {
+                    check(p, t, 1);
+                    load_slot(item);
+                    machine("480185");
+                } else { machine("48FF85"); }
+                word32(accumulator);
+                overflow();
+                terminal = 1;
+            } else if op == "any" || op == "all" || op == "none" {
+                if op != "any" { negate = 1; }
+                machine("48FF85");
+                word32(accumulator);
+                exit = branch("E9");
+                terminal = 2;
+            } else if op == "first" || op == "last" {
+                load_slot(item);
+                store_slot(accumulator);
+                machine("B801000000");
+                store_slot(flag);
+                if op == "first" { exit = branch("E9"); }
+                terminal = 5 + t;
+            } else { io.fail(member, "unsupported query operation"); }
+        }
+    }
+    relative(branch("E9"), top);
+    link(done);
+    if exit != 0 { link(exit); }
+    load_slot(accumulator);
+    if negate == 1 { machine("4883F001"); }
+    if optional(terminal) { machine("488B95"); word32(flag); }
+    if is_list(terminal) {
+        io.store(1048584, frame + 24);
+        io.store(1048596, destination);
+    } else { io.store(1048584, frame); }
+    typed(terminal, i)
+}
+
+fn query_head(int source, int v, int index) -> int {
+    let slot = io.load(v + 2);
+    if source == 3 {
+        load_slot(slot);
+        if io.load(v + 3) == 2 { machine("488B00"); }
+        return next_scalar(index);
+    }
+    load_slot(index);
+    if is_list(source) {
+        machine("483B85");
+        word32(slot);
+    } else {
+        machine("483D");
+        word32((source - 1000) / 8);
+    }
+    let done = branch("0F83");
+    machine("48FF85");
+    word32(index);
+    if is_list(source) { list_element(slot); }
+    else {
+        array_address(v);
+        machine("488B00");
+    }
+    done
+}

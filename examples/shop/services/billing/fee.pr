@@ -1,0 +1,3 @@
+package billing
+
+fn fee() -> int { 2 }

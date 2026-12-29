@@ -1,0 +1,350 @@
+// Expressions return a source cursor, leave a type in result() and
+// generate code that places one value in RAX. Arguments use the stack.
+fn discard(int count) {
+    if count > 0 {
+        machine("4881C4");
+        word32(count * 8);
+    }
+}
+
+fn intrinsic(int slot, int count) {
+    relative(branch("E8"), 512 + slot);
+    discard(count);
+}
+
+fn write_value(int p, int t) {
+    emit(80);
+    if t == 35 { machine("6AFF"); intrinsic(104, 2); }
+    else if t == 1 { intrinsic(160, 1); }
+    else if t == 2 { intrinsic(176, 1); }
+    else if t == 3 { intrinsic(144, 1); }
+    else if t == 4 { intrinsic(8, 1); }
+    else { io.fail(p, "cannot print procedure"); }
+}
+
+fn literal(string s, int start, int last) {
+    let jump = branch("E9");
+    let address = pos();
+    int i = start;
+    for i < last {
+        encode(character(s, i));
+        i = io.load(1048587);
+    }
+    link(jump);
+    let length = pos() - address;
+    machine("48B8");
+    word32(4197888 + address);
+    word32(length);
+}
+
+fn print_literal(string s, int p) -> int {
+    let last = end(s, p) - 1;
+    int start = p + 1;
+    int i = start;
+    for i < last {
+        if text.byte(s, i) == 92 {
+            character(s, i);
+            i = io.load(1048587);
+        } else if text.byte(s, i) == 123 {
+            literal(s, start, i);
+            write_value(p, 3);
+            i = expression(s, skip(s, i + 1), 1);
+            if text.byte(s, i) == 58 {
+                check(i, result(), 35);
+                let precision = text.byte(s, i + 2);
+                if text.byte(s, i + 1) != 46 || !digit(precision) { io.fail(i, "expected .0 through .9"); }
+                machine("506A");
+                emit(precision - 48);
+                intrinsic(104, 2);
+                i += 3;
+            } else { write_value(p, result()); }
+            if text.byte(s, i) != 125 { io.fail(i, "expected closing brace"); }
+            i += 1;
+            start = i;
+        } else { i += 1; }
+    }
+    literal(s, start, last);
+    write_value(p, 3);
+    advance(s, p)
+}
+
+fn argument(string s, int p, int t) -> int {
+    let i = expression(s, p, 1);
+    check(p, result(), t);
+    if wide(t) { emit(82); }
+    emit(80);
+    i
+}
+
+fn builtin(string s, int p) -> int {
+    let module = token(s, p);
+    let member = expect(s, advance(s, p), ".");
+    let name = token(s, member);
+    int i = expect(s, advance(s, member), "(");
+    int t = 0;
+    if module == "text" {
+        i = argument(s, i, 3);
+        i = argument(s, expect(s, i, ","), 1);
+        if name == "byte" { intrinsic(48, 2); t = 1; }
+        else if name == "slice" {
+            i = argument(s, expect(s, i, ","), 1);
+            intrinsic(64, 3);
+            t = 3;
+        } else { io.fail(member, "unknown text operation"); }
+    } else if name == "command" {
+        intrinsic(56, 0);
+        t = 1;
+    } else if name == "read" {
+        intrinsic(32, 0);
+        t = 3;
+    } else if name == "print" || name == "println" || name == "eprintln" {
+        if name == "eprintln" { intrinsic(72, 0); }
+        if text.byte(s, i) == 34 && token(s, advance(s, i)) == ")" {
+            i = print_literal(s, i);
+        } else {
+            i = expression(s, i, 1);
+            write_value(p, result());
+        }
+        if name != "print" { intrinsic(192, 0); }
+        if name == "eprintln" { intrinsic(88, 0); }
+    } else {
+        i = argument(s, i, 1);
+        if name == "fail" {
+            i = argument(s, expect(s, i, ","), 3);
+            intrinsic(208, 2);
+        } else if name == "load" { intrinsic(96, 1); t = 1; }
+        else if name == "store" {
+            i = argument(s, expect(s, i, ","), 1);
+            intrinsic(112, 2);
+        } else if name == "flush" { intrinsic(128, 1); }
+        else { io.fail(member, "unknown io operation"); }
+    }
+    typed(t, expect(s, i, ")"))
+}
+
+fn invoke(string s, int p) -> int {
+    let mark = io.load(1048586);
+    int f = lookup(s, token(s, p));
+    int i = advance(s, p);
+    int extra = 0;
+    if token(s, i) == "." {
+        let member = advance(s, i);
+        if token(s, member) == "init" || io.load(1048606) == 1 { io.fail(member, "invalid method call during initialization"); }
+        let v = receiver(s, p);
+        f = method(s, io.load(v + 1), token(s, member));
+        if f == 0 { io.fail(member, "unknown method"); }
+        lend(v, io.load(owner(f) + 1), p);
+        emit(80);
+        extra = 1;
+        i = advance(s, member);
+    }
+    if f == 0 { io.fail(p, "unknown function"); }
+    if token(s, i) == "<" {
+        if io.load(f + 37) != -1 { io.fail(i, "function is not generic"); }
+        i = advance(s, i);
+        f = specialize(f, kind(s, i), p);
+        i = expect(s, advance(s, i), ">");
+    }
+    i = expect(s, i, "(");
+    int n = 0;
+    for n < io.load(f + 3) {
+        if n > 0 && token(s, i) != ")" { i = expect(s, i, ","); }
+        if token(s, i) == ")" || token(s, advance(s, i)) == ":" {
+            i = named_arguments(s, f, i, n);
+            n = io.load(f + 3);
+        } else {
+            let spec = io.load(f + 6 + n * 2);
+            if object_type(spec % 100) {
+                i = object_arg(s, i, spec);
+            } else if spec % 100 == 90 {
+                if spec / 100 == 1 { io.fail(i, "specify type for inout argument"); }
+                i = expression(s, i, 1);
+                f = specialize(f, result(), p);
+                emit(80);
+            } else if spec / 100 == 1 {
+                let v = exclusive(s, i);
+                check(i, io.load(v + 1), spec % 100);
+                i = advance(s, advance(s, i));
+            } else {
+                if spec / 100 == 2 && token(s, i) == "move" { i = advance(s, i); }
+                i = argument(s, i, spec % 100);
+            }
+            n += 1;
+        }
+    }
+    if io.load(f + 37) == -1 { io.fail(p, "cannot infer type argument"); }
+    release(mark);
+    if extra == 1 { dispatch(s, f); }
+    else { fixup(f); }
+    discard(parameter_words(f) + extra);
+    i = expect(s, i, ")");
+    if throws_type(f) != 0 { return checked_call(s, i, f); }
+    typed(io.load(f + 2), i)
+}
+
+fn overflow() { relative(branch("0F80"), 736); }
+
+fn atom(string s, int p) -> int {
+    let name = token(s, p);
+    let next = advance(s, p);
+    let c = text.byte(s, p);
+    if name == "assert" { return assertion(s, next, p); }
+    if name == "switch" { return switch_value(s, p, 1); }
+    let variant_slot = variant(s, name);
+    if variant_slot != 0 { return make_variant(s, variant_slot, next); }
+    if name == "None" { machine("31C031D2"); return typed(5, next); }
+    if name == "Some" { return some(s, next); }
+    if name == "move" { return atom(s, next); }
+    if name == "(" {
+        int i = expression(s, next, 1);
+        if token(s, i) == "," {
+            let left = result();
+            emit(80);
+            i = expression(s, advance(s, i), 1);
+            machine("4889C258");
+            io.store(1048577, pair_type(left, result(), p));
+        }
+        return expect(s, i, ")");
+    }
+    if name == "-" || name == "!" {
+        let i = atom(s, next);
+        if name == "-" && result() == 35 { machine("480FBAF83F"); }
+        else if name == "-" { check(p, result(), 1); machine("48F7D8"); overflow(); }
+        else { check(p, result(), 2); machine("4883F001"); }
+        return i;
+    }
+    if digit(c) {
+        int n = 0;
+        int i = p;
+        for digit(text.byte(s, i)) {
+            let d = text.byte(s, i) - 48;
+            if n > (9223372036854775807 - d) / 10 { io.fail(p, "integer too large"); }
+            n = n * 10 + d;
+            i += 1;
+        }
+        if text.byte(s, i) == 46 && digit(text.byte(s, i + 1)) { return decimal_literal(s, p, n, i, next); }
+        machine("48B8");
+        put(pos(), n, 8);
+        io.store(1048576, pos() + 8);
+        return typed(1, next);
+    }
+    if c == 39 {
+        let value = character(s, p + 1);
+        if io.load(1048587) != end(s, p) - 1 { io.fail(p, "expected one Unicode scalar"); }
+        emit(184);
+        word32(value);
+        return typed(4, next);
+    }
+    if c == 34 {
+        literal(s, p + 1, end(s, p) - 1);
+        return typed(3, next);
+    }
+    if name == "true" || name == "false" {
+        machine("31C0");
+        if name == "true" { machine("FFC0"); }
+        return typed(2, next);
+    }
+    if name == "io" || name == "text" { return builtin(s, p); }
+    if token(s, next) == "." && token(s, advance(s, next)) != "." {
+        let member = advance(s, next);
+        let source = local(s, p);
+        if source != 0 && dictionary(io.load(source + 1)) { return dictionary_member(s, p, source, member); }
+        if source != 0 && is_list(io.load(source + 1)) { return list_member(s, p, source, member); }
+        if source != 0 && (io.load(source + 1) >= 1000 || io.load(source + 1) == 3) {
+            if io.load(source + 3) >= 10 && io.load(source + 3) < 100 { io.fail(p, "value is exclusively borrowed"); }
+            return query(s, p, source);
+        }
+        if token(s, advance(s, member)) == "(" { return invoke(s, p); }
+        return field_value(s, p, member, 0);
+    }
+    if token(s, next) == "<" && local(s, p) == 0 && lookup(s, name) != 0 { return invoke(s, p); }
+    if token(s, next) == "(" { return invoke(s, p); }
+    if io.load(1048603) > 0 && local(s, p) == 0 {
+        let constant = constant_slot(s, name);
+        if constant != 0 {
+            machine("48B8");
+            put(pos(), io.load(constant + 1), 8);
+            io.store(1048576, pos() + 8);
+            return typed(1, next);
+        }
+    }
+    return variable(s, p);
+}
+
+fn binary(string op, int t, int p) -> int {
+    if t == 35 { return double_op(op, p); }
+    if t == 0 || t > 4 { io.fail(p, "expected scalar value"); }
+    if t == 3 {
+        if op != "==" && op != "!=" { io.fail(p, "invalid text operator"); }
+        emit(80);
+        intrinsic(80, 2);
+        if op == "!=" { machine("4883F001"); }
+        return 2;
+    }
+    // RCX holds right, RAX holds left.
+    machine("4889C158");
+    if op == "==" || op == "!=" {
+        machine("4839C8");
+        if op == "==" { machine("0F94C0"); }
+        else { machine("0F95C0"); }
+        machine("0FB6C0");
+        return 2;
+    }
+    check(p, t, 1);
+    if op == "+" { machine("4801C8"); overflow(); }
+    else if op == "-" { machine("4829C8"); overflow(); }
+    else if op == "*" { machine("480FAFC1"); overflow(); }
+    else if op == "/" || op == "%" {
+        machine("4885C9");
+        relative(branch("0F84"), 736);
+        // idiv also traps when the minimum signed integer is divided by -1.
+        machine("4883F9FF");
+        let ordinary = branch("0F85");
+        machine("4889C248F7DA");
+        overflow();
+        link(ordinary);
+        machine("489948F7F9");
+        if op == "%" { machine("4889D0"); }
+    } else {
+        machine("4839C8");
+        if op == "<" { machine("0F9CC0"); }
+        else if op == ">" { machine("0F9FC0"); }
+        else if op == "<=" { machine("0F9EC0"); }
+        else if op == ">=" { machine("0F9DC0"); }
+        else { io.fail(p, "unsupported operator"); }
+        machine("0FB6C0");
+        return 2;
+    }
+    1
+}
+
+fn expression(string s, int p, int minimum) -> int {
+    int i = atom(s, p);
+    for precedence(token(s, i)) >= minimum {
+        let at = i;
+        let op = token(s, i);
+        let left = result();
+        int jump = 0;
+        if op == "&&" || op == "||" {
+            check(i, left, 2);
+            machine("4885C0");
+            if op == "&&" { jump = branch("0F84"); }
+            else { jump = branch("0F85"); }
+        } else { emit(80); }
+        i = expression(s, advance(s, i), precedence(op) + 1);
+        check(at, result(), left);
+        if jump != 0 { link(jump); }
+        else { io.store(1048577, binary(op, left, at)); }
+    }
+    if minimum == 1 && token(s, i) == "??" {
+        let t = result();
+        if !optional(t) { io.fail(i, "expected optional"); }
+        machine("4885D2");
+        let present = branch("0F85");
+        i = expression(s, advance(s, i), 1);
+        if t != 5 { check(p, result(), t - 5); }
+        if result() < 1 || result() > 4 { io.fail(p, "expected scalar fallback"); }
+        link(present);
+    }
+    i
+}

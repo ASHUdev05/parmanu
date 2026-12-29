@@ -1,0 +1,19 @@
+package main
+import "std/io"
+
+fn main() {
+    let numbers = [1, 2, 3, 4, 5, 6]
+    let threshold = 2
+    let total = numbers
+        .where(x => x > threshold)
+        .where(x => x % 2 == 0)
+        .select(x => x * x)
+        .sum()
+    io.println(total)
+    io.println(numbers.any(n => n == 1))
+    io.println(numbers.all(n => n > 0))
+    io.println(numbers.first(n => n > 10) ?? -1)
+    let textValue = "नमस्ते🚀"
+    io.println(textValue.last() ?? '?')
+    io.println(textValue.count())
+}

@@ -1,0 +1,158 @@
+// R10 carries the concrete error class at runtime. The compiler stores
+// sets of possible failures as one bit per class in a signed 64-bit word.
+fn throws_type(int f) -> int { io.load(owner(f) + 3) }
+
+fn error_decl(string s, int p) -> int {
+    let t = class_id(s, token(s, p));
+    if t == 0 || io.load(record(t) + 6) != 1 {
+        io.fail(p, "expected a declared error class");
+    }
+    t
+}
+
+fn error_bit(int t) -> int {
+    int j = 40;
+    int bit = 1;
+    for j < t { bit = bit * 2; j += 1; }
+    bit
+}
+
+fn combine_errors(int a, int b) -> int {
+    int mask = a;
+    int bit = 1;
+    for bit <= b {
+        if b / bit % 2 == 1 && a / bit % 2 == 0 { mask += bit; }
+        bit = bit * 2;
+    }
+    mask
+}
+
+fn throw_signature(string s, int f, int start) -> int {
+    int i = start;
+    int mask = 0;
+    int more = 1;
+    for more == 1 {
+        let bit = error_bit(error_decl(s, i));
+        if mask / bit % 2 == 1 { io.fail(i, "duplicate error type"); }
+        mask += bit;
+        i = advance(s, i);
+        if token(s, i) == "," { i = advance(s, i); }
+        else { more = 0; }
+    }
+    io.store(owner(f) + 3, mask);
+    i
+}
+
+fn propagate(int mask, int p, int local_handler) {
+    let h = io.load(1048594);
+    if h != 0 && local_handler == 1 {
+        io.store(h, combine_errors(io.load(h), mask));
+        let n = io.load(h + 1);
+        if n >= 125 { io.fail(p, "too many failures in try"); }
+        cleanup(io.load(h + 127), 1);
+        io.store(h + n + 2, branch("E9"));
+        io.store(h + 1, n + 1);
+    } else {
+        let allowed = io.load(1048593);
+        if combine_errors(allowed, mask) != allowed { io.fail(p, "undeclared checked error"); }
+        cleanup(1100100, 1);
+        machine("C9C3");
+    }
+}
+
+fn throwing(string s, int p) -> int {
+    let t = error_decl(s, p);
+    let i = expect(s, expect(s, advance(s, p), "("), ")");
+    machine("41BA");
+    word32(t);
+    propagate(error_bit(t), p, 1);
+    io.store(1048583, 1);
+    i
+}
+
+fn checked_call(string s, int p, int f) -> int {
+    if io.load(1048598) == 1 { io.fail(p, "checked call in deferred action"); }
+    let failures = throws_type(f);
+    let value = io.load(f + 2);
+    let op = token(s, p);
+    machine("4D85D2");
+    let success = branch("0F84");
+    int i = p;
+    if op == "?" {
+        propagate(failures, p, 0);
+        i = advance(s, p);
+    } else if op == "catch" {
+        i = expression(s, advance(s, p), 1);
+        check(p, result(), value);
+    } else if io.load(1048594) != 0 { propagate(failures, p, 1); }
+    else { io.fail(p, "unhandled checked error"); }
+    link(success);
+    typed(value, i)
+}
+
+fn catch_body(string s, int name, int t) -> int {
+    let locals = io.load(1048579);
+    let frame = io.load(1048584);
+    let outer = io.load(1048580);
+    io.store(1048580, locals);
+    let slot = reserve(1, name);
+    emit(184);
+    word32(t);
+    store_slot(slot);
+    machine("488D85");
+    word32(slot);
+    let ptr = reserve(1, name);
+    store_slot(ptr);
+    bind(s, name, t, ptr, 0);
+    let i = block(s, advance(s, name), 0);
+    io.store(1048579, locals);
+    io.store(1048580, outer);
+    io.store(1048584, frame);
+    i
+}
+
+fn try_block(string s, int p) -> int {
+    let previous = io.load(1048594);
+    int h = 2030000;
+    if previous != 0 { h = previous + 128; }
+    if h >= 2050000 { io.fail(p, "nested try limit"); }
+    io.store(h, 0);
+    io.store(h + 1, 0);
+    io.store(h + 127, io.load(1048579));
+    io.store(1048594, h);
+    let saved = reserve(1, p);
+    machine("4889A5");
+    word32(saved);
+    int i = block(s, p, 0);
+    int returned = io.load(1048583);
+    io.store(1048594, previous);
+    let done = branch("E9");
+    int j = 0;
+    for j < io.load(h + 1) {
+        link(io.load(h + j + 2));
+        j += 1;
+    }
+    machine("488BA5");
+    word32(saved);
+    int remaining = io.load(h);
+    if remaining == 0 { io.fail(p, "no checked failures in try"); }
+    for token(s, i) == "catch" {
+        i = advance(s, i);
+        let t = error_decl(s, i);
+        let bit = error_bit(t);
+        if remaining / bit % 2 == 0 { io.fail(i, "unreachable catch"); }
+        remaining -= bit;
+        machine("4983FA");
+        emit(t);
+        let next = branch("0F85");
+        i = catch_body(s, advance(s, i), t);
+        if io.load(1048583) == 0 { returned = 0; }
+        relative(branch("E9"), done - 1);
+        link(next);
+    }
+    if remaining != 0 { io.fail(i, "missing catch for checked error"); }
+    link(done);
+    io.store(1048584, io.load(1048584) - 8);
+    io.store(1048583, returned);
+    i
+}

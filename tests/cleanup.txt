@@ -1,0 +1,11 @@
+1
+inside
+2
+3
+outer
+42
+failed
+outer
+0
+teenager
+weekend

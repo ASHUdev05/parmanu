@@ -1,0 +1,810 @@
+# Windows x64. Internal calls push arguments left to right, result in rax.
+# R15 is the delta from the preferred image base. Slot 16 jumps to main.
+# Standard handles are cached after the import table. Keep API calls aligned.
+.text
+entry:
+    jmp startup
+.org 8
+    jmp print_char
+.org 16
+main_slot:
+    .space 5
+.org 24
+    jmp append_item
+.org 32
+    jmp read_input
+.org 40
+    jmp free_list
+.org 48
+    jmp byte_at
+.org 56
+    jmp command
+.org 64
+    jmp slice
+.org 72
+    jmp stderr_on
+.org 80
+    jmp equal
+.org 88
+    jmp stderr_off
+.org 96
+    jmp load
+.org 104
+    jmp print_double
+.org 112
+    jmp store
+.org 128
+    jmp flush
+.org 144
+    jmp print_text
+.org 160
+    jmp print_int
+.org 176
+    jmp print_bool
+.org 192
+    jmp newline
+.org 208
+    jmp fail
+.org 224
+    jmp trap
+.org 232
+    jmp next_char
+.org 240
+startup:
+    lea r15, [rip+entry]
+    sub r15, 0x401000
+    sub rsp, 40
+    mov ecx, -10
+    call qword ptr [r15+0x600080]
+    mov [r15+0x600400], rax
+    mov ecx, -11
+    call qword ptr [r15+0x600080]
+    mov [r15+0x600408], rax
+    mov ecx, -12
+    call qword ptr [r15+0x600080]
+    mov [r15+0x600410], rax
+    call qword ptr [r15+0x6000a0]
+    mov [r15+0x600470], rax
+    call main_slot
+    xor ecx, ecx
+    call qword ptr [r15+0x600098]
+
+read_input:
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 64
+    cmp byte ptr [r15+0x600428], 0
+    jne read_done
+    mov rcx, [r15+0x600400]
+    lea rdx, [r15+0x600418]
+    call qword ptr [r15+0x6000d0]
+    test eax, eax
+    jnz console_read
+read_loop:
+    mov rcx, [r15+0x600400]
+    mov edx, [r15+0x600420]
+    mov r8d, 1048576
+    sub r8d, edx
+    jz trap
+    lea rdx, [r15+rdx+0x610000]
+    lea r9, [r15+0x600418]
+    mov qword ptr [rsp+32], 0
+    call qword ptr [r15+0x600088]
+    test eax, eax
+    jz read_done
+    mov eax, [r15+0x600418]
+    add [r15+0x600420], eax
+    test eax, eax
+    jnz read_loop
+    jmp read_done
+console_read:
+    mov rcx, [r15+0x600400]
+    lea rdx, [r15+0x1900000]
+    mov r8d, 16384
+    lea r9, [r15+0x600418]
+    mov qword ptr [rsp+32], 0
+    call qword ptr [r15+0x6000e8]
+    test eax, eax
+    jz file_error
+    mov r9d, [r15+0x600418]
+    test r9d, r9d
+    jz read_done
+    lea r8, [r15+0x1900000]
+    cmp word ptr [r8], 26
+    je read_done
+    mov ecx, 65001
+    mov edx, 128
+    mov eax, [r15+0x600420]
+    mov r10d, 1048575
+    sub r10d, eax
+    jz trap
+    lea rax, [r15+rax+0x610000]
+    mov [rsp+32], rax
+    mov [rsp+40], r10
+    mov qword ptr [rsp+48], 0
+    mov qword ptr [rsp+56], 0
+    call qword ptr [r15+0x6000f0]
+    test eax, eax
+    jz trap
+    add [r15+0x600420], eax
+    jmp console_read
+read_done:
+    mov byte ptr [r15+0x600428], 1
+    mov eax, [r15+0x600420]
+    shl rax, 32
+    add rax, 0x610000
+    leave
+    ret
+
+byte_at:
+    mov rax, [rsp+16]
+    mov ecx, eax
+    shr rax, 32
+    mov rdx, [rsp+8]
+    cmp rdx, rax
+    jae absent
+    add rcx, r15
+    movzx eax, byte ptr [rcx+rdx]
+    ret
+absent:
+    mov rax, -1
+    ret
+
+slice:
+    mov rax, [rsp+24]
+    mov ecx, eax
+    shr rax, 32
+    mov rdx, [rsp+8]
+    cmp rdx, rax
+    ja trap
+    mov r8, [rsp+16]
+    cmp r8, rdx
+    ja trap
+    lea r9, [r15+rcx]
+    cmp rdx, rax
+    je check_start
+    mov r10b, [r9+rdx]
+    and r10b, 192
+    cmp r10b, 128
+    je trap
+check_start:
+    cmp r8, rax
+    je bounds_ok
+    mov r10b, [r9+r8]
+    and r10b, 192
+    cmp r10b, 128
+    je trap
+bounds_ok:
+    sub rdx, r8
+    jb trap
+    lea rax, [rcx+r8]
+    shl rdx, 32
+    or rax, rdx
+    ret
+
+equal:
+    mov rcx, [rsp+16]
+    mov rdx, [rsp+8]
+    mov r8d, ecx
+    mov r9d, edx
+    add r8, r15
+    add r9, r15
+    shr rcx, 32
+    shr rdx, 32
+    xor eax, eax
+    cmp rcx, rdx
+    jne unequal
+compare_loop:
+    test rcx, rcx
+    jz same
+    dec rcx
+    mov dl, [r8+rcx]
+    cmp dl, [r9+rcx]
+    je compare_loop
+unequal:
+    ret
+same:
+    inc eax
+    ret
+
+# Two million bounded 64-bit words, zero-initialized by the loader.
+load:
+    mov rcx, [rsp+8]
+    cmp rcx, 2097152
+    jae trap
+    mov rax, [r15+rcx*8+0x800000]
+    ret
+store:
+    mov rcx, [rsp+16]
+    cmp rcx, 2097152
+    jae trap
+    mov rax, [rsp+8]
+    mov [r15+rcx*8+0x800000], rax
+    ret
+flush:
+    cmp qword ptr [r15+0x600480], 0
+    je pack_image
+    call open_destination
+pack_image:
+    mov r8, [rsp+8]
+    cmp r8, 1048576
+    ja trap
+    xor ecx, ecx
+pack:
+    cmp rcx, r8
+    je packed
+    mov al, [r15+rcx*8+0x800000]
+    mov [r15+rcx+0x1800000], al
+    inc rcx
+    jmp pack
+packed:
+    lea rdx, [r15+0x1800000]
+    jmp write
+
+print_text:
+    mov r8, [rsp+8]
+    mov edx, r8d
+    add rdx, r15
+    shr r8, 32
+    jmp write
+print_bool:
+    lea rdx, [rip+yes]
+    mov r8d, 4
+    cmp qword ptr [rsp+8], 0
+    jne write
+    lea rdx, [rip+no]
+    inc r8d
+    jmp write
+newline:
+    lea rdx, [rip+lf]
+    mov r8d, 1
+    jmp write
+print_int:
+    mov rax, [rsp+8]
+    mov r10d, 0x600460
+    mov r9d, 10
+    test rax, rax
+    jns decimal
+    neg rax
+decimal:
+    xor edx, edx
+    div r9
+    add dl, 48
+    dec r10
+    mov [r15+r10], dl
+    test rax, rax
+    jnz decimal
+    cmp qword ptr [rsp+8], 0
+    jge positive
+    dec r10
+    mov byte ptr [r15+r10], 45
+positive:
+    mov edx, r10d
+    mov r8d, 0x600460
+    sub r8d, edx
+    add rdx, r15
+write:
+    test r8, r8
+    jz empty_write
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 64
+    mov [rsp+48], r8
+    mov [rsp+56], rdx
+    mov rcx, [r15+0x600408]
+    lea rdx, [r15+0x600418]
+    call qword ptr [r15+0x6000d0]
+    test eax, eax
+    jnz console_write
+    mov r8, [rsp+48]
+    mov rdx, [rsp+56]
+    mov rcx, [r15+0x600408]
+    lea r9, [r15+0x600418]
+    mov qword ptr [rsp+32], 0
+    call qword ptr [r15+0x600090]
+    test eax, eax
+    jz exit_error
+    mov eax, [r15+0x600418]
+    cmp rax, [rsp+48]
+    jne exit_error
+    leave
+empty_write:
+    ret
+console_write:
+    mov ecx, 65001
+    mov edx, 8
+    mov r8, [rsp+56]
+    mov r9, [rsp+48]
+    lea rax, [r15+0x1900000]
+    mov [rsp+32], rax
+    mov qword ptr [rsp+40], 1048576
+    call qword ptr [r15+0x6000d8]
+    test eax, eax
+    jz exit_error
+    mov r8d, eax
+    mov rcx, [r15+0x600408]
+    lea rdx, [r15+0x1900000]
+    lea r9, [r15+0x600418]
+    mov qword ptr [rsp+32], 0
+    call qword ptr [r15+0x6000e0]
+    test eax, eax
+    jz exit_error
+    leave
+    ret
+
+stderr_on:
+    mov rax, [r15+0x600408]
+    mov [r15+0x600488], rax
+    mov rax, [r15+0x600410]
+    mov [r15+0x600408], rax
+    ret
+stderr_off:
+    mov rax, [r15+0x600488]
+    mov [r15+0x600408], rax
+    ret
+
+fail:
+    mov rax, [r15+0x600410]
+    mov [r15+0x600408], rax
+    lea rdx, [rip+prefix]
+    mov r8d, 14
+    call write
+    push qword ptr [rsp+16]
+    call print_int
+    add rsp, 8
+    lea rdx, [rip+colon]
+    mov r8d, 2
+    call write
+    push qword ptr [rsp+8]
+    call print_text
+    add rsp, 8
+    mov r9, [rsp+16]
+    mov eax, [r15+0x600420]
+    cmp r9, rax
+    ja end_diagnostic
+    mov r8d, 1
+    mov edx, 1
+    xor ecx, ecx
+position_loop:
+    cmp rcx, r9
+    jae report_position
+    mov al, [r15+rcx+0x610000]
+    inc rcx
+    cmp al, 10
+    jne next_column
+    inc r8d
+    mov edx, 1
+    jmp position_loop
+next_column:
+    and al, 192
+    cmp al, 128
+    je position_loop
+    inc edx
+    jmp position_loop
+report_position:
+    push rdx
+    push r8
+    lea rdx, [rip+line_label]
+    mov r8d, 7
+    call write
+    call print_int
+    add rsp, 8
+    lea rdx, [rip+column_label]
+    mov r8d, 9
+    call write
+    call print_int
+    add rsp, 8
+    lea rdx, [rip+close_label]
+    mov r8d, 1
+    call write
+end_diagnostic:
+    call newline
+    jmp exit_error
+trap:
+    mov rax, [r15+0x600410]
+    mov [r15+0x600408], rax
+    lea rdx, [rip+panic_msg]
+    mov r8d, 14
+    call write
+exit_error:
+    and rsp, -16
+    sub rsp, 32
+    mov ecx, 1
+    call qword ptr [r15+0x600098]
+yes: .ascii "true"
+no: .ascii "false"
+lf: .byte 10
+prefix: .ascii "error at byte "
+colon: .ascii ": "
+line_label: .ascii " (line "
+column_label: .ascii ", column "
+close_label: .ascii ")"
+panic_msg: .ascii "runtime error\n"
+
+# Encode a Unicode scalar into a short UTF-8 buffer, last byte first.
+print_char:
+    mov eax, [rsp+8]
+    lea rdx, [r15+0x600464]
+    mov r8d, 1
+    cmp eax, 128
+    jb char_done
+    mov r9d, 192
+    mov ecx, 1
+    cmp eax, 2048
+    jb char_more
+    mov r9d, 224
+    inc ecx
+    cmp eax, 65536
+    jb char_more
+    mov r9d, 240
+    inc ecx
+char_more:
+    mov r10d, eax
+    and r10d, 63
+    or r10d, 128
+    mov [rdx], r10b
+    dec rdx
+    inc r8d
+    shr eax, 6
+    dec ecx
+    jnz char_more
+    or eax, r9d
+char_done:
+    mov [rdx], al
+    jmp write
+
+# Arguments are text and byte index. Return scalar in RAX and next index in RDX.
+next_char:
+    mov r8, [rsp+16]
+    mov ecx, r8d
+    add rcx, r15
+    shr r8, 32
+    mov rdx, [rsp+8]
+    cmp rdx, r8
+    jae absent
+    movzx eax, byte ptr [rcx+rdx]
+    inc rdx
+    cmp eax, 128
+    jb decoded
+    cmp eax, 194
+    jb trap
+    mov r9d, 1
+    mov r10d, 31
+    cmp eax, 224
+    jb decode_more
+    inc r9d
+    shr r10d, 1
+    cmp eax, 240
+    jb decode_more
+    cmp eax, 244
+    ja trap
+    inc r9d
+    shr r10d, 1
+decode_more:
+    and eax, r10d
+decode_loop:
+    cmp rdx, r8
+    jae trap
+    movzx r11d, byte ptr [rcx+rdx]
+    sub r11d, 128
+    cmp r11d, 63
+    ja trap
+    shl eax, 6
+    or eax, r11d
+    inc rdx
+    dec r9d
+    jnz decode_loop
+    cmp eax, 0x10ffff
+    ja trap
+    cmp eax, 0xd800
+    jb check_short
+    cmp eax, 0xdfff
+    jbe trap
+check_short:
+    cmp r10d, 7
+    jne check_three
+    cmp eax, 65536
+    jb trap
+check_three:
+    cmp r10d, 15
+    jne decoded
+    cmp eax, 2048
+    jb trap
+decoded:
+    ret
+
+# A list descriptor lives in its owner's frame. Its allocation grows
+# geometrically. Only scalar payloads are supported by this runtime.
+append_item:
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 48
+    mov r9, [rbp+24]
+    mov rax, [r9]
+    cmp rax, [r9+8]
+    jb append_ready
+    mov rcx, [r15+0x600470]
+    xor edx, edx
+    mov r8, [r9+16]
+    test r8, r8
+    jnz append_grow
+    mov qword ptr [r9+8], 4
+    mov r8d, 32
+    call qword ptr [r15+0x6000a8]
+    jmp append_allocated
+append_grow:
+    cmp rax, 0x10000000
+    jae trap
+    add rax, rax
+    mov [r9+8], rax
+    lea r9, [rax*8]
+    call qword ptr [r15+0x6000b0]
+append_allocated:
+    test rax, rax
+    jz trap
+    mov r9, [rbp+24]
+    mov [r9+16], rax
+    mov rax, [r9]
+append_ready:
+    mov rcx, [r9+16]
+    mov rdx, [rbp+16]
+    mov [rcx+rax*8], rdx
+    inc qword ptr [r9]
+    leave
+    ret
+free_list:
+    mov r8, [rsp+8]
+    test r8, r8
+    jz empty_list
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 32
+    mov rcx, [r15+0x600470]
+    xor edx, edx
+    call qword ptr [r15+0x6000b8]
+    leave
+empty_list:
+    ret
+
+# The Win32 command line is UTF-16. Tokenize into a private 64 KiB buffer
+# so paths never pass through a console code page. Preserve quoted spaces.
+command:
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 64
+    call qword ptr [r15+0x6000c0]
+    mov r8, rax
+    lea r9, [r15+0x720000]
+    xor ecx, ecx
+    xor r10d, r10d
+    xor r11d, r11d
+arg_next:
+    movzx eax, word ptr [r8]
+    add r8, 2
+    test eax, eax
+    jz args_end
+    test r10d, r10d
+    jnz arg_start
+    cmp eax, 32
+    je arg_break
+    cmp eax, 9
+    je arg_break
+arg_start:
+    test r11d, r11d
+    jnz arg_byte
+    cmp ecx, 5
+    jae usage
+    mov [r15+rcx*8+0x600500], r9
+    inc ecx
+    inc r11d
+arg_byte:
+    cmp eax, 34
+    jne arg_copy
+    xor r10d, 1
+    jmp arg_next
+arg_copy:
+    mov [r9], ax
+    add r9, 2
+    jmp arg_next
+arg_break:
+    test r11d, r11d
+    jz arg_next
+    mov word ptr [r9], 0
+    add r9, 2
+    xor r11d, r11d
+    jmp arg_next
+args_end:
+    mov word ptr [r9], 0
+    test r10d, r10d
+    jnz usage
+    xor eax, eax
+    cmp ecx, 1
+    je command_end
+    mov rdx, [r15+0x600508]
+    cmp ecx, 2
+    jne command_file
+    cmp word ptr [rdx], 118
+    jne usage
+    lea r8, [rip+version_word]
+    call word_is
+    mov eax, 3
+    jmp command_end
+command_file:
+    cmp ecx, 3
+    jne command_build
+    lea r8, [rip+check_word]
+    call word_is
+    mov qword ptr [r15+0x600480], 0
+    jmp open_input
+command_build:
+    cmp ecx, 5
+    jne usage
+    cmp word ptr [rdx], 116
+    jne normal_build
+    lea r8, [rip+test_word]
+    mov byte ptr [r15+0x600490], 1
+    jmp command_output
+normal_build:
+    lea r8, [rip+build_word]
+command_output:
+    call word_is
+    mov rdx, [r15+0x600518]
+    lea r8, [rip+output_word]
+    call word_is
+    mov rdx, [r15+0x600520]
+    mov [r15+0x600480], rdx
+    xor ecx, ecx
+extension_scan:
+    cmp word ptr [rdx+rcx*2], 0
+    je extension_check
+    inc ecx
+    jmp extension_scan
+extension_check:
+    cmp ecx, 4
+    jbe usage
+    lea rdx, [rdx+rcx*2-8]
+    lea r8, [rip+exe_word]
+    call word_is
+open_input:
+    mov rcx, [r15+0x600510]
+    mov edx, 0x80000000
+    mov r8d, 1
+    xor r9d, r9d
+    mov qword ptr [rsp+32], 3
+    mov qword ptr [rsp+40], 128
+    mov qword ptr [rsp+48], 0
+    call qword ptr [r15+0x6000c8]
+    cmp rax, -1
+    je file_error
+    mov [r15+0x600400], rax
+    mov eax, 5
+    cmp byte ptr [r15+0x600490], 1
+    je command_end
+    mov eax, 1
+    cmp qword ptr [r15+0x600480], 0
+    jne command_end
+    inc eax
+command_end:
+    leave
+    ret
+word_is:
+    movzx eax, byte ptr [r8]
+    cmp ax, [rdx]
+    jne usage
+    add rdx, 2
+    inc r8
+    test eax, eax
+    jne word_is
+    ret
+usage:
+    mov eax, 4
+    leave
+    ret
+open_destination:
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 64
+    mov rcx, [r15+0x600480]
+    mov edx, 0x40000000
+    xor r8d, r8d
+    xor r9d, r9d
+    mov qword ptr [rsp+32], 2
+    mov qword ptr [rsp+40], 128
+    mov qword ptr [rsp+48], 0
+    call qword ptr [r15+0x6000c8]
+    cmp rax, -1
+    je file_error
+    mov [r15+0x600408], rax
+    leave
+    ret
+file_error:
+    mov rax, [r15+0x600410]
+    mov [r15+0x600408], rax
+    lea rdx, [rip+open_error]
+    mov r8d, 17
+    call write
+    jmp exit_error
+check_word: .asciz "check"
+build_word: .asciz "build"
+test_word: .asciz "test"
+version_word: .asciz "version"
+output_word: .asciz "-o"
+exe_word: .asciz ".exe"
+open_error: .ascii "cannot open file\n"
+
+# Fixed-point formatting. A negative precision means six fractional
+# digits with trailing zeroes removed. Round using the default SSE mode.
+print_double:
+    mov r9, [rsp+16]
+    mov rax, r9
+    btr rax, 63
+    movq xmm0, rax
+    mov r11, [rsp+8]
+    test r11, r11
+    jns precision_ready
+    mov r11d, 6
+precision_ready:
+    mov ecx, r11d
+    mov eax, 1
+scale_start:
+    test ecx, ecx
+    jz scaled
+    imul rax, rax, 10
+    dec ecx
+    jmp scale_start
+scaled:
+    cvtsi2sd xmm1, rax
+    mulsd xmm0, xmm1
+    cvtsd2si rax, xmm0
+    test rax, rax
+    js trap
+    lea r10, [r15+0x600600]
+    mov ecx, 10
+    xor r8d, r8d
+fraction_digits:
+    test r11d, r11d
+    jz fraction_end
+    xor edx, edx
+    div rcx
+    dec r11d
+    cmp qword ptr [rsp+8], 0
+    jge fraction_write
+    test r8d, r8d
+    jnz fraction_write
+    test dl, dl
+    jz fraction_digits
+fraction_write:
+    add dl, 48
+    dec r10
+    mov [r10], dl
+    inc r8d
+    jmp fraction_digits
+fraction_end:
+    test r8d, r8d
+    jz whole_digits
+    dec r10
+    mov byte ptr [r10], 46
+    inc r8d
+whole_digits:
+    xor edx, edx
+    div rcx
+    add dl, 48
+    dec r10
+    mov [r10], dl
+    inc r8d
+    test rax, rax
+    jnz whole_digits
+    test r9, r9
+    jns double_done
+    dec r10
+    mov byte ptr [r10], 45
+    inc r8d
+double_done:
+    mov rdx, r10
+    jmp write

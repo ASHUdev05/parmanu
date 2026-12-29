@@ -1,0 +1,15 @@
+package main
+import "std/io"
+
+fn echo(int x) -> int {
+    io.println(x)
+    x
+}
+
+fn join(int a, int b = 2, int c = 3) -> int => a * 100 + b * 10 + c
+
+fn main() {
+    io.println(join(1))
+    io.println(join(4, c: 5))
+    io.println(join(c: echo(9), a: echo(7), b: echo(8)))
+}

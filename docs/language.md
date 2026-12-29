@@ -1,0 +1,182 @@
+# Parmanu language reference
+
+This is the initial design contract. Features are staged according to the [compiler plan](compiler.md). See [ownership](ownership.md) for parameter modes and [packages](packages.md) for source layout.
+
+## Source and declarations
+
+Files use UTF-8 and the extension `.pr`. Names are case-sensitive. Use `//` and `/* ... */` for ordinary comments and [ParmanuDoc](documentation.md) for API comments. A newline ends a complete statement unless syntax continues, including a leading method-chain dot. Semicolons can separate statements. A trailing semicolon discards an expression's value.
+
+```parmanu
+const LIMIT = 100
+int count = 0
+price := 19.99
+let name = "Ada"
+let int size = 4
+```
+
+Type-first declarations and `:=` create mutable bindings. `let` creates an immutable binding. `const` requires a compile-time value. All reads require definite initialization. Shadowing in a nested scope is allowed. Redeclaring a name in the same scope is an error.
+
+Primitive types include `bool`, signed and unsigned integers of widths 8, 16, 32, 64, and 128 (`i32`, `u64`, etc.), machine-word `int` and `uint`, `f32`, `f64`, `byte` (u8), and `char` (Unicode scalar). Numeric narrowing requires an explicit conversion.
+
+`string` is immutable UTF-8 text with owned or static storage. `&str` is a borrowed text view. Use `StringBuilder` for repeated construction. Interpolation supports expressions and formats such as `"{price:.2}"`. Double braces escape literal braces. Triple quotes delimit multiline strings. Standard output uses `io.print`, `io.println`, and `io.eprintln` from `"std/io"`.
+
+## Functions
+
+```parmanu
+fn add(int a, int b) -> int {
+    a + b
+}
+
+fn square(int x) -> int => x * x
+
+fn coordinates() -> (int, int) {
+    (10, 20)
+}
+
+fn connect(string host, int port = 8080, bool secure = false) {
+    // Connect to the host.
+}
+
+let (x, y) = coordinates()
+connect("localhost", secure: true)
+```
+
+Omit the return clause for procedures. The final expression supplies the result, including in branches. Use `return` for early exits. Parameters with defaults follow required parameters. Named arguments follow positional arguments. Use `_` to ignore a tuple element. Functions cannot overload on return type alone.
+
+Closures use `x => x * 2`, `(a, b) => a + b`, or a block body. Capture by borrow where possible. Use `move () => work(data)` to transfer ownership of captures.
+
+## Generics and arrays
+
+All generic declarations and uses take angle brackets, including nested types, methods, constraints, and explicit type arguments. Built-in text is spelled `string`.
+
+```parmanu
+fn max<T: Ordered>(take T a, take T b) -> T {
+    if a > b { return move a }
+    move b
+}
+
+let best = max<int>(3, 7)
+let groups = Map<string, List<User>>()
+let values = [1, 2, 3, 4]
+int[4] fixed = [10, 20, 30, 40]
+let first = fixed[0]
+let middle = fixed[1..3]
+```
+
+Square brackets are reserved for array types, literals, indexing, and slicing of arrays or their views. `T[N]` is a fixed array and `&T[]` a borrowed slice. Bounds are checked. A slice borrows its source. Use `list.get(i)` and `map.get(key)` for collections. No bracket-based generic syntax, attributes, or map literals.
+
+In type position, consecutive closing angles close nested generic arguments. In expressions, recognize an explicit generic call when the angle list parses as types followed by a call. Parenthesize comparisons to disambiguate. Generic code specializes by default.
+
+## Control flow and data
+
+```parmanu
+if age >= 18 {
+    io.println("Adult")
+} else {
+    io.println("Minor")
+}
+
+for int i = 0; i < 10; i++ { io.println(i) }
+for item in items { io.println(item) }
+for running { process() }
+for { break }
+
+enum Shape {
+    Circle(f64 radius)
+    Rectangle(f64 width, f64 height)
+}
+
+fn area(Shape shape) -> f64 {
+    switch shape {
+        case Circle(r): 3.141592653589793 * r * r
+        case Rectangle(w, h): w * h
+    }
+}
+```
+
+`for` is the only loop keyword. Ranges use `0..10` for an exclusive end and `0..=10` for an inclusive end. Switch supports values, comma-separated alternatives, ranges, variant patterns, and `default`. Cases never fall through. Expression switches and enum switches must be exhaustive.
+
+## Absence and failure
+
+Safe code has no null value. `Optional<T>` is a closed generic enum with `Some(T)` and `None`. `T?` abbreviates the same type. Use `if let`, exhaustive switch, optional chaining, or a lazy fallback.
+
+```parmanu
+fn findUser(int id) -> Optional<User> {
+    if id == 1 { return Some(User("Ada", 25)) }
+    None
+}
+
+if let user = findUser(1) { io.println(user.name) }
+let name = findUser(2)?.name ?? "Guest"
+```
+
+Checked errors use declared error types implementing `Error`. A function can list multiple errors after `throws`. The compiler lowers success and failure to a tagged result. Ordinary tuples remain available for independent values.
+
+```parmanu
+class DivideByZero implements Error {
+    pub fn message() -> string { "Division by zero" }
+}
+
+fn divide(int a, int b) -> int throws DivideByZero {
+    if b == 0 { throw DivideByZero() }
+    a / b
+}
+
+fn calculate() -> int throws DivideByZero {
+    let value = divide(10, 2)?
+    value * 5
+}
+
+fn main() {
+    let fallback = divide(10, 0) catch 0
+    try {
+        io.println(calculate())
+    } catch DivideByZero e {
+        io.eprintln(e.message())
+    }
+}
+```
+
+Use postfix `?` to propagate declared failures, inline `catch e { ... }` or `catch value` for local recovery, and typed catches for a `try` block. Handle all possible errors or explicitly propagate them. Unhandled checked calls are compile errors. A throwing entry point reports failure and exits unsuccessfully. Unchecked invariant violations panic and terminate by default.
+
+## Objects
+
+```parmanu
+interface Printable {
+    fn display()
+}
+
+class User(pub string name, pub int age) implements Printable {
+    pub fn display() { io.println(self.name) }
+    pub mut fn birthday() { self.age++ }
+}
+
+class Animal(protected string name) {
+    pub virtual fn speak() { io.println(self.name) }
+}
+
+class Dog(string name) extends Animal(name) {
+    pub override fn speak() { io.println("{self.name} says woof!") }
+}
+```
+
+Structs and classes have value semantics and methods. Only classes support inheritance. A class has at most one base and can satisfy multiple interfaces. Primary constructor parameters with visibility modifiers declare fields. Plain parameters are constructor inputs. Storing a non-copyable input by value consumes it. Explicit constructors use `fn init(...)` and initialize the base through `super.init(...)` before using derived fields.
+
+Visibility defaults to the package. `pub` exports, `private` restricts access to the declaring type, and `protected` includes subclasses. Interface requirements are public. Matching public methods satisfy an interface implicitly. An explicit `implements` triggers verification at declaration. Default method conflicts require an explicit implementation.
+
+Dispatch is static unless a virtual method or dynamic interface is requested. Overrides require `override`. Use `&dyn Printable` for runtime interface dispatch and `T: Printable` for generic specialization. Implicit derived-to-base value slicing is forbidden.
+
+## Collection operations
+
+LINQ-style methods extend `Iterable<T>` through imported extensions. Arrays, lists, sets, maps, strings, ranges, streams, and user collections can provide iteration.
+
+```parmanu
+let total = numbers
+    .where(x => x > 0)
+    .select(x => x * 2)
+    .sum()
+```
+
+Filtering and mapping are lazy. Terminals such as `sum`, `any`, `first`, and `toList` drive evaluation. Empty searches return an optional. Sorting, grouping, joins, and materialization may allocate. Borrowed iteration preserves source lifetimes. Collecting references does not extend those lifetimes.
+
+Planned extensions include named `extend` blocks on types, computed properties, `comptime fn`, and built-in `test` and `bench` blocks. Their detailed lowering is deferred.

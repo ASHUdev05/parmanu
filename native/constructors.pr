@@ -1,0 +1,73 @@
+fn field_decl(string s, int start, int t) -> int {
+    let r = record(t);
+    let n = io.load(r + 1);
+    if n >= 40 { io.fail(start, "too many fields"); }
+    let slot = r + 8 + n * 3;
+    int i = start;
+    if token(s, i) == "pub" { i = advance(s, i); }
+    else if token(s, i) == "private" || token(s, i) == "protected" {
+        if token(s, i) == "private" { io.store(slot + 2, -t); }
+        else { io.store(slot + 2, t); }
+        i = advance(s, i);
+    }
+    let k = kind(s, i);
+    if k > 4 && k != 35 { io.fail(i, "expected scalar field"); }
+    i = advance(s, i);
+    identifier(s, i);
+    if field(s, t, i) != 0 { io.fail(i, "duplicate field"); }
+    io.store(slot, i);
+    io.store(slot + 1, k);
+    io.store(r + 1, n + 1);
+    advance(s, i)
+}
+
+fn init_call(string s, int start, int f, int base) -> int {
+    machine("488D85");
+    word32(base);
+    emit(80);
+    int i = start;
+    int j = 0;
+    for j < io.load(f + 3) {
+        if j > 0 { i = expect(s, i, ","); }
+        let t = io.load(f + 6 + j * 2);
+        if t > 4 && t != 35 { io.fail(i, "expected scalar constructor argument"); }
+        i = argument(s, i, t);
+        j += 1;
+    }
+    fixup(f);
+    discard(j + 1);
+    i
+}
+
+// Restrict explicit constructors to a straight-line list of assignments
+// until definite initialization can be computed over a control-flow graph.
+fn init_body(string s, int f) {
+    let t = io.load(owner(f));
+    let r = record(t);
+    io.store(1048606, 1);
+    int j = 0;
+    for j < io.load(r + 1) { io.store(1740000 + j, 0); j += 1; }
+    int i = expect(s, io.load(f + 1), "{");
+    for token(s, i) != "}" {
+        let member = expect(s, expect(s, i, "self"), ".");
+        let slot = field(s, t, member);
+        if slot == 0 { io.fail(member, "unknown field"); }
+        let index = (slot - r - 8) / 3;
+        if io.load(1740000 + index) != 0 { io.fail(member, "field already initialized"); }
+        i = expect(s, advance(s, member), "=");
+        i = expression(s, i, 1);
+        check(member, result(), io.load(slot + 1));
+        machine("488B8D");
+        word32(io.load(1101802));
+        machine("488981");
+        word32(8 + index * 8);
+        io.store(1740000 + index, 1);
+        if token(s, i) == ";" { i = advance(s, i); }
+    }
+    j = 0;
+    for j < io.load(r + 1) {
+        if io.load(1740000 + j) == 0 { io.fail(i, "uninitialized field"); }
+        j += 1;
+    }
+    io.store(1048606, 0);
+}

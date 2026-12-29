@@ -1,0 +1,3 @@
+package main
+import "std/io"
+fn main() { x := 1; let a = &mut x; io.println(x); a += 1 }

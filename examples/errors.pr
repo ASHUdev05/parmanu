@@ -1,0 +1,25 @@
+package main
+import "std/io"
+class DivideByZero implements Error {
+    pub fn message() -> string { "Division by zero" }
+}
+
+fn divide(int a, int b) -> int throws DivideByZero {
+    if b == 0 { throw DivideByZero() }
+    a / b
+}
+
+fn compute(int divisor) -> int throws DivideByZero {
+    let quotient = divide(20, divisor)?
+    quotient * 2
+}
+
+fn main() {
+    io.println(compute(4) catch 0)
+    io.println(compute(0) catch -1)
+    try {
+        io.println(42 + compute(0))
+    } catch DivideByZero e {
+        io.println(e.message())
+    }
+}

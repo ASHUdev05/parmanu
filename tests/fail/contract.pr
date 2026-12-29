@@ -1,0 +1,4 @@
+package main
+interface Printable { fn print() }
+class Missing implements Printable {}
+fn main() {}

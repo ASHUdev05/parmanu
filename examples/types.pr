@@ -1,0 +1,27 @@
+package main
+import "std/io"
+
+fn identity<T>(T value) -> T => value
+
+fn max<T: Ordered>(take T a, take T b) -> T {
+    if a > b { return move a }
+    move b
+}
+
+fn lookup(int id) -> Optional<string> {
+    if id == 1 { return Some("नमस्ते") }
+    None
+}
+
+fn coordinates() -> (int, int) { (10, 20) }
+
+fn main() {
+    let (x, y) = coordinates()
+    io.println(max<int>(x, y))
+    io.println(identity("Parmanu"))
+    io.println(identity<bool>(true))
+    Optional<int> missing = None
+    io.println(missing ?? 42)
+    if let name = lookup(1) { io.println(name) }
+    io.println(lookup(2) ?? "Guest")
+}

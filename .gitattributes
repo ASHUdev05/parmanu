@@ -1,0 +1,8 @@
+* text=auto eol=lf
+*.exe binary
+*.pr text eol=lf
+*.ps1 text eol=lf
+*.s text eol=lf
+*.md text eol=lf
+*.rs text eol=lf
+*.txt text eol=lf

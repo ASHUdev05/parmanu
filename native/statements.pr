@@ -1,0 +1,330 @@
+fn block(string s, int p, int root) -> int {
+    io.store(1048592, io.load(1048592) + 1);
+    let locals = io.load(1048579);
+    let stack = io.load(1048584);
+    let outer = io.load(1048580);
+    if root == 0 { io.store(1048580, locals); }
+    int i = expect(s, p, "{");
+    io.store(1048583, 0);
+    for token(s, i) != "}" {
+        io.store(1048583, 0);
+        i = statement(s, i);
+        if io.load(1048607) > 0 { finish_loans(s, locals, i); }
+    }
+    if root == 1 && io.load(1048582) != 0 && io.load(1048583) == 0 {
+        io.fail(i, "missing return value");
+    }
+    drop_lists(locals);
+    release_views(locals);
+    io.store(1048592, io.load(1048592) - 1);
+    io.store(1048584, stack);
+    io.store(1048579, locals);
+    io.store(1048580, outer);
+    advance(s, i)
+}
+
+fn control(string s, int p) -> int {
+    let start = pos();
+    let looped = token(s, p) == "for";
+    int i = advance(s, p);
+    if looped && token(s, i) == "{" { machine("B801000000"); }
+    else {
+        i = expression(s, i, 1);
+        check(p, result(), 2);
+    }
+    machine("4885C0");
+    let otherwise = branch("0F84");
+    if looped { loop_open(); }
+    i = block(s, i, 0);
+    let returned = io.load(1048583);
+    if looped { relative(branch("E9"), start); loop_close(start); }
+    if !looped && token(s, i) == "else" {
+        let done = branch("E9");
+        link(otherwise);
+        i = advance(s, i);
+        if token(s, i) == "if" { i = control(s, i); }
+        else { i = block(s, i, 0); }
+        link(done);
+        if returned == 0 { io.store(1048583, 0); }
+    } else {
+        link(otherwise);
+        io.store(1048583, 0);
+    }
+    i
+}
+
+fn statement(string s, int p) -> int {
+    let w = token(s, p);
+    let next = advance(s, p);
+    let op = token(s, next);
+    int i = next;
+    if op == "[" && local(s, p) != 0 && io.load(local(s, p) + 1) >= 1000 && assignment_follows(s, advance(s, next)) {
+        return array_assignment(s, p, local(s, p));
+    }
+    if op == "++" || op == "--" {
+        let v = local(s, p);
+        if v == 0 || io.load(v + 3) == 0 { io.fail(p, "expected mutable integer"); }
+        writable(v, p);
+        check(p, io.load(v + 1), 1);
+        variable(s, p);
+        if op == "++" { machine("48FFC0"); }
+        else { machine("48FFC8"); }
+        overflow();
+        save(v);
+        i = advance(s, next);
+        if token(s, i) == ";" { i = advance(s, i); }
+        return i;
+    }
+    if w == "for" && (op == "int" || token(s, advance(s, next)) == ":=") { return counted_loop(s, next); }
+    if w == "defer" || w == "errdefer" { return deferred(s, p); }
+    if w == "break" || w == "continue" { return loop_jump(s, p); }
+    if w == "switch" {
+        if io.load(1048592) == 1 && io.load(1048582) != 0 {
+            let after = switch_value(s, p, 1);
+            check(p, result(), io.load(1048582));
+            drop_lists(1100100);
+            machine("4531D2C9C3");
+            io.store(1048583, 1);
+            return after;
+        }
+        return switch_value(s, p, 0);
+    }
+    if w == "try" { return try_block(s, next); }
+    if w == "throw" {
+        i = throwing(s, next);
+        if token(s, i) == ";" { i = advance(s, i); }
+        return i;
+    }
+    if op == "." && w != "io" && w != "text" {
+        let member = advance(s, next);
+        let assign = advance(s, member);
+        let action = token(s, assign);
+        if action == "=" || action == "+=" || action == "-=" {
+            field_value(s, p, member, 1);
+            let t = result();
+            emit(80);
+            if action != "=" { check(p, t, 1); machine("488B0050"); }
+            i = expression(s, advance(s, assign), 1);
+            check(member, result(), t);
+            if action != "=" { binary(text.slice(s, assign, assign + 1), t, p); }
+            machine("59488901");
+            if token(s, i) == ";" { i = advance(s, i); }
+            return i;
+        }
+    }
+    if w == "let" && op == "(" { return destructure(s, next); }
+    if w == "if" && op == "let" { return unwrap_block(s, advance(s, next)); }
+    if w == "for" && token(s, advance(s, next)) == "in" { return iterate(s, next, advance(s, advance(s, next))); }
+    if w == "if" || w == "for" { return control(s, p); }
+    if w == "f64" || enum_id(s, w) != 0 || w == "Map" || w == "Set" || w == "List" || class_id(s, w) != 0 || w == "let" || w == "Optional" || w == "char" || w == "int" || w == "string" || w == "bool" || op == ":=" {
+        int name = next;
+        int mutable = 1;
+        int wanted = 0;
+        int length = -1;
+        if op == ":=" { name = p; i = advance(s, next); }
+        else {
+            if w == "let" {
+                mutable = 0;
+                if op == "f64" || op == "char" || op == "Optional" || op == "int" || op == "string" || op == "bool" {
+                    name = parse_type(s, next);
+                    wanted = result();
+                }
+            } else if w == "Map" || w == "Set" { name = dictionary_type(s, p); wanted = result(); }
+            else if w == "List" { name = list_type(s, p); wanted = result(); }
+            else { name = parse_type(s, p); wanted = result(); }
+            if token(s, name) == "[" {
+                let size = advance(s, name);
+                length = number(s, size);
+                name = expect(s, advance(s, size), "]");
+            }
+            i = expect(s, advance(s, name), "=");
+        }
+        if token(s, i) == "&" {
+            if wanted != 0 { io.fail(i, "use an inferred reference binding"); }
+            i = scalar_ref(s, i, name);
+            if token(s, i) == ";" { i = advance(s, i); }
+            return i;
+        }
+        let array = local(s, i);
+        if array != 0 && io.load(array + 1) >= 1000 && token(s, advance(s, i)) == "[" {
+            int scan = advance(s, advance(s, i));
+            if digit(text.byte(s, scan)) { scan = advance(s, scan); }
+            if token(s, scan) == "." {
+                if wanted != 0 { io.fail(i, "use an inferred slice binding"); }
+                i = slice_init(s, name, i, array);
+                if token(s, i) == ";" { i = advance(s, i); }
+                return i;
+            }
+        }
+        if token(s, i) == "Map" || token(s, i) == "Set" {
+            i = dictionary_init(s, i, name, mutable, wanted);
+            if token(s, i) == ";" { i = advance(s, i); }
+            return i;
+        }
+        if token(s, i) == "List" {
+            i = list_init(s, i, name, mutable, wanted);
+            if token(s, i) == ";" { i = advance(s, i); }
+            return i;
+        }
+        let ctor = class_id(s, token(s, i));
+        if ctor != 0 {
+            if wanted != 0 { check(p, ctor, wanted); }
+            i = construct(s, i, ctor, name, mutable);
+            if token(s, i) == ";" { i = advance(s, i); }
+            return i;
+        }
+        if token(s, i) == "[" {
+            i = array_init(s, name, i, mutable, wanted, length);
+            if token(s, i) == ";" { i = advance(s, i); }
+            return i;
+        }
+        if length >= 0 { io.fail(i, "expected array literal"); }
+        io.store(1048595, i);
+        i = expression(s, i, 1);
+        io.store(1048595, 0);
+        if is_list(result()) {
+            if wanted != 0 { check(p, result(), wanted); }
+            bind(s, name, result(), io.load(1048596), mutable);
+            if token(s, i) == ";" { i = advance(s, i); }
+            return i;
+        }
+        if wanted != 0 { check(p, result(), wanted); io.store(1048577, wanted); }
+        if result() == 5 { io.fail(p, "None needs an optional type"); }
+        int slots = 1;
+        if wide(result()) { slots = 2; }
+        let offset = reserve(slots, p);
+        bind(s, name, result(), offset, mutable);
+        if slots == 2 { machine("488995"); word32(offset + 8); }
+        machine("488985");
+        word32(offset);
+    } else if op == "=" || op == "+=" || op == "-=" {
+        let v = local(s, p);
+        if v == 0 { io.fail(p, "unknown variable"); }
+        writable(v, p);
+        if is_list(io.load(v + 1)) || dictionary(io.load(v + 1)) { io.fail(p, "cannot reassign collection"); }
+        if op != "=" { variable(s, p); emit(80); }
+        i = expression(s, advance(s, next), 1);
+        check(p, result(), io.load(v + 1));
+        if op != "=" {
+            check(p, result(), 1);
+            binary(text.slice(s, next, next + 1), 1, p);
+        }
+        if wide(io.load(v + 1)) { machine("488995"); word32(io.load(v + 2) + 8); }
+        save(v);
+    } else {
+        if w != "return" { i = p; }
+        if w == "return" && (op == ";" || op == "}") { io.store(1048577, 0); }
+        else { i = expression(s, i, 1); }
+        if w == "return" || token(s, i) == "}" && io.load(1048592) == 1 && io.load(1048582) != 0 {
+            check(p, result(), io.load(1048582));
+            if io.load(1048593) != 0 { machine("4531D2"); }
+            drop_lists(1100100);
+            machine("C9C3");
+            io.store(1048583, 1);
+        }
+    }
+    if token(s, i) == ";" { i = advance(s, i); }
+    i
+}
+
+fn compile_function(string s, int f) {
+    io.store(f + 4, pos());
+    io.store(1048588, io.load(f + 38));
+    io.store(1048589, io.load(f + 39));
+    io.store(1048579, 1100100);
+    io.store(1048580, 1100100);
+    io.store(1048582, io.load(f + 2));
+    io.store(1048593, throws_type(f));
+    io.store(1048584, 0);
+    io.store(1048585, 0);
+    let count = io.load(f + 3);
+    let m = owner(f);
+    io.store(1048591, io.load(m));
+    io.store(1101801, io.load(m));
+    int remaining = parameter_words(f);
+    io.store(1101802, 16 + remaining * 8);
+    io.store(1101803, io.load(m + 1));
+    int j = 0;
+    for j < count {
+        let spec = io.load(f + 6 + j * 2);
+        int mode = 0;
+        if spec / 100 == 1 { mode = 2; }
+        if object_type(spec % 100) && spec / 100 != 0 { mode = 1; }
+        if wide(spec % 100) { remaining -= 1; }
+        bind(s, io.load(f + 5 + j * 2), spec % 100, 8 + remaining * 8, mode);
+        remaining -= 1;
+        j += 1;
+    }
+    machine("554889E54881EC");
+    let frame = pos();
+    word32(0);
+    let body = io.load(f + 1);
+    if io.load(m) != 0 && f == io.load(record(io.load(m)) + 7) { init_body(s, f); }
+    else if token(s, body) == "=>" {
+        let after = expression(s, advance(s, body), 1);
+        check(body, result(), io.load(f + 2));
+        if token(s, after) != "fn" && token(s, after) != "const" && token(s, after) != "comptime" && token(s, after) != "" && token(s, after) != ";" { io.fail(after, "unexpected expression token"); }
+    } else { block(s, body, 1); }
+    put(frame, io.load(1048585), 4);
+    if throws_type(f) != 0 { machine("4531D2"); }
+    machine("C9C3");
+}
+
+fn main() {
+    let command = io.command();
+    if command == 3 { io.println("Parmanu 0.1.0-dev (windows-x64)"); }
+    else if command == 4 { io.fail(0, "usage: parmanu build INPUT.pr -o OUTPUT.exe | check INPUT.pr | test INPUT.pr -o TEST.exe | version"); }
+    else { compile_source(command); }
+}
+
+fn compile_source(int command) {
+    let s = io.read();
+    int i = expect(s, skip(s, validate_source(s)), "package");
+    i = expect(s, i, "main");
+    for token(s, i) == "import" {
+        i = advance(s, i);
+        if token(s, i) != "\"std/io\"" && token(s, i) != "\"std/text\"" { io.fail(i, "unsupported package"); }
+        i = advance(s, i);
+    }
+    io.store(1048576, 512);
+    runtime_code();
+    io.store(1048578, 1050000);
+    io.store(1048581, 1200000);
+    io.store(1048590, 40);
+    io.store(1048599, 91);
+    for text.byte(s, i) >= 0 {
+        if token(s, i) == "pub" { i = advance(s, i); }
+        let decl = token(s, i);
+        if decl == "const" { i = constant_decl(s, i); }
+        else if decl == "comptime" { i = const_function(s, i); }
+        else if decl == "test" { i = test_declaration(s, i); }
+        else if decl == "enum" { i = enum_decl(s, i); }
+        else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i); }
+        else { i = signature(s, i); }
+    }
+    let entry = lookup(s, "main");
+    io.store(528, 233);
+    if command == 5 { test_harness(s); }
+    else if entry == 0 || io.load(entry + 37) != 0 || io.load(entry + 2) != 0 || io.load(entry + 3) != 0 {
+        io.fail(0, "expected fn main()");
+    }
+    int f = 1050000;
+    for f < io.load(1048578) {
+        if io.load(f + 37) != -1 && io.load(record(io.load(owner(f))) + 5) == 0 { compile_function(s, f); }
+        f += 40;
+    }
+    if command != 5 && throws_type(entry) == 0 { relative(529, io.load(entry + 4)); }
+    else if command != 5 {
+        link(529);
+        relative(branch("E8"), io.load(entry + 4));
+        machine("4D85D2");
+        relative(branch("0F85"), 736);
+        emit(195);
+    }
+    int patch = 1200000;
+    for patch < io.load(1048581) {
+        relative(io.load(patch), io.load(io.load(patch + 1) + 4));
+        patch += 2;
+    }
+    if command != 2 { finish_image(); }
+}

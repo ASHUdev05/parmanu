@@ -1,0 +1,2 @@
+package main
+fn main() { values := [1,2]; let slice = values[..]; values[0] = 2; let n = slice[0] }

@@ -1,0 +1,4 @@
+package main
+class Token(pub int id) {}
+fn consume(take Token t) {}
+fn main() { let t = Token(42); consume(move t); consume(move t) }

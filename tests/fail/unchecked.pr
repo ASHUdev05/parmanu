@@ -1,0 +1,4 @@
+package main
+class Broken implements Error {}
+fn check() throws Broken { throw Broken() }
+fn main() { check() }

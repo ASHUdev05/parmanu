@@ -1,0 +1,2 @@
+package main
+fn main() { ages := Map<string, int>(); ages.set(123, 12) }

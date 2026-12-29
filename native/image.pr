@@ -1,0 +1,136 @@
+// Words [0, 1048576) hold individual file bytes. The following words
+// hold compiler state. Code file offsets become addresses by adding 0x400e00.
+fn pos() -> int { io.load(1048576) }
+
+fn put(int at, int value, int width) {
+    int n = value;
+    int i = 0;
+    for i < width {
+        let low = (n % 256 + 256) % 256;
+        io.store(at + i, low);
+        n = (n - low) / 256;
+        i += 1;
+    }
+}
+
+fn emit(int value) {
+    let at = pos();
+    if at >= 1046528 { io.fail(0, "image exceeds bootstrap capacity"); }
+    io.store(at, value);
+    io.store(1048576, at + 1);
+}
+
+fn word32(int value) {
+    put(pos(), value, 4);
+    io.store(1048576, pos() + 4);
+}
+
+fn nibble(int c) -> int {
+    if c >= 65 { return c - 55; }
+    c - 48
+}
+
+fn machine(string hex) {
+    int i = 0;
+    for text.byte(hex, i) >= 0 {
+        emit(nibble(text.byte(hex, i)) * 16 + nibble(text.byte(hex, i + 1)));
+        i += 2;
+    }
+}
+
+fn relative(int at, int target) {
+    put(at, target - at - 4, 4);
+}
+
+fn branch(string opcode) -> int {
+    machine(opcode);
+    let at = pos();
+    word32(0);
+    at
+}
+
+fn link(int at) { relative(at, pos()); }
+
+fn ascii(int at, string value) {
+    int i = 0;
+    for text.byte(value, i) >= 0 {
+        io.store(at + i, text.byte(value, i));
+        i += 1;
+    }
+}
+
+fn api(int base, int index, string name) {
+    let offset = 512 + index * 32;
+    put(base + 256 + index * 8, 2097152 + offset, 4);
+    put(base + 128 + index * 8, 2097152 + offset, 4);
+    ascii(base + offset + 2, name);
+}
+
+// Position-independent Windows x64 image, separate executable and writable sections.
+// The writable section includes zero-filled input, work and output buffers.
+fn finish_image() {
+    let data = (pos() + 511) / 512 * 512;
+    ascii(0, "MZ");
+    put(60, 64, 4);
+    ascii(64, "PE");
+    put(68, 34404, 2);
+    put(70, 2, 2);
+    put(84, 240, 2);
+    put(86, 34, 2);
+    let h = 88;
+    put(h, 523, 2);
+    put(h + 4, data - 512, 4);
+    put(h + 8, 1024, 4);
+    put(h + 16, 4096, 4);
+    put(h + 20, 4096, 4);
+    put(h + 24, 4194304, 8);
+    put(h + 32, 4096, 4);
+    put(h + 36, 512, 4);
+    put(h + 40, 6, 2);
+    put(h + 48, 6, 2);
+    put(h + 56, 24117248, 4);
+    put(h + 60, 512, 4);
+    put(h + 68, 3, 2);
+    put(h + 70, 320, 2);
+    put(h + 72, 8388608, 8);
+    put(h + 80, 4096, 8);
+    put(h + 88, 1048576, 8);
+    put(h + 96, 4096, 8);
+    put(h + 108, 16, 4);
+    put(h + 120, 2097152, 4);
+    put(h + 124, 40, 4);
+    put(h + 208, 2097280, 4);
+    put(h + 212, 128, 4);
+    ascii(328, ".text");
+    put(336, 2093056, 4);
+    put(340, 4096, 4);
+    put(344, data - 512, 4);
+    put(348, 512, 4);
+    put(364, 1610612768, 4);
+    ascii(368, ".data");
+    put(376, 22020096, 4);
+    put(380, 2097152, 4);
+    put(384, 1024, 4);
+    put(388, data, 4);
+    put(404, 3221225536, 4);
+    put(data, 2097408, 4);
+    put(data + 12, 2097536, 4);
+    put(data + 16, 2097280, 4);
+    ascii(data + 384, "KERNEL32.dll");
+    api(data, 0, "GetStdHandle");
+    api(data, 1, "ReadFile");
+    api(data, 2, "WriteFile");
+    api(data, 3, "ExitProcess");
+    api(data, 4, "GetProcessHeap");
+    api(data, 5, "HeapAlloc");
+    api(data, 6, "HeapReAlloc");
+    api(data, 7, "HeapFree");
+    api(data, 8, "GetCommandLineW");
+    api(data, 9, "CreateFileW");
+    api(data, 10, "GetConsoleMode");
+    api(data, 11, "MultiByteToWideChar");
+    api(data, 12, "WriteConsoleW");
+    api(data, 13, "ReadConsoleW");
+    api(data, 14, "WideCharToMultiByte");
+    io.flush(data + 1024);
+}

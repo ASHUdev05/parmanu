@@ -1,0 +1,4 @@
+package main
+enum State { Ready Waiting }
+fn code(State s) -> int { switch s { case Ready: 1 } }
+fn main() {}

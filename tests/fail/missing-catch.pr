@@ -1,0 +1,5 @@
+package main
+class First implements Error {}
+class Second implements Error {}
+fn work() throws First, Second { throw First() }
+fn main() { try { work() } catch First e {} }

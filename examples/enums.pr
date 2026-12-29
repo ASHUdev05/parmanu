@@ -1,0 +1,28 @@
+package main
+import "std/io"
+
+enum Message {
+    Text(string content)
+    Count(int value)
+    Quit
+}
+
+fn describe(Message message) -> string {
+    switch message {
+        case Text(value): value
+        case Count(_): "number"
+        case Quit: "end"
+    }
+}
+
+fn main() {
+    let m = Text("こんにちは")
+    io.println(describe(m))
+    io.println(describe(Count(7)))
+    io.println(describe(Quit))
+    let n = Some(123)
+    switch n {
+        case Some(x): io.println(x)
+        case None: io.println("empty")
+    }
+}

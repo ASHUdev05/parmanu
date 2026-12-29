@@ -1,0 +1,37 @@
+# Bootstrapping Parmanu
+
+## Native path
+
+Run `.\parmanu.ps1 bootstrap` on Windows x64. The driver concatenates the ordered [native source fragments](../native) as UTF-8 into `target/compiler.pr`. The bundled `bootstrap/windows-x64.exe` is a previous native compiler. The script checks its pinned SHA-256 before use. This detects accidental changes. Trust in the seed still depends on the source of the checkout.
+
+The seed produces a first candidate. That candidate builds a second and the second builds a third. The driver compares the second and third executable hashes and installs the second as `target/parmanu.exe` only after convergence. Rebuild uses the currently installed compiler. A fixed point demonstrates repeatability for this input, without proving compiler correctness.
+
+The resulting pair of files can bootstrap in isolation. No shell script or developer toolchain participates in the following compile step.
+
+```powershell
+cd target
+.\parmanu.exe build compiler.pr -o next.exe
+Get-FileHash parmanu.exe,next.exe
+```
+
+Native commands are `version`, `check FILE.pr`, and `build FILE.pr -o FILE.exe`. A build replaces the output on successful compilation. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
+
+## Recover from source
+
+`.\parmanu.ps1 bootstrap -FromRust` uses stable Rust with Cargo on Windows x64. It can use an existing local installation in the workspace. The recovery path is independent of the bundled executable. The [Rust translator](../src/main.rs) handles only the trusted [recovery frontend](../bootstrap/compiler.pr). That frontend translates the combined current compiler to Rust. Rust builds a cross compiler which then produces the first native compiler. Keep the recovery frontend compatible with syntax used by the compiler itself.
+
+The compiler embeds an assembled runtime in [runtime.pr](../native/runtime.pr). Run `.\native\assemble.ps1` after changing [runtime.s](../native/runtime.s) with an x64 Windows Rust toolchain on PATH and a target directory present. The helper extracts relocation-free text from a COFF object. Changes to runtime jump slots must agree with the intrinsic offsets in the compiler. Assembly regeneration is separate from routine builds.
+
+Unicode identifier tables are committed as [xid.pr](../native/xid.pr). To regenerate, give [unicode.ps1](../native/unicode.ps1) the official [Unicode 17 DerivedCoreProperties.txt](https://www.unicode.org/Public/17.0.0/ucd/DerivedCoreProperties.txt). The script verifies a pinned digest. See the [Unicode license](../native/UNICODE-LICENSE.txt).
+
+## Architecture
+
+- The [lexer](../native/lexer.pr) traverses immutable UTF-8 source by byte offset. [Unicode helpers](../native/unicode.pr) validate encoded scalars and classify identifier characters.
+- A signature pass collects declarations. [Symbol records](../native/symbols.pr) track stack locations, types, and parameter modes. The [expression parser](../native/expressions.pr) and [statement parser](../native/statements.pr) check types during x64 emission.
+- The [image writer](../native/image.pr) builds a PE32+ image with separate executable and writable sections. The [runtime](../native/runtime.s) imports Windows kernel functions for files, standard streams, and heap storage. Ordinary arithmetic and function calls use native instructions.
+- The internal call convention pushes arguments left to right. Scalar results use RAX. RDX holds a second result or presence bit. R10 carries checked errors. R15 holds the relocation delta. This is an internal convention, not a C ABI.
+- Compiler storage is bounded. The first 1,048,576 words hold output bytes. State starts at word 1,048,576, signatures at 1,050,000, locals at 1,100,100, loan records at 1,150,000, call patches at 1,200,000 and type metadata at 2,000,000. Do not overlap these regions.
+
+## Verification
+
+Run `.\parmanu.ps1 test` for native examples, package resolution, negative compilation tests and the fixed point. Run `.\tests\standalone.ps1` for isolated rebuilding, Unicode paths, malformed UTF-8 and controlled runtime traps. Run `.\tests\modules.ps1` with Git installed for a local tag, offline compilation and tamper rejection. Generated files go under target. Build commands share intermediates and must run sequentially.

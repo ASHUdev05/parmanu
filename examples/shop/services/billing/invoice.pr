@@ -1,0 +1,11 @@
+package billing
+
+/**
+ * Returns the total including a flat fee.
+ * @param price Unit price.
+ * @param quantity Units ordered.
+ * @return Total with fees.
+ */
+pub fn total(int price, int quantity) -> int {
+    fee() + price * quantity
+}
