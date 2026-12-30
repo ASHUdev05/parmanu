@@ -1,7 +1,12 @@
 fn api(int base, int index, string name) {
-	// Twenty imports, with a null entry after each table.
-	let offset = 504 + index * 26;
-	put(base + 304 + index * 8, 2097152 + offset, 4);
+	// Pack hint/name entries after both terminated tables and the DLL name.
+	let offset = io.load(1048641);
+	int n = 0;
+	for text.byte(name, n) >= 0 { n += 1; }
+	let next = offset + (n + 4) / 2 * 2;
+	if next > 1024 { io.fail(0, "PE import table overflow"); }
+	io.store(1048641, next);
+	put(base + 328 + index * 8, 2097152 + offset, 4);
 	put(base + 128 + index * 8, 2097152 + offset, 4);
 	ascii(base + offset + 2, name);
 }
@@ -43,7 +48,7 @@ fn finish_pe() {
 	put(h + 120, 2097152, 4);
 	put(h + 124, 40, 4);
 	put(h + 208, 2097280, 4);
-	put(h + 212, 168, 4);
+	put(h + 212, 200, 4);
 	ascii(328, ".text");
 	put(336, 2093056, 4);
 	put(340, 4096, 4);
@@ -56,10 +61,11 @@ fn finish_pe() {
 	put(384, 1024, 4);
 	put(388, data, 4);
 	put(404, 3221225536, 4);
-	put(data, 2097456, 4);
-	put(data + 12, 2097624, 4);
+	put(data, 2097480, 4);
+	put(data + 12, 2097680, 4);
 	put(data + 16, 2097280, 4);
-	ascii(data + 472, "KERNEL32.dll");
+	ascii(data + 528, "KERNEL32.dll");
+	io.store(1048641, 544);
 	api(data, 0, "GetStdHandle");
 	api(data, 1, "ReadFile");
 	api(data, 2, "WriteFile");
@@ -80,5 +86,9 @@ fn finish_pe() {
 	api(data, 17, "MoveFileExW");
 	api(data, 18, "DeleteFileW");
 	api(data, 19, "FlushFileBuffers");
+	api(data, 20, "FindFirstFileW");
+	api(data, 21, "FindNextFileW");
+	api(data, 22, "FindClose");
+	api(data, 23, "GetLastError");
 	io.flush(data + 1024);
 }

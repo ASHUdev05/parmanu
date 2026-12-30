@@ -79,6 +79,9 @@ startup:
     call qword ptr [r15+0x600098]
 
 read_input:
+    mov rax, [r15+0x6004b0]
+    test rax, rax
+    jnz empty_write
     push rbp
     mov rbp, rsp
     and rsp, -16
@@ -102,6 +105,8 @@ read_loop:
     call qword ptr [r15+0x600088]
     test eax, eax
     jnz read_count
+    cmp byte ptr [r15+0x6004b8], 0
+    jne file_error
     cmp byte ptr [r15+0x600490], 8
     je file_error
     jmp read_done
@@ -368,6 +373,7 @@ stderr_off:
 fail:
     mov rax, [r15+0x600410]
     mov [r15+0x600408], rax
+    call walk_diagnostic
     lea rdx, [rip+prefix]
     mov r8d, 14
     call write
@@ -825,7 +831,9 @@ command:
     push rbp
     mov rbp, rsp
     and rsp, -16
-    sub rsp, 64
+    sub rsp, 80
+    cmp byte ptr [r15+0x6004b8], 0
+    jne walk_request
     call qword ptr [r15+0x6000c0]
     mov r8, rax
     lea r9, [r15+0x720000]
@@ -981,12 +989,21 @@ open_input:
     je usage
     jmp input_ready
 open_source_file:
+    cmp byte ptr [r15+0x600490], 7
+    je format_input
     cmp byte ptr [r15+0x600490], 8
     jne source_ready
+format_input:
     call qword ptr [r15+0x600100] # GetFileAttributesW
-    test eax, 0x411 # read-only, directory or reparse point
+    test eax, 0x400 # reparse point
     jnz file_error
     mov rcx, [r15+0x600510]
+    test eax, 16
+    jnz walk_root
+    cmp byte ptr [r15+0x600490], 8
+    jne source_ready
+    test eax, 1
+    jnz file_error
 source_ready:
     mov edx, 0x80000000
     mov r8d, 1
@@ -1022,6 +1039,144 @@ usage:
     mov eax, 4
     leave
     ret
+
+# 64 frames hold a search handle, path prefix length and WIN32_FIND_DATAW.
+# Keep the native path in UTF-16 and return a UTF-8 view to Parmanu.
+walk_root:
+    cmp byte ptr [r15+0x6004b8], 0
+    jne file_error
+    lea rdx, [r15+0x750000]
+    mov [r15+0x600510], rdx
+    xor r8d, r8d
+walk_root_copy:
+    cmp r8d, 4095
+    ja file_error
+    mov ax, [rcx+r8*2]
+    mov [rdx+r8*2], ax
+    inc r8d
+    test ax, ax
+    jnz walk_root_copy
+    movzx eax, byte ptr [r15+0x600490]
+    mov [r15+0x6004b8], al
+    add eax, 2
+    jmp command_end
+walk_request:
+    mov rax, [r15+0x6004b0]
+    mov [r15+0x6004c8], rax
+    mov qword ptr [r15+0x6004b0], 0
+    mov eax, [r15+0x1000200]
+    mov rdx, [r15+0x6004c0]
+    lea r9, [r15+rdx+0x780000]
+    lea rcx, [r15+0x750000]
+    cmp eax, 1
+    je walk_enter
+    test edx, edx
+    jz file_error
+    sub r9, 8192
+    mov [rsp+64], r9
+    cmp eax, 2
+    je walk_next
+    cmp eax, 3
+    jne walk_close
+    mov qword ptr [r15+0x600420], 0
+    mov byte ptr [r15+0x600428], 0
+    jmp format_input
+walk_close:
+    mov rcx, [r15+0x600400]
+    cmp rcx, -1
+    je walk_done
+    call qword ptr [r15+0x6000f8]
+    test eax, eax
+    jz file_error
+walk_done:
+    xor eax, eax
+    jmp command_end
+walk_enter:
+    cmp edx, 0x80000
+    jae file_error
+    mov [rsp+64], r9
+    xor edx, edx
+walk_prefix:
+    inc edx
+    cmp word ptr [rcx+rdx*2-2], 0
+    jne walk_prefix
+    mov word ptr [rcx+rdx*2-2], 92
+    mov dword ptr [rcx+rdx*2], 42
+    mov [r9+8], rdx
+    lea rdx, [r9+16]
+    call qword ptr [r15+0x600120] # FindFirstFileW
+    mov r9, [rsp+64]
+    mov [r9], rax
+    add qword ptr [r15+0x6004c0], 8192
+    cmp rax, -1
+    jne walk_first
+    call qword ptr [r15+0x600138]
+    cmp eax, 2 # No matches
+    jne file_error
+    jmp walk_done
+walk_first:
+    mov byte ptr [r9+640], 1
+    jmp walk_done
+walk_next:
+    mov r9, [rsp+64]
+    mov rcx, [r9]
+    cmp rcx, -1
+    je walk_leave
+    cmp byte ptr [r9+640], 0
+    jne walk_entry
+    lea rdx, [r9+16]
+    call qword ptr [r15+0x600128] # FindNextFileW
+    mov r9, [rsp+64]
+    test eax, eax
+    jnz walk_entry
+    call qword ptr [r15+0x600138]
+    cmp eax, 18 # ERROR_NO_MORE_FILES
+    jne file_error
+    mov r9, [rsp+64]
+    mov rcx, [r9]
+    call qword ptr [r15+0x600130] # FindClose
+    test eax, eax
+    jz file_error
+walk_leave:
+    sub qword ptr [r15+0x6004c0], 8192
+    jmp walk_done
+walk_entry:
+    mov byte ptr [r9+640], 0
+    test dword ptr [r9+16], 0x400
+    jnz walk_next
+    lea r8, [r15+0x750000]
+    mov rcx, [r9+8]
+    lea rdx, [r9+60]
+walk_name:
+    cmp ecx, 4095
+    ja file_error
+    mov ax, [rdx]
+    add rdx, 2
+    mov [r8+rcx*2], ax
+    inc ecx
+    test ax, ax
+    jnz walk_name
+    lea rax, [r15+0x760000]
+    mov [rsp+32], rax
+    mov qword ptr [rsp+40], 16384
+    mov qword ptr [rsp+48], 0
+    mov qword ptr [rsp+56], 0
+    mov ecx, 65001
+    mov edx, 128
+    mov r9d, -1
+    call qword ptr [r15+0x6000f0]
+    test eax, eax
+    jz file_error
+    dec eax
+    shl rax, 32
+    or rax, 0x760000
+    mov [r15+0x6004b0], rax
+    mov r9, [rsp+64]
+    mov eax, 1
+    test dword ptr [r9+16], 16
+    jnz command_end
+    inc eax
+    jmp command_end
 # Pack first, then create a private sibling. Never delete a pre-existing temp.
 replace_source:
     push rbp
@@ -1031,6 +1186,7 @@ replace_source:
     mov [rsp+56], r8d
     mov rcx, [r15+0x600400]
     call qword ptr [r15+0x6000f8]
+    mov qword ptr [r15+0x600400], -1
     test eax, eax
     jz file_error
     mov rdx, [r15+0x600510]
@@ -1125,9 +1281,22 @@ create_destination:
     leave
     ret
 .endif
+walk_diagnostic:
+    mov rax, [r15+0x6004c8]
+    test rax, rax
+    jz walk_silent
+    push rax
+    call print_text
+    add rsp, 8
+    lea rdx, [rip+colon]
+    mov r8d, 2
+    call write
+walk_silent:
+    ret
 file_error:
     mov rax, [r15+0x600410]
     mov [r15+0x600408], rax
+    call walk_diagnostic
     lea rdx, [rip+open_error]
     mov r8d, 17
     call write

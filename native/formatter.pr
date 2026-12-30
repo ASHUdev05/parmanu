@@ -60,7 +60,59 @@ fn operator_width(string s, int p, int before) -> int {
 	0
 }
 
-fn format_source(int command) {
+// During a directory walk the driver retains the path until the next entry.
+// Requests select enter, next, open source and close source respectively.
+fn format_request(int operation) -> int {
+	io.store(1048640, operation)
+	io.command()
+}
+
+fn format_skip(string name) -> bool {
+	name == "." || name == ".." || name == ".git" || name == "target" || name == "vendor" || name == ".rustup" || name == ".cargo-home"
+}
+
+fn format_separator(int c) -> bool {
+	c == 47 || c == 92 && io.load(1048610) == 0
+}
+
+// Keep negative compiler fixtures out of recursive rewrites even when the
+// caller starts at the tests directory itself.
+fn format_fixtures(string path, int start) -> bool {
+	int stop = start
+	for stop > 0 && format_separator(text.byte(path, stop - 1)) { stop -= 1 }
+	if stop < 5 || stop > 5 && !format_separator(text.byte(path, stop - 6)) { return false }
+	token_at(path, stop - 5, "tests")
+}
+
+fn format_directory(int command) {
+	format_request(1)
+	int kind = format_request(2)
+	for kind != 0 {
+		let path = io.read()
+		int start = 0
+		int end_at = 0
+		for text.byte(path, end_at) >= 0 {
+			let c = text.byte(path, end_at)
+			if format_separator(c) { start = end_at + 1 }
+			end_at += 1
+		}
+		let name = text.slice(path, start, end_at)
+		if kind == 1 {
+			if !format_skip(name) && !(name == "fail" && format_fixtures(path, start)) {
+				format_directory(command)
+			}
+		} else if end_at - start > 3 && token_at(path, end_at - 3, ".pr") {
+			format_request(3)
+			if format_source(command) { io.println(path) }
+			format_request(4)
+		}
+		kind = format_request(2)
+	}
+}
+
+fn format_source(int command) -> bool {
+	io.store(1048576, 0)
+	io.store(1050000, 0)
 	let s = io.read()
 	int p = validate_source(s)
 	int depth = 0
@@ -151,12 +203,14 @@ fn format_source(int command) {
 		}
 	}
 	if depth != 0 || block_comment != 0 { io.fail(p, "unclosed delimiter or comment") }
-	if command == 7 || command == 8 {
+	if command >= 7 {
 		int i = 0
 		for i < pos() && io.load(i) == text.byte(s, i) { i += 1 }
 		if i != pos() || text.byte(s, i) >= 0 {
-			if command == 7 { io.fail(i, "source needs formatting") }
+			if command == 7 || command == 9 { io.fail(i, "source needs formatting") }
 			io.flush(pos())
+			return true
 		}
 	} else { io.flush(pos()) }
+	false
 }

@@ -20,6 +20,11 @@ The standalone commands also accept [standard input](install.md#reading-source-f
 in place of the source path except when using `fmt -w`. A bare `-` now selects stdin. Use `./-` for
 a file of that name. The no-argument binary filter protocol is unchanged.
 
+For a directory use `fmt DIR --check` or `fmt DIR -w`. The native compiler
+chooses files in [Parmanu](../native/formatter.pr). Its runtime maintains
+an enumeration stack with up to 64 frames and reuses the input and output
+buffers between sources. See the [directory rules](style.md#formatting-directories).
+
 ## Linux x64
 
 On Windows run `.\parmanu.ps1 bootstrap -Target linux-x64` and `.\parmanu.ps1 bootstrap -Target linux-arm64` to prepare all three binaries for comparison. Every compiler includes the [ELF writer](../native/elf.pr) and [Windows writer](../native/pe.pr). The same source produces each compiler by changing only the output target. Run `sh tests/linux-native.sh` at the checkout root in Linux x64 to verify two generations, compare all target binaries, run examples and exercise rejection and runtime tests.

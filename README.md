@@ -58,7 +58,12 @@ Run `parmanu fmt main.pr -w` to [format a file in place](docs/style.md). Use `pa
 
 Editors can send unsaved UTF-8 source to `parmanu fmt -` or `parmanu check -` over [standard input](docs/install.md#reading-source-from-standard-input). The standalone `build` and `test` commands also accept `-` as the source.
 
-Format a source file or directory in place with `.\parmanu.ps1 fmt examples`. Check formatting without editing files using `.\parmanu.ps1 fmt . --check`. Run a program's built-in tests with `.\parmanu.ps1 test examples/unit.pr`.
+Run `parmanu fmt examples -w` to format a directory recursively. Use
+`parmanu fmt . --check` to check a tree without editing it. Both commands
+work with the standalone compiler on every supported host. See the
+[directory rules](docs/style.md#formatting-directories) for skipped paths.
+
+Run a program's built-in tests with `.\parmanu.ps1 test examples/unit.pr`.
 
 ## Explore the implementation
 

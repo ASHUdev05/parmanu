@@ -48,7 +48,7 @@ if ($LASTEXITCODE -ne 1 -or $result -or (Get-Content $diagnostic -Raw) -notmatch
     throw 'Native check did not reject an unformatted file'
 }
 try { & "$base/parmanu.ps1" fmt $file --check; throw 'Expected a formatting failure' }
-catch { if ($_.Exception.Message -notmatch 'need formatting') { throw } }
+catch { if ($_.Exception.Message -notmatch 'Could not format') { throw } }
 if ((Get-FileHash $file).Hash -ne $before) { throw 'Check mode modified input' }
 & "$base/parmanu.ps1" fmt $file
 if ([IO.File]::ReadAllText($file) -cne ($expected.Replace("`r`n","`n") + "`n")) { throw 'Golden output mismatch' }

@@ -71,6 +71,44 @@ if run ./third fmt - -w < formatted.pr 2>error; then exit 1; fi
 if run ./third fmt broken.pr -w 2>error; then exit 1; fi
 printf 'fn broken() {' | cmp - broken.pr
 test ! -e broken.pr.tmp
+mkdir -p 'sources/新 folder/sub' sources/empty sources/target sources/.git sources/vendor sources/tests/fail
+cp 'needs formatting.pr' 'sources/新 folder/sub/first.pr'
+cp 'needs formatting.pr' sources/second.pr
+for name in target/a.pr .git/b.pr vendor/c.pr tests/fail/d.pr ignored.PR ignored.txt; do
+    cp broken.pr "sources/$name"
+done
+ln -s .. sources/loop
+ln -s ../broken.pr sources/link.pr
+if run ./third fmt sources --check > output 2>error; then exit 1; fi
+grep -Eq 'sources/.*\.pr: error at byte .*source needs formatting' error
+test ! -s output
+cmp 'needs formatting.pr' 'sources/新 folder/sub/first.pr'
+cmp 'needs formatting.pr' sources/second.pr
+run ./third fmt sources -w > output
+test "$(wc -l < output)" -eq 2
+grep -Fxq 'sources/新 folder/sub/first.pr' output
+grep -Fxq 'sources/second.pr' output
+cmp formatted.pr 'sources/新 folder/sub/first.pr'
+cmp formatted.pr sources/second.pr
+run ./third fmt sources --check
+run ./third fmt sources/tests/ --check
+if run ./third fmt sources -o directory-output.pr 2>error; then exit 1; fi
+test ! -e directory-output.pr
+run ./third fmt sources -w > output
+test ! -s output
+cp broken.pr sources/bad.pr
+if run ./third fmt sources -w 2>error; then exit 1; fi
+grep -q 'sources/bad.pr: error at byte .*unclosed delimiter' error
+cmp broken.pr sources/bad.pr
+mkdir batch
+i=0
+while test "$i" -lt 320; do
+    printf 'fn f() {}' > "batch/entry-$i.pr"
+    i=$((i+1))
+done
+run ./third fmt batch -w > output
+test "$(wc -l < output)" -eq 320
+run ./third fmt batch --check
 root=$OLDPWD
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null

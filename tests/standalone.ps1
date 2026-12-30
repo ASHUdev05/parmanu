@@ -87,6 +87,32 @@ try {
                 throw 'Failed replacement left a temporary file or changed the source'
             }
         } finally { $lock.Dispose() }
+        foreach ($folder in '新 folder/sub','empty','target','vendor','.git','tests/fail') {
+            [void][IO.Directory]::CreateDirectory("$fixture/sources/$folder")
+        }
+        foreach ($ignored in 'target/a.pr','vendor/b.pr','.git/c.pr','tests/fail/d.pr','ignored.PR','ignored.txt') {
+            [IO.File]::WriteAllText("$fixture/sources/$ignored", 'fn broken() {')
+        }
+        $files = '新 folder/sub/first.pr','second.pr'
+        foreach ($name in $files) { [IO.File]::WriteAllText("$fixture/sources/$name", $source) }
+        $check = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'fmt sources --check' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$check.ExitCode -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch 'sources.*\.pr: error at byte .*source needs formatting') {
+            throw 'Directory check did not locate the file'
+        }
+        foreach ($name in $files) {
+            if ([IO.File]::ReadAllText("$fixture/sources/$name") -cne $source) { throw 'Directory check changed a file' }
+        }
+        $changed = @(& "$dir/parmanu.exe" fmt sources -w)
+        if ($LASTEXITCODE -or $changed.Count -ne 2) { throw 'Unexpected directory changes' }
+        foreach ($name in $files) {
+            if ((Get-FileHash "sources/$name").Hash -ne (Get-FileHash expected.pr).Hash) { throw "Formatting mismatch in $name" }
+        }
+        & "$dir/parmanu.exe" fmt sources --check
+        if ($LASTEXITCODE) { throw 'Formatted directory failed check' }
+        & "$dir/parmanu.exe" fmt sources/tests --check
+        if ($LASTEXITCODE) { throw 'Directory check included negative fixtures' }
+        $changed = & "$dir/parmanu.exe" fmt sources -w
+        if ($LASTEXITCODE -or $changed) { throw 'Directory formatting was not idempotent' }
         [IO.File]::WriteAllText("$fixture/नमस्ते 🌍.txt", 'नमस्ते 🌍')
         [IO.File]::WriteAllBytes("$fixture/empty.txt", [byte[]]::new(0))
         [IO.File]::WriteAllBytes("$fixture/bad.txt", [byte[]](0xC0,0xAF))

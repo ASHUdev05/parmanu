@@ -16,6 +16,9 @@ terminate:
     ud2
 
 read_input:
+    mov rax, [r15+0x6004b0]
+    test rax, rax
+    jnz written
     push rbp
     mov rbp, rsp
     cmp byte ptr [r15+0x600428], 0
@@ -117,6 +120,8 @@ empty_list:
 
 # Linux supplies argc and an array of NUL-terminated byte strings at entry.
 command:
+    cmp byte ptr [r15+0x6004b8], 0
+    jne walk_request
     mov qword ptr [r15+0x1000110], 1
     mov r9, [r15+0x600500]
     mov rcx, [r9]
@@ -216,8 +221,11 @@ open_input:
     jmp input_ready
 open_source_file:
     xor esi, esi
+    cmp r8d, 7
+    je format_input
     cmp r8d, 8
     jne source_ready
+format_input:
     mov esi, 0x20800 # O_NOFOLLOW | O_NONBLOCK
     mov [r15+0x600498], rdi
 source_ready:
@@ -226,8 +234,11 @@ source_ready:
     test rax, rax
     js file_error
     mov [r15+0x600400], rax
+    cmp r8d, 7
+    je format_stat
     cmp r8d, 8
     jne input_ready
+format_stat:
     mov rdi, rax
     lea rsi, [r15+0x742000]
     mov eax, 5 # fstat
@@ -235,16 +246,155 @@ source_ready:
     test eax, eax
     jnz file_error
     mov eax, [rsi+24]
-    test eax, 0x92 # At least one write bit must be set.
-    jz file_error
     and eax, 0xf000
+    cmp eax, 0x4000
+    je walk_root
     cmp eax, 0x8000
     jne file_error
+    cmp r8d, 7
+    je input_ready
+    test dword ptr [rsi+24], 0x92 # At least one write bit must be set.
+    jz file_error
     cmp qword ptr [rsi+16], 1
     jne file_error
 input_ready:
     mov eax, r8d
 command_end:
+    ret
+
+# Directory command state is separate from the input and formatter buffers.
+# Each of 64 frames holds fd, prefix length, cursor, limit and getdents64 data.
+walk_root:
+    cmp byte ptr [r15+0x6004b8], 0
+    jne file_error
+    mov eax, 3
+    syscall
+    mov rsi, [r15+0x600498]
+    lea rdi, [r15+0x750000]
+    mov [r15+0x600498], rdi
+    xor ecx, ecx
+walk_root_copy:
+    cmp ecx, 4095
+    ja file_error
+    mov al, [rsi+rcx]
+    mov [rdi+rcx], al
+    inc ecx
+    test al, al
+    jnz walk_root_copy
+    mov [r15+0x6004b8], r8b
+    lea eax, [r8+2]
+    ret
+walk_request:
+    mov rax, [r15+0x6004b0]
+    mov [r15+0x6004c8], rax
+    mov rax, [r15+0x1000200]
+    mov qword ptr [r15+0x6004b0], 0
+    lea r9, [r15+0x750000]
+    mov r10, [r15+0x6004c0]
+    lea r8, [r15+r10+0x780000]
+    cmp eax, 1
+    je walk_enter
+    test r10, r10
+    jz file_error
+    sub r8, 8192
+    cmp eax, 2
+    je walk_next
+    cmp eax, 3
+    jne walk_close
+    mov rdi, r9
+    movzx r8d, byte ptr [r15+0x6004b8]
+    mov qword ptr [r15+0x600420], 0
+    mov byte ptr [r15+0x600428], 0
+    jmp format_input
+walk_close:
+    mov rdi, [r15+0x600400]
+    mov eax, 3
+    syscall
+    test eax, eax
+    jnz file_error
+    ret
+walk_enter:
+    cmp r10, 0x80000
+    jae file_error
+    mov rdi, r9
+    mov esi, 0x30000 # O_DIRECTORY | O_NOFOLLOW
+    mov eax, 2
+    syscall
+    test rax, rax
+    js file_error
+    mov [r8], rax
+    xor ecx, ecx
+walk_prefix:
+    inc ecx
+    cmp byte ptr [r9+rcx-1], 0
+    jne walk_prefix
+    mov byte ptr [r9+rcx-1], 47
+    mov [r8+8], rcx
+    mov qword ptr [r8+16], 0
+    mov qword ptr [r8+24], 0
+    add qword ptr [r15+0x6004c0], 8192
+    mov eax, 1
+    ret
+walk_next:
+    mov rcx, [r8+16]
+    cmp rcx, [r8+24]
+    jb walk_entry
+    mov rdi, [r8]
+    lea rsi, [r8+32]
+    mov edx, 8160
+    mov eax, 217
+    syscall
+    cmp rax, -4
+    je walk_next
+    test rax, rax
+    js file_error
+    jz walk_leave
+    mov [r8+24], rax
+    xor ecx, ecx
+walk_entry:
+    lea rsi, [r8+rcx+32]
+    movzx eax, word ptr [rsi+16]
+    add rcx, rax
+    mov [r8+16], rcx
+    mov rcx, [r8+8]
+    add rsi, 19
+walk_name:
+    cmp ecx, 4095
+    ja file_error
+    mov al, [rsi]
+    inc rsi
+    mov [r9+rcx], al
+    inc ecx
+    test al, al
+    jnz walk_name
+    dec ecx
+    shl rcx, 32
+    or rcx, 0x750000
+    mov [r15+0x6004b0], rcx
+    # lstat also works on filesystems returning DT_UNKNOWN.
+    mov rdi, r9
+    lea rsi, [r15+0x742000]
+    mov eax, 6
+    syscall
+    test eax, eax
+    jnz file_error
+    mov eax, [rsi+24]
+    and eax, 0xf000
+    cmp eax, 0x4000
+    je walk_directory
+    cmp eax, 0x8000
+    jne walk_next
+    mov eax, 2
+    ret
+walk_directory:
+    mov eax, 1
+    ret
+walk_leave:
+    sub qword ptr [r15+0x6004c0], 8192
+    mov eax, 3
+    syscall
+    test eax, eax
+    jnz file_error
     ret
 word_is:
     mov al, [rdi]

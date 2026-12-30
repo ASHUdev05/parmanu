@@ -19,7 +19,27 @@ bits. Replacement creates a new file identity. Ownership, ACLs, extended
 attributes and alternate streams may change or be lost. Rename guarantees
 depend on the filesystem. There is no power-loss durability guarantee.
 
-The Windows wrapper `.\parmanu.ps1 fmt PATH` delegates writes to `-w` for each file. Add `--check` to report differences without writing. The [formatter](../native/formatter.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author. Directory walks omit build outputs, dependency trees, and this repository's intentionally malformed compiler fixtures.
+The [formatter](../native/formatter.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author.
+
+### Formatting directories
+
+Run `parmanu fmt . --check` to check a source tree without writing. The
+first formatting difference stops the check with status 1 and reports the
+path and source position. Run `parmanu fmt examples -w` to update files
+and print each changed path. Files are processed in filesystem order.
+Each replacement is independent. A later failure leaves earlier updates
+in place. Preview and `-o` require a single input.
+
+Traversal selects files with a lowercase `.pr` extension. It skips symbolic
+links, Windows reparse points and directories named `.git`, `target`,
+`vendor`, `.rustup` or `.cargo-home`. It also skips `tests/fail` directories
+to protect intentional compiler errors. Pass an excluded directory directly
+to start a walk there. The walk allows up to 64 open directories along one
+path, including the root. Use UTF-8 paths on Linux.
+
+The Windows wrapper `.\parmanu.ps1 fmt PATH` delegates the whole operation
+to the standalone compiler. Its default mode is `-w`. Add `--check` to
+check without editing.
 
 - Save UTF-8 with LF line endings and one final newline. Keep blank lines empty. Avoid more than one consecutive blank line.
 - Indent each block with **one literal tab** per nesting level. A tab is one indentation step regardless of display width. The repository's editor default is four columns. Reserve spaces for separation within a line.

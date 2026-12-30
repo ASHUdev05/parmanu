@@ -82,6 +82,9 @@ terminate:
     svc #0
     brk #0
 command:
+    mov x14,#0x600000
+    ldr x13,[x14,#0x4b8]
+    cbnz x13,walk_request
     mov x12,#0x1000000
     add x12,x12,#0x110
     mov x13,#2
@@ -185,34 +188,177 @@ open_input:
     b input_ready
 open_source_file:
     mov x2,#0
+    cmp x26,#7
+    b.eq format_input
     cmp x26,#8
     b.ne source_ready
+format_input:
     mov x2,#0x8800 // AArch64 O_NOFOLLOW | O_NONBLOCK
 source_ready:
     mov x8,#56
     svc #0
     tbnz x0,#63,file_error
     mov x19,x0
+    cmp x26,#7
+    b.eq format_stat
     cmp x26,#8
     b.ne input_ready
+format_stat:
     mov x1,#0x740000
     add x1,x1,#0x2000
     mov x8,#80 // fstat
     svc #0
     cbnz x0,file_error
     ldr w6,[x1,#16]
+    and w7,w6,#0xf000
+    cmp w7,#0x4000
+    b.eq walk_root
+    cmp w7,#0x8000
+    b.ne file_error
+    cmp x26,#7
+    b.eq input_ready
     mov w7,#0x92 // At least one write bit must be set.
     tst w6,w7
     b.eq file_error
-    and w6,w6,#0xf000
-    cmp w6,#0x8000
-    b.ne file_error
     ldr w6,[x1,#20]
     cmp w6,#1
     b.ne file_error
 input_ready:
     mov x0,x26
 command_done:
+    done
+// Match the Linux x64 64-frame directory stack. getdents64 shares its layout.
+walk_root:
+    mov x14,#0x600000
+    ldr x3,[x14,#0x4b8]
+    cbnz x3,file_error
+    mov x0,x19
+    mov x8,#57
+    svc #0
+    ldr x1,[x24,#24]
+    mov x2,#0x750000
+    mov x3,#0
+walk_root_copy:
+    cmp x3,#4095
+    b.hi file_error
+    ldrb w4,[x1,x3]
+    strb w4,[x2,x3]
+    add x3,x3,#1
+    cbnz w4,walk_root_copy
+    str x26,[x14,#0x4b8]
+    add x0,x26,#2
+    done
+walk_request:
+    mov x0,#0x1000000
+    ldr x0,[x0,#0x200]
+    ldr x3,[x14,#0x4b0]
+    str x3,[x14,#0x4c8]
+    str xzr,[x14,#0x4b0]
+    mov x9,#0x750000
+    ldr x10,[x14,#0x4c0]
+    mov x11,#0x780000
+    add x11,x11,x10
+    cmp x0,#1
+    b.eq walk_enter
+    cbz x10,file_error
+    sub x11,x11,#8192
+    cmp x0,#2
+    b.eq walk_next
+    cmp x0,#3
+    b.ne walk_close
+    mov x23,#0
+    mov x0,#-100
+    mov x1,x9
+    b format_input
+walk_close:
+    mov x0,x19
+    mov x8,#57
+    svc #0
+    cbnz x0,file_error
+    done
+walk_enter:
+    cmp x10,#0x80000
+    b.hs file_error
+    mov x0,#-100
+    mov x1,x9
+    mov x2,#0xc000 // O_DIRECTORY | O_NOFOLLOW
+    mov x8,#56
+    svc #0
+    tbnz x0,#63,file_error
+    str x0,[x11]
+    mov x3,#0
+walk_prefix:
+    ldrb w4,[x9,x3]
+    cbz w4,walk_slash
+    add x3,x3,#1
+    b walk_prefix
+walk_slash:
+    mov w4,#47
+    strb w4,[x9,x3]
+    add x3,x3,#1
+    str x3,[x11,#8]
+    stp xzr,xzr,[x11,#16]
+    add x10,x10,#8192
+    str x10,[x14,#0x4c0]
+    mov x0,#1
+    done
+walk_next:
+    ldp x3,x4,[x11,#16]
+    cmp x3,x4
+    b.lo walk_entry
+    ldr x0,[x11]
+    add x1,x11,#32
+    mov x2,#8160
+    mov x8,#61
+    svc #0
+    cmn x0,#4
+    b.eq walk_next
+    tbnz x0,#63,file_error
+    cbz x0,walk_leave
+    str x0,[x11,#24]
+    mov x3,#0
+walk_entry:
+    add x1,x11,#32
+    add x1,x1,x3
+    ldrh w4,[x1,#16]
+    add x3,x3,x4
+    str x3,[x11,#16]
+    ldr x3,[x11,#8]
+    add x1,x1,#19
+walk_name:
+    cmp x3,#4095
+    b.hi file_error
+    ldrb w4,[x1],#1
+    strb w4,[x9,x3]
+    add x3,x3,#1
+    cbnz w4,walk_name
+    sub x3,x3,#1
+    orr x4,x9,x3,lsl #32
+    str x4,[x14,#0x4b0]
+    mov x0,#-100
+    mov x1,x9
+    mov x2,#0x740000
+    add x2,x2,#0x2000
+    mov x3,#256 // AT_SYMLINK_NOFOLLOW
+    mov x8,#79
+    svc #0
+    cbnz x0,file_error
+    ldr w4,[x2,#16]
+    and w4,w4,#0xf000
+    mov x0,#1
+    cmp w4,#0x4000
+    b.eq command_done
+    mov x0,#2
+    cmp w4,#0x8000
+    b.ne walk_next
+    done
+walk_leave:
+    sub x10,x10,#8192
+    str x10,[x14,#0x4c0]
+    ldr x0,[x11]
+    mov x8,#57
+    svc #0
+    cbnz x0,file_error
     done
 match_word:
     ldrb w6,[x4],#1
@@ -225,6 +371,9 @@ usage:
     mov x0,#4
     done
 read_input:
+    mov x1,#0x600000
+    ldr x0,[x1,#0x4b0]
+    cbnz x0,command_done
     cbnz x23,read_done
 read_loop:
     mov x0,x19
@@ -287,6 +436,11 @@ packed:
     // Create a sibling exclusively and rename only after a successful close.
     mov x9,x2
     ldr x10,[x24,#24]
+    mov x11,#0x600000
+    ldr x11,[x11,#0x4b8]
+    cbz x11,format_single
+    mov x10,#0x750000
+format_single:
     mov x11,#0x740000
     mov x3,#0
 copy_format_path:
@@ -480,6 +634,7 @@ number_end:
     ret
 fail:
     mov x20,#2
+    bl walk_diagnostic
     adr x1,prefix
     mov x2,#14
     bl write_all
@@ -534,7 +689,23 @@ end_diagnostic:
     adr x1,lf
     mov x2,#1
     b report
+walk_diagnostic:
+    mov x1,#0x600000
+    ldr x1,[x1,#0x4c8]
+    cbz x1,walk_silent
+    mov x15,x30
+    lsr x2,x1,#32
+    mov w1,w1
+    bl write_all
+    adr x1,colon
+    mov x2,#2
+    bl write_all
+    mov x30,x15
+walk_silent:
+    ret
 file_error:
+    mov x20,#2
+    bl walk_diagnostic
     adr x1,open_error
     mov x2,#17
     b report

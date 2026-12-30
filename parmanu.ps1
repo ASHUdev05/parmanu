@@ -55,7 +55,6 @@ function Invoke-ParmanuCompiler([string]$CompilerPath, [string]$SourcePath, [str
 
 . "$PSScriptRoot/tools/packages.ps1"
 . "$PSScriptRoot/tools/documentation.ps1"
-. "$PSScriptRoot/tools/format.ps1"
 if ($Command -eq 'doc') {
     if (!$Source -or $Source -eq '--check') {
         if ($Source) { $OutputPath = '--check' }
@@ -134,7 +133,11 @@ if ($Command -eq 'fmt') {
         $Source = '.'
     }
     if ($OutputPath -and $OutputPath -ne '--check') { throw 'Expected fmt [path] [--check]' }
-    Format-Parmanu (Resolve-Path -LiteralPath $Source).Path ($OutputPath -eq '--check')
+    $item = Get-Item -LiteralPath $Source -Force
+    if (!$item.PSIsContainer -and $item.Extension -cne '.pr') { throw "Expected a .pr source file at $item" }
+    $mode = if ($OutputPath) { '--check' } else { '-w' }
+    & $compiler fmt $item.FullName $mode
+    if ($LASTEXITCODE) { throw "Could not format $Source" }
     return
 }
 if ($Command -in @('bootstrap','rebuild')) {
