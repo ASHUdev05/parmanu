@@ -20,6 +20,20 @@ for arch in x86_64 aarch64; do
     cmp "$host/rebuilt.exe" target/parmanu.exe
     if "$@" check tests/fail/field_alias.pr 2>"$host/error"; then exit 1; fi
     grep 'field is exclusively borrowed' "$host/error"
+    for sample in examples/*.pr; do
+        image="$(basename "$sample").exe"
+        "$@" build "$sample" -o "$host/$image"
+        if [ "$arch" = aarch64 ]; then cmp "$dir/x86_64/$image" "$host/$image"; fi
+    done
+    "$@" test examples/unit.pr -o "$host/tests.exe"
+    for invalid in tests/fail/*.pr tests/type-error.pr; do
+        if "$@" check "$invalid" 2>"$host/error"; then
+            echo "Unexpectedly accepted $invalid" >&2
+            exit 1
+        fi
+        grep -q '^error at byte ' "$host/error"
+    done
 done
+cmp "$dir/x86_64/tests.exe" "$dir/aarch64/tests.exe"
 cmp "$dir/x86_64/hello.exe" "$dir/aarch64/hello.exe"
 echo 'Both Linux hosts reproduced the Windows compiler'
