@@ -28,7 +28,7 @@ chmod +x parmanu
 cmp parmanu next
 ```
 
-The Linux compiler creates a new executable and refuses existing output paths. It writes static ELF64 images with separate read-execute and read-write segments and a non-executable stack. The runtime uses Linux system calls directly. Regenerate both embedded runtime files with `.\native\assemble.ps1` after changing either assembly source.
+The Linux compiler creates a new executable and refuses existing output paths. It writes static ELF64 images with separate read-execute and read-write segments and a non-executable stack. The runtime uses Linux system calls directly. See the runtime regeneration steps below when editing the assembly.
 
 ## Linux ARM64
 
@@ -36,13 +36,15 @@ Run `.\tools\linux-native.ps1 -Arch arm64` on Windows x64 to generate the initia
 
 The [ARM64 emitter](../native/arm64.pr) maps shared operations identified by their x64 byte sequences to [AArch64 templates](../native/templates-arm.s). Each template line contains one or more four-byte instructions and ends with its key. Literal data is aligned before resuming instruction emission. The [runtime](../native/runtime-arm.s) uses Linux system calls and a dedicated eight MiB value stack. The stack uses register X28, separate from the kernel-provided stack. X29 addresses the current frame.
 
-After editing either ARM assembly file, run `.\native\assemble-arm.ps1` with the Rust `aarch64-unknown-linux-musl` target installed. Commit both assembly sources and their matching generated Parmanu fragments. Assembly is a maintainer step only.
+After editing assembly, commit the source and its matching generated Parmanu fragments.
 
 ## Recover from source
 
 `.\parmanu.ps1 bootstrap -FromRust` uses stable Rust with Cargo on Windows x64. It can use an existing local installation in the workspace. The recovery path is independent of the bundled executable. The [Rust translator](../src/main.rs) handles only the trusted [recovery frontend](../bootstrap/compiler.pr). That frontend translates the combined current compiler to Rust. Rust builds a cross compiler which then produces the first native compiler. Keep the recovery frontend compatible with syntax used by the compiler itself.
 
-The compiler embeds an assembled runtime in [runtime.pr](../native/runtime.pr). Run `.\native\assemble.ps1` after changing [runtime.s](../native/runtime.s) with an x64 Windows Rust toolchain on PATH and a target directory present. The helper extracts relocation-free text from a COFF object. Changes to runtime jump slots must agree with the intrinsic offsets in the compiler. Assembly regeneration is separate from routine builds.
+## Runtime regeneration
+
+Run `sh native/assemble.sh` on Linux x64 with GNU binutils and `binutils-aarch64-linux-gnu` after changing the runtime or template assembly. The [generator](../native/assemble.sh) checks for relocations and embeds raw instruction bytes in Parmanu source. Changes to runtime jump slots must agree with the intrinsic offsets in the compiler. Assembly regeneration is separate from routine builds.
 
 Unicode identifier tables are committed as [xid.pr](../native/xid.pr). To regenerate, give [unicode.ps1](../native/unicode.ps1) the official [Unicode 17 DerivedCoreProperties.txt](https://www.unicode.org/Public/17.0.0/ucd/DerivedCoreProperties.txt). The script verifies a pinned digest. See the [Unicode license](../native/UNICODE-LICENSE.txt).
 
