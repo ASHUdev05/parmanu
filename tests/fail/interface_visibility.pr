@@ -1,0 +1,11 @@
+package main
+
+interface Balance {
+	fn available() -> int
+}
+
+class Account implements Balance {
+	fn available() -> int { 42 }
+}
+
+fn main() {}

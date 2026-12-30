@@ -1,9 +1,10 @@
 package main
 import "std/io"
 import "example.org/accounts/bank"
+import c "example.org/accounts/contracts"
 
-fn total(bank.Account account, bank.Credit credit) -> int {
-	account.available() + credit.amount
+fn total(&dyn c.Balance account, bank.Credit credit) -> int {
+	c.read(account) + c.read(credit)
 }
 
 fn main() {

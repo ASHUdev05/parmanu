@@ -64,7 +64,7 @@ fn conforms(string s, int actual, int wanted) -> bool {
 		for f < io.load(r + 4) {
 			let impl = method(s, actual, token(s, io.load(f)));
 			if !same_signature(f, impl) { return false; }
-			if io.load(function_package(impl)) != io.load(type_package(wanted)) && io.load(function_export(impl)) == 0 { return false; }
+			if io.load(function_export(impl)) == 0 { return false; }
 			f += 40;
 		}
 		return true;
@@ -136,6 +136,7 @@ fn class_decl(string s, int start, bool exported) -> int {
 		i = contracts;
 		for token(s, i) != "{" {
 			i = advance(s, i);
+			if token(s, i) == "." { i = advance(s, advance(s, i)); }
 			if token(s, i) != "{" { i = expect(s, i, ","); }
 		}
 	}
@@ -190,12 +191,19 @@ fn class_decl(string s, int start, bool exported) -> int {
 	if contracts != 0 {
 		int j = contracts;
 		for token(s, j) != "{" {
-			let contract = class_id(s, token(s, j));
-			if token(s, j) == "Error" {
+			if token(s, j) == "Error" && token(s, advance(s, j)) != "." {
 				if io.load(r + 1) != 0 { io.fail(j, "error payloads unsupported"); }
 				io.store(r + 6, 1);
-			} else if contract == 0 || io.load(record(contract) + 5) != 1 || !conforms(s, t, contract) { io.fail(j, "unsatisfied interface"); }
-			j = advance(s, j);
+				j = advance(s, j);
+			} else {
+				let start_type = j;
+				j = parse_type(s, j);
+				let contract = result();
+				// The interface may be declared in a later file in the input buffer.
+				if !object_type(contract) || io.load(record(contract) + 5) != 1 || !conforms(io.read(), t, contract) {
+					io.fail(start_type, "unsatisfied interface");
+				}
+			}
 			if token(s, j) == "," { j = advance(s, j); }
 		}
 	}

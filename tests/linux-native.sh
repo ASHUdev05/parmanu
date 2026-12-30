@@ -265,6 +265,18 @@ reject_account_access 'let a = bank.Account(5) let n = a.secret()' 'package meth
 reject_account_access 'Optional<bank.Account> a = None let n = a?.secret()' 'package method is private'
 reject_account_access 'let a = bank.open() let n = a.code' 'package field is private'
 echo 'Imported class and struct access passed'
+printf 'package contracts\ninterface Internal {}\npub struct Amount {}\n' > accounts/contracts/extra.pr
+reject_contract() {
+	printf 'package main\nimport c "example.org/accounts/contracts"\n%s\n' "$1" > accounts/other.pr
+	if run ./third check accounts 2>error; then exit 1; fi
+	grep -q "other.pr: error at byte .*: $2 (line 3, column " error
+}
+reject_contract 'class Wrong implements c.Balance { pub fn available() -> bool { true } }' 'unsatisfied interface'
+reject_contract 'class Hidden implements c.Balance { fn available() -> int { 1 } }' 'unsatisfied interface'
+reject_contract 'class Hidden { fn available() -> int { 1 } } fn leak() { let x = Hidden() let n = c.read(x) }' 'object type mismatch'
+reject_contract 'fn leak(&dyn c.Internal x) {}' 'package type is private'
+reject_contract 'fn leak(&dyn c.Amount x) {}' 'expected interface'
+echo 'Imported interface visibility and conformance passed'
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null
 cp ./-unit.pr ./-

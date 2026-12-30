@@ -67,7 +67,7 @@ The standalone compiler also resolves [local imports](docs/packages.md#local-imp
 from a module root. Run `parmanu run examples/shop` to call the public
 `billing.total` function in a nested package. It prints `42`. Run `parmanu run examples/signals` to
 match variants of an [imported enum](docs/packages.md#imported-enums). Run
-`parmanu run examples/accounts` to construct an [imported class and struct](docs/packages.md#imported-classes-and-structs).
+`parmanu run examples/accounts` to call an [imported interface](docs/packages.md#imported-interfaces) on a class and a struct.
 External Git dependencies, imported classes and documentation generation
 still use the PowerShell wrapper.
 

@@ -316,7 +316,7 @@ fn declare_file(string s, int start) {
 		let exported = token(s, i) == "pub";
 		if exported { i = advance(s, i); }
 		let decl = token(s, i);
-		if pkg != 0 && decl != "fn" && decl != "enum" && decl != "class" && decl != "struct" { io.fail(i, "unsupported imported declaration"); }
+		if pkg != 0 && decl != "fn" && decl != "enum" && decl != "class" && decl != "struct" && decl != "interface" { io.fail(i, "unsupported imported declaration"); }
 		if decl == "const" { i = constant_decl(s, i); }
 		else if decl == "comptime" { i = const_function(s, i); }
 		else if decl == "test" { i = test_declaration(s, i); }

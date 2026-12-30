@@ -158,6 +158,25 @@ fn leak() { ' + $body + ' }')
                 throw "Missing access diagnostic for $body"
             }
         }
+        [IO.File]::WriteAllText("$fixture/accounts/contracts/extra.pr", 'package contracts
+interface Internal {}
+pub struct Amount {}')
+        $contracts = @{
+            'class Wrong implements c.Balance { pub fn available() -> bool { true } }' = 'unsatisfied interface'
+            'class Hidden implements c.Balance { fn available() -> int { 1 } }' = 'unsatisfied interface'
+            'class Hidden { fn available() -> int { 1 } } fn leak() { let x = Hidden() let n = c.read(x) }' = 'object type mismatch'
+            'fn leak(&dyn c.Internal x) {}' = 'package type is private'
+            'fn leak(&dyn c.Amount x) {}' = 'expected interface'
+        }
+        foreach ($source in $contracts.Keys) {
+            [IO.File]::WriteAllText("$fixture/accounts/other.pr", 'package main
+import c "example.org/accounts/contracts"
+' + $source)
+            $invalid = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'check accounts' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+            if (!$invalid.ExitCode -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch "other\.pr: error at byte \d+: $($contracts[$source]) \(line 3, column ") {
+                throw "Missing interface diagnostic for $source"
+            }
+        }
         [void][IO.Directory]::CreateDirectory("$fixture/shop/数学")
         [IO.File]::WriteAllText("$fixture/shop/数学/math.pr", 'package 数学
 pub fn twice(int x) -> int { x * 2 }')

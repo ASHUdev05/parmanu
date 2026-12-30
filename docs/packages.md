@@ -80,8 +80,8 @@ limit is nine enums per program with up to 40 variants each.
 
 Run `parmanu run examples/accounts` with the standalone compiler. The
 [accounts example](../examples/accounts) prints `42`. It constructs a
-`bank.Account` through its public initializer and reads the public
-`amount` field of a `bank.Credit` struct.
+`bank.Account` through its public initializer and a `bank.Credit`
+struct through its public field. Both values implement `contracts.Balance`.
 
 Use `pub class` or `pub struct` to export the type. Mark each field or
 method intended for callers outside the package with `pub`. This includes
@@ -90,8 +90,20 @@ can construct a value only if every field is public. Optional access
 checks the same visibility rules as ordinary access. Public signatures
 cannot expose private object types.
 
-Imported packages support free functions, enums, classes and structs.
-Declare interfaces and tests in the root package. A class and its base
+### Imported interfaces
+
+Export an interface with `pub interface Balance`. Its requirements are
+public. The accounts example uses `implements contracts.Balance` to
+check the class at its declaration. The struct satisfies the same interface
+implicitly through its public `available` method. The compiler checks
+both signatures, including receiver mutability and checked errors.
+
+Import aliases also work in `&dyn c.Balance` parameters. The example
+passes both values to `c.read`, which dispatches to the matching method
+at runtime. If an implementation previously used a package-local method,
+add `pub` to that method even when the interface is in the same package.
+
+Declare tests in the root package. A class and its base
 must belong to the same package. Imports cannot traverse links, `..`, `vendor` or nested
 modules. The native compiler uses the module name for resolution and does
 not fetch dependencies or process version requirements and vendor locks.

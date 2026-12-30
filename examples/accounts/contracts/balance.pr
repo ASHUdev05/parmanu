@@ -1,0 +1,9 @@
+package contracts
+
+pub interface Balance {
+	fn available() -> int
+}
+
+pub fn read(&dyn Balance account) -> int {
+	account.available()
+}

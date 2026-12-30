@@ -75,11 +75,13 @@ fn signature(string s, int start) -> int {
 		int mode = 0;
 		if token(s, i) == "inout" { mode = 100; i = advance(s, i); }
 		else if token(s, i) == "take" { mode = 200; i = advance(s, i); }
-		if token(s, i) == "&" {
-			i = expect(s, advance(s, i), "dyn");
-			if io.load(record(kind(s, i)) + 5) != 1 { io.fail(i, "expected interface"); }
-		}
+		let dynamic = token(s, i) == "&";
+		if dynamic { i = expect(s, advance(s, i), "dyn"); }
+		let parameter = i;
 		i = parse_type(s, i);
+		if dynamic && (!object_type(result()) || io.load(record(result()) + 5) != 1) {
+			io.fail(parameter, "expected interface");
+		}
 		if object_optional(result()) && mode != 0 { io.fail(i, "optional object parameters are read-only"); }
 		if wide(result()) && mode == 100 { io.fail(i, "wide inout unsupported"); }
 		let t = result() + mode;

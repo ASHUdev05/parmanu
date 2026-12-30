@@ -45,7 +45,7 @@ Inside a directory of `package main` files, run `parmanu check .` and
 a test executable. Each command reads the immediate regular `.pr` files
 in filename order. The standalone compiler supports `std/io` and `std/text`
 imports. When the input directory contains `parmanu.mod`, the standalone
-compiler also resolves local packages of functions, enums, classes and structs. Import a package
+compiler also resolves local packages of functions, enums, classes, structs and interfaces. Import a package
 by its full module path and use its directory name to call a public function or construct a public type or enum variant.
 Use the PowerShell wrapper for Git dependencies.
 
