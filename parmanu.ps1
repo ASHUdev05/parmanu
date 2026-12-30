@@ -3,15 +3,56 @@ param(
     [string]$Command = 'bootstrap',
     [string]$Source,
     [string]$OutputPath,
-    [Alias('Target')][ValidateSet('windows-x64','linux-x64','linux-arm64')][string]$OutputTarget = 'windows-x64',
-    [switch]$FromRust
+    [Alias('Target')][ValidateSet('windows-x64','linux-x64','linux-arm64')][string]$OutputTarget = 'windows-x64'
 )
 
 $ErrorActionPreference = 'Stop'
 if ($OutputTarget -ne 'windows-x64' -and $Command -notin 'build','bootstrap') {
     throw 'Use -Target with build or bootstrap'
 }
-. "$PSScriptRoot/native/driver.ps1"
+function Invoke-ParmanuProgram([string]$Program) {
+    $proc = [Diagnostics.Process]::new()
+    $proc.StartInfo.FileName = $Program
+    $proc.StartInfo.UseShellExecute = $false
+    $proc.StartInfo.RedirectStandardOutput = $true
+    $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false,$true)
+    try {
+        [void]$proc.Start()
+        $output = $proc.StandardOutput.ReadToEnd()
+        $proc.WaitForExit()
+        if ($proc.ExitCode) { throw "Program exited with status $($proc.ExitCode)" }
+        return $output
+    } finally { $proc.Dispose() }
+}
+
+function Invoke-ParmanuCompiler([string]$CompilerPath, [string]$SourcePath, [string]$Destination, [switch]$TextResult) {
+    $proc = [Diagnostics.Process]::new()
+    $proc.StartInfo.FileName = $CompilerPath
+    $proc.StartInfo.UseShellExecute = $false
+    $proc.StartInfo.RedirectStandardInput = $true
+    $proc.StartInfo.RedirectStandardOutput = $true
+    $proc.StartInfo.RedirectStandardError = $true
+    $stream = [IO.MemoryStream]::new()
+    $file = [IO.File]::OpenRead($SourcePath)
+    try {
+        [void]$proc.Start()
+        $outputTask = $proc.StandardOutput.BaseStream.CopyToAsync($stream)
+        $errors = $proc.StandardError.ReadToEndAsync()
+        $file.CopyTo($proc.StandardInput.BaseStream)
+        $proc.StandardInput.Close()
+        $proc.WaitForExit()
+        $outputTask.GetAwaiter().GetResult() | Out-Null
+        if ($proc.ExitCode -ne 0) { throw "$SourcePath ($($proc.ExitCode)) $($errors.Result)" }
+        if ($TextResult) { return [Text.UTF8Encoding]::new($false,$true).GetString($stream.ToArray()) }
+        if ($stream.Length -lt 1024) { throw 'Missing executable output' }
+        if ($Destination) { [IO.File]::WriteAllBytes($Destination, $stream.ToArray()) }
+    } finally {
+        $stream.Dispose()
+        $file.Dispose()
+        $proc.Dispose()
+    }
+}
+
 . "$PSScriptRoot/tools/packages.ps1"
 . "$PSScriptRoot/tools/documentation.ps1"
 . "$PSScriptRoot/tools/format.ps1"
@@ -41,14 +82,10 @@ if ($changed) { [IO.File]::WriteAllText($combined, $code) }
 
 function Build-Compiler {
     $seed = "$PSScriptRoot/bootstrap/windows-x64.exe"
-    if ($FromRust) {
-        & "$PSScriptRoot/bootstrap/seed.ps1" bootstrap
-        $seed = "$target/cross.exe"
-        & "$PSScriptRoot/bootstrap/seed.ps1" build $combined $seed
-    } elseif ($Command -ne 'bootstrap' -and (Test-Path $compiler)) {
+    if ($Command -ne 'bootstrap' -and (Test-Path $compiler)) {
         $seed = $compiler
     } elseif ((Get-FileHash $seed).Hash -ne 'B7F7FAD8CD6D63062DD64AA38BC530BA557622E4953A6A484D225C2F154A5F47') {
-        throw 'Bundled seed changed. Use bootstrap -FromRust to regenerate from source.'
+        throw 'Bundled seed changed. Restore the verified seed or see docs/bootstrap.md for recovery.'
     }
     Invoke-ParmanuCompiler $seed $combined "$target/first.exe"
     Invoke-ParmanuCompiler "$target/first.exe" $combined "$target/second.exe"
@@ -86,7 +123,7 @@ function Test-Native {
     }
 }
 
-if ($Command -in @('bootstrap','rebuild','test') -or $FromRust -or !(Test-Path $compiler) -or
+if ($Command -in @('bootstrap','rebuild','test') -or !(Test-Path $compiler) -or
     !(Test-Path "$target/built.sha256") -or (Get-Content "$target/built.sha256") -ne (Get-FileHash $combined).Hash) {
     Build-Compiler
 }

@@ -38,9 +38,30 @@ The [ARM64 emitter](../native/arm64.pr) maps shared operations identified by the
 
 After editing assembly, commit the source and its matching generated Parmanu fragments.
 
-## Recover from source
+## Rebuild from a checkout
 
-`.\parmanu.ps1 bootstrap -FromRust` uses stable Rust with Cargo on Windows x64. It can use an existing local installation in the workspace. The recovery path is independent of the bundled executable. The [Rust translator](../src/main.rs) handles only the trusted [recovery frontend](../bootstrap/compiler.pr). That frontend translates the combined current compiler to Rust. Rust builds a cross compiler which then produces the first native compiler. Keep the recovery frontend compatible with syntax used by the compiler itself.
+The compiler and formatter are written in Parmanu. The runtime contains assembly for each CPU and operating system. The remaining PowerShell and shell scripts handle repository tasks such as assembling sources, testing, resolving Git modules, generating documentation and packaging. The installed compiler runs independently of those scripts.
+
+With a compatible Parmanu compiler on PATH, Linux users can rebuild directly from a checkout. Put the package header first and concatenate the remaining fragments in bytewise filename order. Use fresh output names.
+
+```sh
+export LC_ALL=C
+mkdir -p target
+{
+    cat native/lexer.pr
+    for file in native/*.pr; do
+        if [ "$file" != native/lexer.pr ]; then cat "$file"; fi
+    done
+} > target/compiler.pr
+parmanu build target/compiler.pr -o target/stage1
+target/stage1 build target/compiler.pr -o target/stage2
+target/stage2 build target/compiler.pr -o target/stage3
+cmp target/stage2 target/stage3
+```
+
+## Recovery
+
+The active tree has no Rust or Cargo build step. If the seed is unavailable, use a trusted compatible Parmanu binary to compile the combined source. Self-hosting still needs a starting executable. For independent historical recovery, use [the last Rust recovery revision](https://github.com/parmanu-lang/parmanu/tree/d091070d593a313a5f86ea8083f85f53d1b83f34) in a separate Windows checkout and run `.\parmanu.ps1 bootstrap -FromRust` there. That revision reproduced the same compiler as the native bootstrap before the recovery sources were retired. The current wrapper no longer accepts that switch.
 
 ## Runtime regeneration
 

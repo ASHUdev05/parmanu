@@ -3,10 +3,18 @@ set -eu
 dir=$(mktemp -d)
 . ./tools/linux-arch.sh
 install -m 755 "target/linux-$arch/parmanu" "$dir/parmanu"
+export LC_ALL=C
+{
+    cat native/lexer.pr
+    for file in native/*.pr; do
+        if [ "$file" != native/lexer.pr ]; then cat "$file"; fi
+    done
+} > "$dir/compiler.pr"
+cmp "$dir/compiler.pr" "target/linux-$arch/compiler.pr"
 cd "$dir"
 run ./parmanu version
-run ./parmanu build "$OLDPWD/target/linux-$arch/compiler.pr" -o second
-run ./second build "$OLDPWD/target/linux-$arch/compiler.pr" -o third
+run ./parmanu build compiler.pr -o second
+run ./second build compiler.pr -o third
 cmp parmanu second
 cmp second third
 echo 'Native Linux fixed point verified'

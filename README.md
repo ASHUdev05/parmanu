@@ -30,7 +30,7 @@ parmanu build examples/hello.pr -o hello-arm --target linux-arm64
 
 See [installation instructions](docs/install.md) for Windows x64 and Linux x64 or ARM64 hosts. See the Linux bootstrap instructions for [x64](docs/bootstrap.md#linux-x64) and [ARM64](docs/bootstrap.md#linux-arm64).
 
-From PowerShell at the repository root, bootstrap once using the included Windows seed. The seed is a compiled program. For a recovery build from source instead, see [bootstrap](docs/bootstrap.md).
+From PowerShell at the repository root, bootstrap once using the included Windows seed. The seed is a compiled program. See [bootstrap](docs/bootstrap.md) for alternative rebuild and recovery instructions.
 
 ```powershell
 .\parmanu.ps1 bootstrap

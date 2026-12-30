@@ -1,10 +1,10 @@
 # Compiler and delivery plan
 
-The [native bootstrap](bootstrap.md) is self-hosting on Windows x64. See [current status](status.md) for tested scope. The milestones below describe the larger target and are only partly complete.
+The [native bootstrap](bootstrap.md) is self-hosting on Windows x64, Linux x64 and Linux ARM64. See [current status](status.md) for tested scope. The milestones below describe the larger target and are only partly complete.
 
 ## Architecture
 
-Keep the direct Windows backend available for independent rebuilding. Rust is a recovery path. Future targets can reuse a typed intermediate representation and optionally use LLVM for optimization.
+Keep the native backends available for independent rebuilding. A previous Parmanu compiler can rebuild the current sources. Future targets can reuse a typed intermediate representation and optionally use LLVM for optimization.
 
 1. Tokenize UTF-8 with source spans, significant newlines, and documentation comments.
 2. Parse declarations and statements by recursive descent and expressions with a Pratt parser. Recover at declaration boundaries.
