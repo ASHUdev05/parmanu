@@ -68,6 +68,7 @@ from a module root. Run `parmanu run examples/shop` to call the public
 `billing.total` function in a nested package. It prints `42`. Run `parmanu run examples/signals` to
 match variants of an [imported enum](docs/packages.md#imported-enums). Run
 `parmanu run examples/accounts` to call an [imported interface](docs/packages.md#imported-interfaces) on a class and a struct.
+Run `parmanu run examples/meters` to try [cross-package inheritance](docs/packages.md#imported-base-classes).
 External Git dependencies, imported classes and documentation generation
 still use the PowerShell wrapper.
 

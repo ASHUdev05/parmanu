@@ -1,0 +1,11 @@
+package units
+class Hidden {}
+pub struct Point {}
+pub class Vault(private int pin) {}
+pub class Locked(int code) {}
+pub class Initialized {
+	pub fn init() {}
+}
+pub class Internal {
+	virtual fn secret() -> int { 0 }
+}

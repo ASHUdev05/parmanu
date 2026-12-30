@@ -111,20 +111,29 @@ fn class_decl(string s, int start, bool exported) -> int {
 	}
 	if token(s, i) == "extends" {
 		i = advance(s, i);
-		let base = class_id(s, token(s, i));
+		let after_base = parse_type(s, i);
+		let base = result();
+		if !object_type(base) { io.fail(i, "invalid base"); }
 		if io.load(1740100 + t) != 0 || io.load(1740100 + base) != 0 { io.fail(i, "struct inheritance is forbidden"); }
-		if base == 0 || base >= t || io.load(record(base) + 5) != 0 { io.fail(i, "invalid base"); }
+		if base >= t || io.load(record(base) + 5) != 0 { io.fail(i, "invalid base"); }
+		// Prefix forwarding cannot run a base initializer.
+		if io.load(record(base) + 7) != 0 { io.fail(i, "base initializer requires super.init support"); }
+		let imported_base = io.load(type_package(base)) != io.load(1048648);
 		io.store(r + 2, base);
-		i = expect(s, advance(s, i), "(");
+		i = expect(s, after_base, "(");
 		int j = 0;
 		for j < io.load(record(base) + 1) {
 			if j > 0 { i = expect(s, i, ","); }
 			let slot = r + 8 + j * 3;
 			let parent = record(base) + 8 + j * 3;
-			if j >= io.load(r + 1) || token(s, i) != token(s, io.load(slot)) || token(s, i) != token(s, io.load(parent)) || io.load(slot + 1) != io.load(parent + 1) {
+			if j >= io.load(r + 1) || token(s, i) != token(s, io.load(slot)) || token(s, i) != token(io.read(), io.load(parent)) || io.load(slot + 1) != io.load(parent + 1) {
 				io.fail(i, "base fields must be forwarded in order");
 			}
-			io.store(slot + 2, io.load(parent + 2));
+			let access = io.load(parent + 2);
+			if imported_base && (access < 0 || access >= 1000) {
+				io.fail(i, "cannot forward hidden base field");
+			}
+			io.store(slot + 2, access);
 			j += 1;
 			i = advance(s, i);
 		}
@@ -177,9 +186,12 @@ fn class_decl(string s, int start, bool exported) -> int {
 			io.store(r + 7, f);
 			io.store(m + 1, 1);
 		}
-		let inherited = method(s, t, token(s, io.load(f)));
+		let inherited = method(io.read(), t, token(s, io.load(f)));
 		if inherited != 0 || io.load(m + 2) == 2 {
-			if inherited != 0 && exported && !public_method && io.load(function_export(inherited)) != 0 && io.load(1048646) > 0 {
+			if inherited != 0 && io.load(function_package(inherited)) != io.load(1048648) && io.load(function_export(inherited)) == 0 {
+				io.fail(io.load(f), "package method is private");
+			}
+			if inherited != 0 && !public_method && io.load(function_export(inherited)) != 0 && io.load(1048646) > 0 {
 				io.fail(io.load(f), "public override required");
 			}
 			if inherited == 0 || io.load(owner(inherited)) == t || io.load(m + 2) != 2 || io.load(owner(inherited) + 2) == 0 || !same_signature(inherited, f) {

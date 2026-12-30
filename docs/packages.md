@@ -103,8 +103,29 @@ passes both values to `c.read`, which dispatches to the matching method
 at runtime. If an implementation previously used a package-local method,
 add `pub` to that method even when the interface is in the same package.
 
-Declare tests in the root package. A class and its base
-must belong to the same package. Imports cannot traverse links, `..`, `vendor` or nested
+### Imported base classes
+
+Run `parmanu run examples/meters` to try [cross-package inheritance](../examples/meters).
+The example imports `units` as `u` and declares
+`class OffsetMeter(int reading, int offset) extends u.Meter(reading)`.
+The inherited `raw()` method reads the protected field and returns `40`.
+Passing the same object to `u.measure` calls the subclass's public override
+of `value()` and returns `42`.
+
+Export the base with `pub class`. Forward its fields first, matching their
+names, types and order. Only public and protected base fields can be
+forwarded across packages. Forwarding preserves their original visibility.
+Use `pub override fn` for public virtual methods. A package-local method
+cannot be overridden outside its package.
+
+The current compiler supports positional base construction. It rejects
+bases with explicit initializers, even in the same package, because
+`super.init` is not implemented. Code that previously skipped a base
+initializer must construct that class directly or use a positional base.
+
+### Module limits
+
+Declare tests in the root package. Imports cannot traverse links, `..`, `vendor` or nested
 modules. The native compiler uses the module name for resolution and does
 not fetch dependencies or process version requirements and vendor locks.
 Use the wrapper for Git dependencies.

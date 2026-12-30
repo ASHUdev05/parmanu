@@ -1,0 +1,10 @@
+class Bad extends u.Hidden() {}|package type is private|21
+class Bad extends u.Point() {}|struct inheritance is forbidden|19
+class Bad(int pin) extends u.Vault(pin) {}|cannot forward hidden base field|36
+class Bad(int code) extends u.Locked(code) {}|cannot forward hidden base field|38
+class Bad extends u.Initialized() {}|base initializer requires super.init support|19
+class Bad(int other) extends u.Meter(other) {}|base fields must be forwarded in order|38
+class Bad(int reading) extends u.Meter(reading) { override fn value() -> int { 0 } }|public override required|63
+class Bad(int reading) extends u.Meter(reading) { pub override fn value() -> bool { true } }|invalid method override|67
+class Bad extends u.Internal() { pub override fn secret() -> int { 1 } }|package method is private|50
+fn leak() { let m = OffsetMeter(1, 2) let n = m.reading }|inaccessible field|49

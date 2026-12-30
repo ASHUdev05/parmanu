@@ -1,0 +1,13 @@
+package main
+import "std/io"
+import u "example.org/meters/units"
+
+class OffsetMeter(int reading, int offset) extends u.Meter(reading) {
+	pub override fn value() -> int { self.reading + self.offset }
+}
+
+fn main() {
+	let meter = OffsetMeter(40, 2)
+	io.println(meter.raw())
+	io.println(u.measure(meter))
+}

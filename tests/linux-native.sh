@@ -277,6 +277,17 @@ reject_contract 'class Hidden { fn available() -> int { 1 } } fn leak() { let x 
 reject_contract 'fn leak(&dyn c.Internal x) {}' 'package type is private'
 reject_contract 'fn leak(&dyn c.Amount x) {}' 'expected interface'
 echo 'Imported interface visibility and conformance passed'
+cp -R "$root/examples/meters" meters
+run ./third build meters -o meters-app
+test "$(run ./meters-app)" = "$(printf '40\n42')"
+cp "$root/tests/inheritance/bases.pr" meters/units/bases.pr
+while IFS='|' read -r source diagnostic column; do
+	printf 'package main\nimport u "example.org/meters/units"\n%s\n' "$source" > meters/other.pr
+	if run ./third check meters 2>error; then exit 1; fi
+	grep -Fq "other.pr: error at byte " error
+	grep -Fq ": $diagnostic (line 3, column $column)" error
+done < "$root/tests/inheritance/rejections.txt"
+echo 'Imported base fields, visibility and virtual dispatch passed'
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null
 cp ./-unit.pr ./-

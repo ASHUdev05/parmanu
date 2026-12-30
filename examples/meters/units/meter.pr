@@ -1,0 +1,10 @@
+package units
+
+pub class Meter(protected int reading) {
+	pub virtual fn value() -> int { self.reading }
+	pub fn raw() -> int { self.reading }
+}
+
+pub fn measure(Meter meter) -> int {
+	meter.value()
+}

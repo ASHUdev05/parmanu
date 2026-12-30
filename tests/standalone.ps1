@@ -177,6 +177,21 @@ import c "example.org/accounts/contracts"
                 throw "Missing interface diagnostic for $source"
             }
         }
+        Copy-Item -LiteralPath "$root/examples/meters" -Destination "$fixture/meters" -Recurse
+        $output = & "$dir/parmanu.exe" run meters
+        if ($LASTEXITCODE -or ($output -join ',') -cne '40,42') { throw 'Imported base dispatch failed' }
+        Copy-Item -LiteralPath "$root/tests/inheritance/bases.pr" -Destination "$fixture/meters/units/bases.pr"
+        foreach ($case in [IO.File]::ReadAllLines("$root/tests/inheritance/rejections.txt")) {
+            $source, $diagnostic, $column = $case.Split('|')
+            [IO.File]::WriteAllText("$fixture/meters/other.pr", 'package main
+import u "example.org/meters/units"
+' + $source)
+            $invalid = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'check meters' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+            $message = [IO.File]::ReadAllText("$fixture/error.txt")
+            if (!$invalid.ExitCode -or !$message.Contains('other.pr: error at byte ') -or !$message.Contains(": $diagnostic (line 3, column $column)")) {
+                throw "Missing inheritance diagnostic for $source"
+            }
+        }
         [void][IO.Directory]::CreateDirectory("$fixture/shop/数学")
         [IO.File]::WriteAllText("$fixture/shop/数学/math.pr", 'package 数学
 pub fn twice(int x) -> int { x * 2 }')
