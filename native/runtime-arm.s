@@ -60,6 +60,7 @@ main_slot:
 .org 232
     b next_char
 startup:
+    mov x26,#0
     mov x19,#0
     mov x20,#1
     mov x22,#0
@@ -110,6 +111,17 @@ command_file:
     cmp x3,#4
     b.ne usage
     ldr x4,[x24,#32]
+    ldrb w6,[x4]
+    cmp w6,#45
+    b.ne usage
+    ldrb w6,[x4,#1]
+    cmp w6,#119
+    b.ne format_check
+    adr x5,write_flag
+    bl match_word
+    mov x26,#8
+    b open_input
+format_check:
     adr x5,check_flag
     bl match_word
     mov x26,#7
@@ -167,13 +179,37 @@ open_input:
     cmp w6,#45
     b.ne open_source_file
     ldrb w6,[x1,#1]
-    cbz w6,input_ready
+    cbnz w6,open_source_file
+    cmp x26,#8
+    b.eq usage
+    b input_ready
 open_source_file:
     mov x2,#0
+    cmp x26,#8
+    b.ne source_ready
+    mov x2,#0x8800 // AArch64 O_NOFOLLOW | O_NONBLOCK
+source_ready:
     mov x8,#56
     svc #0
     tbnz x0,#63,file_error
     mov x19,x0
+    cmp x26,#8
+    b.ne input_ready
+    mov x1,#0x740000
+    add x1,x1,#0x2000
+    mov x8,#80 // fstat
+    svc #0
+    cbnz x0,file_error
+    ldr w6,[x1,#16]
+    mov w7,#0x92 // At least one write bit must be set.
+    tst w6,w7
+    b.eq file_error
+    and w6,w6,#0xf000
+    cmp w6,#0x8000
+    b.ne file_error
+    ldr w6,[x1,#20]
+    cmp w6,#1
+    b.ne file_error
 input_ready:
     mov x0,x26
 command_done:
@@ -240,11 +276,87 @@ pack:
     b.hi trap
     mov x3,x2
 pack_loop:
-    cbz x3,write
+    cbz x3,packed
     sub x3,x3,#1
     ldr x4,[x25,x3,lsl #3]
     strb w4,[x1,x3]
     b pack_loop
+packed:
+    cmp x26,#8
+    b.ne write
+    // Create a sibling exclusively and rename only after a successful close.
+    mov x9,x2
+    ldr x10,[x24,#24]
+    mov x11,#0x740000
+    mov x3,#0
+copy_format_path:
+    cmp x3,#4091
+    b.hi file_error
+    ldrb w4,[x10,x3]
+    cbz w4,format_suffix
+    strb w4,[x11,x3]
+    add x3,x3,#1
+    b copy_format_path
+format_suffix:
+    mov w4,#0x742e
+    movk w4,#0x706d,lsl #16
+    str x4,[x11,x3]
+    mov x0,#-100
+    mov x1,x11
+    mov x2,#193
+    mov x3,#384
+    mov x8,#56
+    svc #0
+    tbnz x0,#63,file_error
+    mov x12,x0
+    mov x1,#0x1800000
+    mov x2,x9
+format_write:
+    cbz x2,format_mode
+    mov x0,x12
+    mov x8,#64
+    svc #0
+    cmn x0,#4
+    b.eq format_write
+    cmp x0,#0
+    b.le format_abort
+    add x1,x1,x0
+    sub x2,x2,x0
+    b format_write
+format_mode:
+    mov x0,x12
+    ldr w1,[x11,#0x2010]
+    and w1,w1,#511
+    mov x8,#52 // fchmod
+    svc #0
+    cbnz x0,format_abort
+    mov x0,x12
+    mov x8,#82 // fsync
+    svc #0
+    cbnz x0,format_abort
+    mov x0,x12
+    mov x8,#57
+    svc #0
+    cbnz x0,format_remove
+    mov x0,#-100
+    mov x1,x11
+    mov x2,#-100
+    mov x3,x10
+    mov x8,#38 // renameat
+    svc #0
+    cbnz x0,format_remove
+    done
+format_abort:
+    mov x0,x12
+    mov x8,#57
+    svc #0
+format_remove:
+    mov x0,#-100
+    mov x1,x11
+    mov x2,#0
+    mov x8,#35
+    svc #0
+    b file_error
 byte_at:
     ldr x1,[x28,#16]
     ldr x2,[x28,#8]
@@ -448,6 +560,7 @@ build_word: .asciz "build"
 check_word: .asciz "check"
 fmt_word: .asciz "fmt"
 check_flag: .asciz "--check"
+write_flag: .asciz "-w"
 test_word: .asciz "test"
 output_word: .asciz "-o"
 target_word: .asciz "--target"

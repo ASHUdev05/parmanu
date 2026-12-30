@@ -101,7 +101,11 @@ read_loop:
     mov qword ptr [rsp+32], 0
     call qword ptr [r15+0x600088]
     test eax, eax
-    jz read_done
+    jnz read_count
+    cmp byte ptr [r15+0x600490], 8
+    je file_error
+    jmp read_done
+read_count:
     mov eax, [r15+0x600418]
     add [r15+0x600420], eax
     test eax, eax
@@ -250,6 +254,8 @@ pack:
     jmp pack
 packed:
     lea rdx, [r15+0x1800000]
+    cmp byte ptr [r15+0x600490], 8
+    je replace_source
     jmp write
 
 print_text:
@@ -890,6 +896,13 @@ command_file:
     cmp ecx, 4
     jne usage
     mov rdx, [r15+0x600518]
+    cmp word ptr [rdx+2], 119
+    jne format_check
+    lea r8, [rip+write_flag]
+    call word_is
+    mov byte ptr [r15+0x600490], 8
+    jmp open_input
+format_check:
     lea r8, [rip+check_flag]
     call word_is
     mov byte ptr [r15+0x600490], 7
@@ -963,8 +976,18 @@ open_input:
     cmp word ptr [rcx], 45
     jne open_source_file
     cmp word ptr [rcx+2], 0
-    je input_ready
+    jne open_source_file
+    cmp byte ptr [r15+0x600490], 8
+    je usage
+    jmp input_ready
 open_source_file:
+    cmp byte ptr [r15+0x600490], 8
+    jne source_ready
+    call qword ptr [r15+0x600100] # GetFileAttributesW
+    test eax, 0x411 # read-only, directory or reparse point
+    jnz file_error
+    mov rcx, [r15+0x600510]
+source_ready:
     mov edx, 0x80000000
     mov r8d, 1
     xor r9d, r9d
@@ -999,6 +1022,82 @@ usage:
     mov eax, 4
     leave
     ret
+# Pack first, then create a private sibling. Never delete a pre-existing temp.
+replace_source:
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 80
+    mov [rsp+56], r8d
+    mov rcx, [r15+0x600400]
+    call qword ptr [r15+0x6000f8]
+    test eax, eax
+    jz file_error
+    mov rdx, [r15+0x600510]
+    lea rcx, [r15+0x740000]
+    xor r8d, r8d
+copy_format_path:
+    cmp r8d, 4095
+    ja file_error
+    mov ax, [rdx+r8*2]
+    test ax, ax
+    jz format_suffix
+    cmp ax, 58
+    jne format_char
+    cmp r8d, 1 # Disallow alternate data streams.
+    jne file_error
+format_char:
+    mov [rcx+r8*2], ax
+    inc r8d
+    jmp copy_format_path
+format_suffix:
+    mov rax, 0x0070006d0074002e # .tmp
+    mov [rcx+r8*2], rax
+    mov word ptr [rcx+r8*2+8], 0
+    mov edx, 0x40000000
+    xor r8d, r8d
+    xor r9d, r9d
+    mov qword ptr [rsp+32], 1 # CREATE_NEW
+    mov qword ptr [rsp+40], 128
+    mov qword ptr [rsp+48], 0
+    call qword ptr [r15+0x6000c8]
+    cmp rax, -1
+    je file_error
+    mov [rsp+64], rax
+    mov rcx, rax
+    lea rdx, [r15+0x1800000]
+    mov r8d, [rsp+56]
+    lea r9, [rsp+72]
+    mov qword ptr [rsp+32], 0
+    call qword ptr [r15+0x600090]
+    test eax, eax
+    jz format_abort
+    mov eax, [rsp+72]
+    cmp eax, [rsp+56]
+    jne format_abort
+    mov rcx, [rsp+64]
+    call qword ptr [r15+0x600118] # FlushFileBuffers
+    test eax, eax
+    jz format_abort
+    mov rcx, [rsp+64]
+    call qword ptr [r15+0x6000f8]
+    test eax, eax
+    jz format_remove
+    lea rcx, [r15+0x740000]
+    mov rdx, [r15+0x600510]
+    mov r8d, 1 # MOVEFILE_REPLACE_EXISTING, no cross-volume copy
+    call qword ptr [r15+0x600108]
+    test eax, eax
+    jz format_remove
+    leave
+    ret
+format_abort:
+    mov rcx, [rsp+64]
+    call qword ptr [r15+0x6000f8]
+format_remove:
+    lea rcx, [r15+0x740000]
+    call qword ptr [r15+0x600110]
+    jmp file_error
 open_destination:
     push rbp
     mov rbp, rsp
@@ -1036,6 +1135,7 @@ file_error:
 check_word: .asciz "check"
 fmt_word: .asciz "fmt"
 check_flag: .asciz "--check"
+write_flag: .asciz "-w"
 build_word: .asciz "build"
 test_word: .asciz "test"
 version_word: .asciz "version"

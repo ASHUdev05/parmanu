@@ -1,6 +1,7 @@
 fn api(int base, int index, string name) {
-	let offset = 512 + index * 32;
-	put(base + 272 + index * 8, 2097152 + offset, 4);
+	// Twenty imports, with a null entry after each table.
+	let offset = 504 + index * 26;
+	put(base + 304 + index * 8, 2097152 + offset, 4);
 	put(base + 128 + index * 8, 2097152 + offset, 4);
 	ascii(base + offset + 2, name);
 }
@@ -42,7 +43,7 @@ fn finish_pe() {
 	put(h + 120, 2097152, 4);
 	put(h + 124, 40, 4);
 	put(h + 208, 2097280, 4);
-	put(h + 212, 136, 4);
+	put(h + 212, 168, 4);
 	ascii(328, ".text");
 	put(336, 2093056, 4);
 	put(340, 4096, 4);
@@ -55,10 +56,10 @@ fn finish_pe() {
 	put(384, 1024, 4);
 	put(388, data, 4);
 	put(404, 3221225536, 4);
-	put(data, 2097424, 4);
-	put(data + 12, 2097568, 4);
+	put(data, 2097456, 4);
+	put(data + 12, 2097624, 4);
 	put(data + 16, 2097280, 4);
-	ascii(data + 416, "KERNEL32.dll");
+	ascii(data + 472, "KERNEL32.dll");
 	api(data, 0, "GetStdHandle");
 	api(data, 1, "ReadFile");
 	api(data, 2, "WriteFile");
@@ -75,5 +76,9 @@ fn finish_pe() {
 	api(data, 13, "ReadConsoleW");
 	api(data, 14, "WideCharToMultiByte");
 	api(data, 15, "CloseHandle");
+	api(data, 16, "GetFileAttributesW");
+	api(data, 17, "MoveFileExW");
+	api(data, 18, "DeleteFileW");
+	api(data, 19, "FlushFileBuffers");
 	io.flush(data + 1024);
 }

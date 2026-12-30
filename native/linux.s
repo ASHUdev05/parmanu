@@ -143,6 +143,16 @@ command_file:
     cmp rcx, 4
     jne usage
     mov rsi, [r9+32]
+    cmp byte ptr [rsi], 45
+    jne usage
+    cmp byte ptr [rsi+1], 119
+    jne format_check
+    lea rdi, [rip+write_flag]
+    call word_is
+    mov r8d, 8
+    mov byte ptr [r15+0x600490], 8
+    jmp open_input
+format_check:
     lea rdi, [rip+check_flag]
     call word_is
     mov r8d, 7
@@ -200,14 +210,38 @@ open_input:
     cmp byte ptr [rdi], 45
     jne open_source_file
     cmp byte ptr [rdi+1], 0
-    je input_ready
+    jne open_source_file
+    cmp r8d, 8
+    je usage
+    jmp input_ready
 open_source_file:
     xor esi, esi
+    cmp r8d, 8
+    jne source_ready
+    mov esi, 0x20800 # O_NOFOLLOW | O_NONBLOCK
+    mov [r15+0x600498], rdi
+source_ready:
     mov eax, 2
     syscall
     test rax, rax
     js file_error
     mov [r15+0x600400], rax
+    cmp r8d, 8
+    jne input_ready
+    mov rdi, rax
+    lea rsi, [r15+0x742000]
+    mov eax, 5 # fstat
+    syscall
+    test eax, eax
+    jnz file_error
+    mov eax, [rsi+24]
+    test eax, 0x92 # At least one write bit must be set.
+    jz file_error
+    and eax, 0xf000
+    cmp eax, 0x8000
+    jne file_error
+    cmp qword ptr [rsi+16], 1
+    jne file_error
 input_ready:
     mov eax, r8d
 command_end:
@@ -226,6 +260,74 @@ bad_word:
 usage:
     mov eax, 4
     ret
+# A sibling guarantees same-filesystem rename. Only clean up our own creation.
+replace_source:
+    mov r9, [r15+0x600498]
+    lea rdi, [r15+0x740000]
+    xor ecx, ecx
+copy_format_path:
+    cmp ecx, 4091
+    ja file_error
+    mov al, [r9+rcx]
+    test al, al
+    jz format_suffix
+    mov [rdi+rcx], al
+    inc ecx
+    jmp copy_format_path
+format_suffix:
+    mov dword ptr [rdi+rcx], 0x706d742e # .tmp
+    mov byte ptr [rdi+rcx+4], 0
+    mov esi, 193
+    mov edx, 384
+    mov eax, 2
+    syscall
+    test rax, rax
+    js file_error
+    mov rdi, rax
+    lea rsi, [r15+0x1800000]
+    mov rdx, r8
+format_write:
+    test rdx, rdx
+    jz format_mode
+    mov eax, 1
+    syscall
+    cmp rax, -4
+    je format_write
+    test rax, rax
+    jle format_abort
+    add rsi, rax
+    sub rdx, rax
+    jmp format_write
+format_mode:
+    mov esi, [r15+0x742018]
+    and esi, 511
+    mov eax, 91 # fchmod
+    syscall
+    test eax, eax
+    jnz format_abort
+    mov eax, 74 # fsync
+    syscall
+    test eax, eax
+    jnz format_abort
+    mov eax, 3
+    syscall
+    test eax, eax
+    jnz format_remove
+    lea rdi, [r15+0x740000]
+    mov rsi, r9
+    mov eax, 82 # rename
+    syscall
+    test eax, eax
+    jnz format_remove
+    ret
+format_abort:
+    mov eax, 3
+    syscall
+format_remove:
+    lea rdi, [r15+0x740000]
+    mov eax, 87
+    syscall
+    jmp file_error
 open_destination:
     mov rdi, [r15+0x600480]
     mov esi, 193  # O_WRONLY | O_CREAT | O_EXCL

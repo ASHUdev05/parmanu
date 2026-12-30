@@ -54,7 +54,7 @@ The example prints `Answer: 42`. The executable accepts a single file. The Power
 
 Read [Idiomatic Parmanu](docs/style.md) for naming, literal tab indentation, error handling, and ownership conventions. See [the multilingual example](examples/संगणना.pr) for Unicode identifiers and scalar iteration.
 
-Use `parmanu fmt main.pr` to print formatted source or `parmanu fmt main.pr --check` to check it without writing. On all three hosts, `parmanu fmt main.pr -o formatted.pr` saves a new copy and refuses to overwrite an existing file.
+Run `parmanu fmt main.pr -w` to [format a file in place](docs/style.md). Use `parmanu fmt main.pr` to print formatted source or `parmanu fmt main.pr --check` to check it without writing. On all three hosts, `parmanu fmt main.pr -o formatted.pr` saves a new copy and refuses to overwrite an existing file.
 
 Editors can send unsaved UTF-8 source to `parmanu fmt -` or `parmanu check -` over [standard input](docs/install.md#reading-source-from-standard-input). The standalone `build` and `test` commands also accept `-` as the source.
 

@@ -60,7 +60,7 @@ fn operator_width(string s, int p, int before) -> int {
 	0
 }
 
-fn format_source(bool check_only) {
+fn format_source(int command) {
 	let s = io.read()
 	int p = validate_source(s)
 	int depth = 0
@@ -151,9 +151,12 @@ fn format_source(bool check_only) {
 		}
 	}
 	if depth != 0 || block_comment != 0 { io.fail(p, "unclosed delimiter or comment") }
-	if check_only {
+	if command == 7 || command == 8 {
 		int i = 0
 		for i < pos() && io.load(i) == text.byte(s, i) { i += 1 }
-		if i != pos() || text.byte(s, i) >= 0 { io.fail(i, "source needs formatting") }
+		if i != pos() || text.byte(s, i) >= 0 {
+			if command == 7 { io.fail(i, "source needs formatting") }
+			io.flush(pos())
+		}
 	} else { io.flush(pos()) }
 }

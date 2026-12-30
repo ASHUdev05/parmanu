@@ -45,6 +45,32 @@ test ! -e partial.pr
 if run ./third fmt broken.pr > output 2>error; then exit 1; fi
 test ! -s output
 grep -q 'unclosed delimiter' error
+cp 'needs formatting.pr' '新 source.pr'
+chmod 444 '新 source.pr'
+if run ./third fmt '新 source.pr' -w 2>error; then exit 1; fi
+cmp 'needs formatting.pr' '新 source.pr'
+chmod 640 '新 source.pr'
+printf 'reserved' > '新 source.pr.tmp'
+if run ./third fmt '新 source.pr' -w 2>error; then exit 1; fi
+cmp 'needs formatting.pr' '新 source.pr'
+printf 'reserved' | cmp - '新 source.pr.tmp'
+mv '新 source.pr.tmp' reserved
+ln -s '新 source.pr' link.pr
+if run ./third fmt link.pr -w 2>error; then exit 1; fi
+test -L link.pr
+cmp 'needs formatting.pr' '新 source.pr'
+run ./third fmt '新 source.pr' -w > output
+test ! -s output
+test ! -e '新 source.pr.tmp'
+cmp formatted.pr '新 source.pr'
+test "$(stat -c %a '新 source.pr')" = 640
+inode=$(stat -c %i '新 source.pr')
+run ./third fmt '新 source.pr' -w
+test "$(stat -c %i '新 source.pr')" = "$inode"
+if run ./third fmt - -w < formatted.pr 2>error; then exit 1; fi
+if run ./third fmt broken.pr -w 2>error; then exit 1; fi
+printf 'fn broken() {' | cmp - broken.pr
+test ! -e broken.pr.tmp
 root=$OLDPWD
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null

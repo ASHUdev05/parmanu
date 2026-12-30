@@ -14,7 +14,10 @@ function Format-Parmanu([string]$InputPath, [bool]$CheckOnly) {
         if ([string]::Equals($encoding.GetString($original), $formatted, [StringComparison]::Ordinal)) { continue }
         $changed++
         Write-Host $item.FullName
-        if (!$CheckOnly) { [IO.File]::WriteAllText($item.FullName,$formatted,$encoding) }
+        if (!$CheckOnly) {
+            & $compiler fmt $item.FullName -w
+            if ($LASTEXITCODE) { throw "Could not format $($item.FullName)" }
+        }
     }
     if ($CheckOnly -and $changed) { throw "$changed source files need formatting" }
 }

@@ -6,7 +6,20 @@ This guide defines how we write `.pr` files. Formatting rules are mechanical. Na
 
 Run `parmanu fmt FILE.pr` to write formatted UTF-8 to standard output. The input file stays unchanged. Use `parmanu fmt FILE.pr -o NEW.pr` to save the same bytes to a new file. Existing destinations are rejected. Run `parmanu fmt FILE.pr --check` to check a file without emitting formatted text. Exit status 0 means clean. A difference reports its first byte offset and exits with status 1. Invalid UTF-8, mismatched delimiters and unterminated literals also fail before output.
 
-The Windows wrapper `.\parmanu.ps1 fmt PATH` applies the formatter in place to a file or directory. Add `--check` to report differences without writing. The [formatter](../native/formatter.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author. Directory walks omit build outputs, dependency trees, and this repository's intentionally malformed compiler fixtures.
+Run `parmanu fmt FILE.pr -w` to update one file in place. The compiler
+skips unchanged files. It finishes formatting before creating `FILE.pr.tmp`,
+flushes and closes that file, then renames it over the source. An existing
+temporary file blocks the update and stays untouched. A process interruption
+can leave a temporary file behind. Inspect it before retrying.
+
+Use `-w` in a trusted directory with no concurrent edits. It requires a
+source path and refuses stdin, symbolic links and read-only files. Linux
+also rejects multiple hard links and preserves the nine basic permission
+bits. Replacement creates a new file identity. Ownership, ACLs, extended
+attributes and alternate streams may change or be lost. Rename guarantees
+depend on the filesystem. There is no power-loss durability guarantee.
+
+The Windows wrapper `.\parmanu.ps1 fmt PATH` delegates writes to `-w` for each file. Add `--check` to report differences without writing. The [formatter](../native/formatter.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author. Directory walks omit build outputs, dependency trees, and this repository's intentionally malformed compiler fixtures.
 
 - Save UTF-8 with LF line endings and one final newline. Keep blank lines empty. Avoid more than one consecutive blank line.
 - Indent each block with **one literal tab** per nesting level. A tab is one indentation step regardless of display width. The repository's editor default is four columns. Reserve spaces for separation within a line.

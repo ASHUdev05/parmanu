@@ -14,10 +14,10 @@ cd target
 Get-FileHash parmanu.exe,next.exe
 ```
 
-Native commands include `version`, `check FILE.pr`, `fmt FILE.pr [--check | -o OUTPUT]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
+Native commands include `version`, `check FILE.pr`, `fmt FILE.pr [--check | -w | -o OUTPUT]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
 
 The standalone commands also accept [standard input](install.md#reading-source-from-standard-input)
-in place of the source path. A bare `-` now selects stdin. Use `./-` for
+in place of the source path except when using `fmt -w`. A bare `-` now selects stdin. Use `./-` for
 a file of that name. The no-argument binary filter protocol is unchanged.
 
 ## Linux x64

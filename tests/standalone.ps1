@@ -69,6 +69,24 @@ try {
         if ($piped.ExitCode -or (Get-FileHash piped.exe).Hash -ne (Get-FileHash "$dir/parmanu.exe").Hash) { throw 'Bootstrap from stdin mismatch' }
         $rejected = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'fmt expected.pr -o input.pr' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
         if (!$rejected.ExitCode -or [IO.File]::ReadAllText("$fixture/input.pr") -cne $source) { throw 'Formatter replaced existing output' }
+        [IO.File]::WriteAllText("$fixture/input.pr.tmp", 'reserved')
+        $blocked = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'fmt input.pr -w' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$blocked.ExitCode -or [IO.File]::ReadAllText("$fixture/input.pr") -cne $source -or [IO.File]::ReadAllText("$fixture/input.pr.tmp") -cne 'reserved') {
+            throw 'In-place formatting ignored a temporary file collision'
+        }
+        Move-Item -LiteralPath input.pr -Destination '新 input.pr'
+        $stdout = & "$dir/parmanu.exe" fmt '新 input.pr' -w
+        if ($LASTEXITCODE -or $stdout -or (Test-Path '新 input.pr.tmp') -or (Get-FileHash '新 input.pr').Hash -ne (Get-FileHash expected.pr).Hash) {
+            throw 'In-place formatting did not install the expected bytes'
+        }
+        [IO.File]::WriteAllText("$fixture/locked.pr", $source)
+        $lock = [IO.File]::OpenRead("$fixture/locked.pr")
+        try {
+            $blocked = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'fmt locked.pr -w' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+            if (!$blocked.ExitCode -or (Test-Path locked.pr.tmp) -or [IO.File]::ReadAllText("$fixture/locked.pr") -cne $source) {
+                throw 'Failed replacement left a temporary file or changed the source'
+            }
+        } finally { $lock.Dispose() }
         [IO.File]::WriteAllText("$fixture/नमस्ते 🌍.txt", 'नमस्ते 🌍')
         [IO.File]::WriteAllBytes("$fixture/empty.txt", [byte[]]::new(0))
         [IO.File]::WriteAllBytes("$fixture/bad.txt", [byte[]](0xC0,0xAF))
