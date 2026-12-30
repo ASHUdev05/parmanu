@@ -21,6 +21,16 @@ fn main() throws FileError {
 	assert(io.append_text("日志.txt", "🌍")? == 4)
 	assert(io.append_text("日志.txt", "\u{0}é")? == 3)
 	assert(io.read_text("日志.txt")? == "start🌍\u{0}é")
+	let absent_write = io.overwrite_text("missing.txt", "x") catch -1
+	assert(absent_write == -1)
+	let invalid_write = io.overwrite_text("日志.txt\u{0}ignored", "") catch -1
+	assert(invalid_write == -1)
+	let original = io.read_text("日志.txt")?
+	assert(io.overwrite_text("日志.txt", "é\u{0}")? == 3)
+	assert(io.read_text("日志.txt")? == "é\u{0}")
+	assert(original == "start🌍\u{0}é")
+	assert(io.overwrite_text("日志.txt", "")? == 0)
+	assert(io.read_text("日志.txt")? == "")
 	let invalid = io.create_text("nul-path\u{0}.txt", "x") catch -1
 	assert(invalid == -1)
 	let greeting = load_text("नमस्ते 🌍.txt")?

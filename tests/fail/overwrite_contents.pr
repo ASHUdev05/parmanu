@@ -1,0 +1,6 @@
+package main
+import "std/io"
+
+fn main() throws FileError {
+	let count = io.overwrite_text("file.txt", 42)?
+}

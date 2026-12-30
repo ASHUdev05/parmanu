@@ -151,6 +151,21 @@ fn log_start() -> int throws FileError {
 }
 ```
 
+Use `io.overwrite_text(path, contents)` to truncate an existing file and
+write new UTF-8 text. It returns the number of bytes written as an `int`.
+Empty contents clear the file. A missing path raises `FileError` without
+creating a file.
+
+**Overwriting happens in place.** The old contents are lost as soon as the
+file opens successfully. A write or close failure can leave an empty or
+partially written file. Avoid this operation when you need an atomic update.
+
+```pr
+fn clear_log() -> int throws FileError {
+	io.overwrite_text("app.log", "")?
+}
+```
+
 ### Declaring checked errors
 
 Checked errors use declared error types implementing `Error`. A function can list multiple errors after `throws`. The compiler lowers success and failure to a tagged result. Ordinary tuples remain available for independent values.

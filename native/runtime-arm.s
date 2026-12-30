@@ -47,6 +47,8 @@ main_slot:
     b append_text
 .org 160
     b print_int
+.org 168
+    b overwrite_text
 .org 176
     b print_bool
 .org 192
@@ -596,6 +598,9 @@ decode_loop:
 decoded:
     ret
 // Match the x64 process-lifetime arena and probe one byte past each limit.
+overwrite_text:
+    mov x17,#3
+    b text_write_path
 append_text:
     mov x17,#2
     b text_write_path
@@ -629,6 +634,9 @@ text_path:
     cbz x17,text_openat
     mov x2,#1025 // O_WRONLY | O_APPEND
     cmp x17,#2
+    b.eq text_openat
+    mov x2,#513 // O_WRONLY | O_TRUNC
+    cmp x17,#3
     b.eq text_openat
     mov x2,#193 // O_WRONLY | O_CREAT | O_EXCL
     mov x3,#384 // 0600
