@@ -184,7 +184,7 @@ fn statement(string s, int p) -> int {
 		i = expression(s, i, 1);
 		io.store(1048595, 0);
 		if borrowed_result(result()) {
-			if mutable != 0 || wanted != 0 { io.fail(name, "use let for a read-only reference"); }
+			if mutable != 0 || wanted != 0 { io.fail(name, "use let for a returned reference"); }
 			bind_borrow(s, name, result());
 			if token(s, i) == ";" { i = advance(s, i); }
 			return i;

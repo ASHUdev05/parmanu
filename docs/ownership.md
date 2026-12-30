@@ -31,7 +31,9 @@ Returned views borrow from the receiver or the single eligible input. When ambig
 
 The native compiler supports [free functions](../examples/references.pr) and [read-only methods](../examples/receivers.pr) with non-generic block bodies. Return a matching concrete object parameter or `self` directly, with or without `return`. If more than one source matches, specify `from self` or name the parameter with `from`. Overrides must preserve the source by receiver or parameter position.
 
-Use a named receiver or positional source argument and bind the result directly with `let`. A second view of that binding keeps the original owner borrowed through its own last use. Projected fields, mutable references, checked errors on these functions and more complex return bodies remain planned.
+For an [exclusive view](../examples/exclusive.pr), write `fn edit(inout Counter c) -> &mut Counter { c }` or return `self` from a `mut fn`. An exclusive result requires a matching `inout` parameter or mutable receiver. The native compiler currently requires method and result mutability to match.
+
+Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Projected fields, checked errors on these functions and more complex return bodies remain planned.
 
 ## Destruction and concurrency
 

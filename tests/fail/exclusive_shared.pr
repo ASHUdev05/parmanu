@@ -1,0 +1,16 @@
+package main
+import "std/io"
+
+class Counter(pub int value) {
+	pub mut fn edit() -> &mut Counter { self }
+	pub fn view() -> &Counter { self }
+	pub mut fn step() { self.value += 1 }
+}
+
+fn main() {
+	c := Counter(3)
+	let x = c.edit()
+	let y = x.view()
+	x.step()
+	io.println(y.value)
+}

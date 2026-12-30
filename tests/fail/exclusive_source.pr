@@ -1,0 +1,12 @@
+package main
+import "std/io"
+
+class Counter(pub int value) {
+	pub mut fn edit() -> &mut Counter { self }
+	pub fn view() -> &Counter { self }
+	pub mut fn step() { self.value += 1 }
+}
+
+fn edit(Counter c) -> &mut Counter { c }
+
+fn main() {}

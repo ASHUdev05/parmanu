@@ -1,16 +1,19 @@
 // A borrowed result names a one-based parameter index or -1 for self.
 fn source_index(int f) -> int { 1830000 + (f - 1050000) / 40 }
 
-fn borrowed_result(int t) -> bool { object_type(t - 700) }
+fn borrowed_result(int t) -> bool { object_type(t - 700) || object_type(t - 800) }
 
-fn borrow_signature(string s, int f, int p) -> int {
+fn borrow_signature(string s, int f, int start) -> int {
+	int p = start;
+	int mode = 0;
+	if token(s, p) == "mut" { mode = 1; p = advance(s, p); }
 	let t = kind(s, p);
 	let receiver_type = io.load(owner(f));
 	if !object_type(t) || io.load(record(t) + 5) == 1 || io.load(f + 37) == -1 {
 		io.fail(p, "expected concrete object reference from a non-generic function");
 	}
-	if receiver_type != 0 && (io.load(owner(f) + 1) != 0 || io.load(record(receiver_type) + 5) == 1) {
-		io.fail(p, "reference returns require a read-only concrete method");
+	if receiver_type != 0 && (io.load(owner(f) + 1) != mode || io.load(record(receiver_type) + 5) == 1) {
+		io.fail(p, "method and reference mutability must match");
 	}
 	int i = advance(s, p);
 	string source = "";
@@ -24,16 +27,16 @@ fn borrow_signature(string s, int f, int p) -> int {
 	int selected = 0;
 	if receiver_type == t && (source == "" || source == "self") { selected = -1; }
 	for n < io.load(f + 3) {
-		if io.load(f + 6 + n * 2) == t && (source == "" || token(s, io.load(f + 5 + n * 2)) == source) {
+		if io.load(f + 6 + n * 2) == t + mode * 100 && (source == "" || token(s, io.load(f + 5 + n * 2)) == source) {
 			if selected != 0 { io.fail(p, "ambiguous reference source, specify from"); }
 			selected = n + 1;
 		}
 		n += 1;
 	}
-	if selected == 0 { io.fail(p, "expected matching read-only parameter"); }
+	if selected == 0 { io.fail(p, "expected a source with matching type and mutability"); }
 	if token(s, i) != "{" { io.fail(i, "expected direct reference return block"); }
 	io.store(source_index(f), selected);
-	typed(700 + t, i)
+	typed(700 + mode * 100 + t, i)
 }
 
 fn borrow_body(string s, int f, int body) {
@@ -51,16 +54,21 @@ fn borrow_body(string s, int f, int body) {
 }
 
 fn bind_borrow(string s, int name, int t) {
-	int origin = io.load(1048609);
+	let origin = io.load(1048609);
 	if origin == 0 { io.fail(name, "expected named reference source"); }
-	// Reborrows must outlive the intermediate view without unlocking the owner.
-	if io.load(loan_record(origin)) > 0 { origin = io.load(loan_record(origin)); }
+	// Keep each immediate parent locked until its last child is released.
+	let mode = t / 100 - 7;
 	let v = io.load(1048579);
 	let slot = reserve(1, name);
-	bind(s, name, t - 700, slot, 0);
+	bind(s, name, t % 100, slot, mode);
 	store_slot(slot);
-	io.store(loan_record(v), origin);
-	io.store(origin + 3, io.load(origin + 3) + 100);
+	if mode == 1 {
+		io.store(loan_record(v), -origin);
+		io.store(origin + 3, io.load(origin + 3) + 10);
+	} else {
+		io.store(loan_record(v), origin);
+		io.store(origin + 3, io.load(origin + 3) + 100);
+	}
 	io.store(1048607, io.load(1048607) + 1);
 }
 
@@ -133,7 +141,7 @@ fn finish_loans(string s, int first, int next) {
 		v -= 4;
 		let t = io.load(v + 1);
 		if t == 500 || t == 501 || t >= 1000 && io.load(loan_record(v)) != 0 { pinned = 1; }
-		if pinned == 0 && io.load(loan_record(v)) != 0 && !mentioned(s, next, token(s, io.load(v))) {
+		if pinned == 0 && io.load(loan_record(v)) != 0 && io.load(v + 3) < 10 && !mentioned(s, next, token(s, io.load(v))) {
 			release_view(v);
 		}
 	}

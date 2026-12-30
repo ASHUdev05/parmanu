@@ -160,7 +160,10 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 			let spec = io.load(f + 6 + n * 2);
 			let param = parameter_type(spec);
 			if object_type(param) {
-				if borrowed_result(io.load(f + 2)) && io.load(source_index(f)) == n + 1 { origin = local(s, i); }
+				if borrowed_result(io.load(f + 2)) && io.load(source_index(f)) == n + 1 {
+					if spec / 100 == 1 { origin = local(s, expect(s, i, "&")); }
+					else { origin = local(s, i); }
+				}
 				i = object_arg(s, i, spec);
 			} else if param == 90 {
 				if spec / 100 == 1 { io.fail(i, "specify type for inout argument"); }
