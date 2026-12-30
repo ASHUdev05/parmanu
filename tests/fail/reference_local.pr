@@ -1,0 +1,10 @@
+package main
+import "std/io"
+
+class User(pub int age) {
+	pub mut fn birthday() { self.age += 1 }
+}
+
+fn view(User u) -> &User { let x = User(3) return x }
+
+fn main() {}

@@ -92,7 +92,8 @@ fn signature(string s, int start) -> int {
 	i = advance(s, i);
 	if token(s, i) == "->" {
 		i = advance(s, i);
-		i = parse_type(s, i);
+		if token(s, i) == "&" { i = borrow_signature(s, f, advance(s, i)); }
+		else { i = parse_type(s, i); }
 		if record_result(result()) && io.load(record(result() % 100) + 5) == 1 { io.fail(i, "cannot return an interface by value"); }
 		io.store(f + 2, result());
 	}

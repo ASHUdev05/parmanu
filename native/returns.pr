@@ -62,6 +62,7 @@ fn own_fallback(int t, int p) {
 
 fn move_owned(string s, int p) -> int {
 	let v = receiver(s, p);
+	if io.load(loan_record(v)) != 0 { io.fail(p, "cannot move a reference"); }
 	if io.load(v + 2) >= 0 || io.load(v + 3) >= 10 || io.load(1048592) != 1 || io.load(1048598) != 0 {
 		io.fail(p, "cannot move a borrow or conditional value");
 	}

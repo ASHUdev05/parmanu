@@ -183,6 +183,12 @@ fn statement(string s, int p) -> int {
 		io.store(1048595, i);
 		i = expression(s, i, 1);
 		io.store(1048595, 0);
+		if borrowed_result(result()) {
+			if mutable != 0 || wanted != 0 { io.fail(name, "use let for a read-only reference"); }
+			bind_borrow(s, name, result());
+			if token(s, i) == ";" { i = advance(s, i); }
+			return i;
+		}
 		if is_list(result()) {
 			if wanted != 0 { check(p, result(), wanted); }
 			bind(s, name, result(), io.load(1048596), mutable);
@@ -264,7 +270,8 @@ fn compile_function(string s, int f) {
 	word32(0);
 	save_destination(f);
 	let body = io.load(f + 1);
-	if io.load(m) != 0 && f == io.load(record(io.load(m)) + 7) { init_body(s, f); }
+	if borrowed_result(io.load(f + 2)) { borrow_body(s, f, body); }
+	else if io.load(m) != 0 && f == io.load(record(io.load(m)) + 7) { init_body(s, f); }
 	else if token(s, body) == "=>" {
 		let after = expression(s, advance(s, body), 1);
 		check(body, result(), io.load(f + 2));

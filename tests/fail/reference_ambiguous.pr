@@ -1,0 +1,10 @@
+package main
+import "std/io"
+
+class User(pub int age) {
+	pub mut fn birthday() { self.age += 1 }
+}
+
+fn first(User a, User b) -> &User { a }
+
+fn main() {}

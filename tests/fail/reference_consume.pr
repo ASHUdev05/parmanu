@@ -1,0 +1,15 @@
+package main
+import "std/io"
+
+class User(pub int age) {
+	pub mut fn birthday() { self.age += 1 }
+}
+
+fn view(User u) -> &User { return u }
+fn consume(take User u) {}
+
+fn main() {
+	a := User(20)
+	let x = view(a)
+	consume(move x)
+}

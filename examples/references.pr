@@ -1,0 +1,21 @@
+package main
+import "std/io"
+
+class User(pub int age) {
+	pub mut fn birthday() { self.age += 1 }
+}
+
+fn first(User a, User b) -> &User from a { a }
+fn view(User u) -> &User { return u }
+
+fn main() {
+	a := User(20)
+	b := User(30)
+	let x = first(a, b)
+	b.birthday()
+	let y = view(x)
+	io.println(y.age)
+	a.birthday()
+	io.println(a.age)
+	io.println(b.age)
+}

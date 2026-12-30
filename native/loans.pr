@@ -1,3 +1,61 @@
+// Each borrowed result carries a one-based parameter index in the function table extension.
+fn source_index(int f) -> int { 1830000 + (f - 1050000) / 40 }
+
+fn borrowed_result(int t) -> bool { object_type(t - 700) }
+
+fn borrow_signature(string s, int f, int p) -> int {
+	let t = kind(s, p);
+	if !object_type(t) || io.load(record(t) + 5) == 1 || io.load(owner(f)) != 0 || io.load(f + 37) == -1 {
+		io.fail(p, "expected concrete object reference from a free function");
+	}
+	int i = advance(s, p);
+	string source = "";
+	if token(s, i) == "from" {
+		i = advance(s, i);
+		identifier(s, i);
+		source = token(s, i);
+		i = advance(s, i);
+	}
+	int n = 0;
+	int selected = 0;
+	for n < io.load(f + 3) {
+		if io.load(f + 6 + n * 2) == t && (source == "" || token(s, io.load(f + 5 + n * 2)) == source) {
+			if selected != 0 { io.fail(p, "ambiguous reference source, specify from"); }
+			selected = n + 1;
+		}
+		n += 1;
+	}
+	if selected == 0 { io.fail(p, "expected matching read-only parameter"); }
+	if token(s, i) != "{" { io.fail(i, "expected direct reference return block"); }
+	io.store(source_index(f), selected);
+	typed(700 + t, i)
+}
+
+fn borrow_body(string s, int f, int body) {
+	int i = advance(s, body);
+	if token(s, i) == "return" { i = advance(s, i); }
+	let v = local(s, i);
+	if v != 1100100 + (io.load(source_index(f)) - 1) * 4 { io.fail(i, "return the declared reference source directly"); }
+	load_slot(io.load(v + 2));
+	i = advance(s, i);
+	if token(s, i) == ";" { i = advance(s, i); }
+	expect(s, i, "}");
+}
+
+fn bind_borrow(string s, int name, int t) {
+	int origin = io.load(1048609);
+	if origin == 0 || origin == 1101800 { io.fail(name, "expected named local reference source"); }
+	// Reborrows must outlive the intermediate view without unlocking the owner.
+	if io.load(loan_record(origin)) > 0 { origin = io.load(loan_record(origin)); }
+	let v = io.load(1048579);
+	let slot = reserve(1, name);
+	bind(s, name, t - 700, slot, 0);
+	store_slot(slot);
+	io.store(loan_record(v), origin);
+	io.store(origin + 3, io.load(origin + 3) + 100);
+	io.store(1048607, io.load(1048607) + 1);
+}
+
 // Local scalar references reuse the owner's stack slot. This avoids
 // materializing a pointer until a caller actually passes it to inout.
 fn scalar_ref(string s, int p, int name) -> int {

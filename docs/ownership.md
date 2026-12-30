@@ -29,6 +29,8 @@ if let user = found { user.display() }
 
 Returned views borrow from the receiver or the single eligible input. When ambiguous, declare the source, as in `fn choose(User a, User b) -> &User from a`. Verify that every returned borrow originates there. Reject escaping locals, temporary owners, and unsupported lifetime relationships. A collection of views carries the same restrictions.
 
+The [native example](../examples/references.pr) demonstrates the current subset. A non-generic free function with a block body can return a single matching read-only concrete object parameter directly, with or without `return`. Use `from` when multiple parameters match. Pass the source positionally by name and bind the result directly with `let`. A second view of that binding keeps the original owner borrowed through its own last use. Receiver returns, projected fields, mutable references, checked errors on these functions and more complex return bodies remain planned.
+
 ## Destruction and concurrency
 
 Destroy initialized owners exactly once in reverse creation order on normal and checked-error exits. Moved-out storage is skipped. Destroy derived state before base state. Use `defer` for scope-exit work and `errdefer` for checked-error exits. Register cleanup in execution order and run it in reverse, interleaved with owner destruction. Panic termination does not guarantee cleanup.

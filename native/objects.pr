@@ -226,6 +226,7 @@ fn object_arg(string s, int start, int spec) -> int {
 	let v = receiver(s, p);
 	if !conforms(s, io.load(v + 1), spec % 100) { io.fail(p, "object type mismatch"); }
 	if spec / 100 == 2 {
+		if io.load(loan_record(v)) != 0 { io.fail(p, "cannot move a reference"); }
 		if io.load(v + 2) >= 0 || io.load(v + 3) >= 10 || io.load(1048592) != 1 { io.fail(p, "cannot move borrowed or conditional value"); }
 		io.store(v + 3, -1);
 	} else { lend(v, spec / 100, p); }

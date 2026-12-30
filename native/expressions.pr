@@ -139,6 +139,7 @@ fn invoke(string s, int p) -> int {
 }
 
 fn call_target(string s, int p, int target, int start, int mark, int extra) -> int {
+	int origin = 0;
 	int f = target;
 	int i = start;
 	if f == 0 { io.fail(p, "unknown function"); }
@@ -159,6 +160,7 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 			let spec = io.load(f + 6 + n * 2);
 			let param = parameter_type(spec);
 			if object_type(param) {
+				if borrowed_result(io.load(f + 2)) && io.load(source_index(f)) == n + 1 { origin = local(s, i); }
 				i = object_arg(s, i, spec);
 			} else if param == 90 {
 				if spec / 100 == 1 { io.fail(i, "specify type for inout argument"); }
@@ -182,6 +184,10 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 	if extra == 1 { dispatch(s, f); }
 	else { fixup(f); }
 	discard(parameter_words(f) + extra);
+	if borrowed_result(io.load(f + 2)) {
+		if io.load(1048595) != p || origin == 0 { io.fail(p, "bind the returned reference directly using positional arguments"); }
+		io.store(1048609, origin);
+	}
 	i = expect(s, i, ")");
 	if throws_type(f) != 0 { return checked_call(s, i, f); }
 	typed(io.load(f + 2), i)
