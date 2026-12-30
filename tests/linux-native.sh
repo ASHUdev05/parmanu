@@ -18,6 +18,24 @@ run ./second build compiler.pr -o third
 cmp parmanu second
 cmp second third
 echo 'Native Linux fixed point verified'
+mkdir project
+(
+    cd project
+    for name in '../bad' 'a//b' 'a..b' 'bad name' 'org/vendor/lib' 'bad@tag'; do
+        if run ../third init "$name" 2>error; then exit 1; fi
+        test ! -e parmanu.mod
+    done
+    run ../third init github.com/example/संगणना
+    printf 'module github.com/example/संगणना\n\nparmanu 0.1.0\n' > expected
+    if run ../third init example.org/other 2>error; then exit 1; fi
+    cmp expected parmanu.mod
+    test ! -x parmanu.mod
+    mkdir lib
+    printf 'package lib\npub fn answer() -> int { 42 }\n' > lib/value.pr
+    printf 'package main\nimport "github.com/example/संगणना/lib"\nfn main() { assert(lib.answer() == 42) }\n' > main.pr
+    run ../third check .
+)
+echo 'Native module creation, Unicode imports and overwrite protection passed'
 printf 'fn main() {\n  let x=1\n}\n' > 'needs formatting.pr'
 printf 'fn main() {\n\tlet x = 1\n}\n' > expected
 if run ./third fmt 'needs formatting.pr' --check > output 2>error; then exit 1; fi

@@ -55,6 +55,38 @@ fn register_package(string path, int p) -> int {
 	id
 }
 
+// Validate the entire argument before flush creates the manifest exclusively.
+fn init_module() {
+	let path = io.read()
+	let n = byte_length(path)
+	if validate_source(path) != 0 { io.fail(0, "invalid module name") }
+	register_package(path, 0)
+	int i = 0
+	bool separator = true
+	for i < n {
+		let c = text.byte(path, i)
+		if c == 46 || c == 47 {
+			if separator { io.fail(i, "empty module name component") }
+			separator = true
+		} else {
+			if c != 45 && !word_part(path, i) { io.fail(i, "invalid module name") }
+			separator = false
+		}
+		i += width(c)
+	}
+	if separator { io.fail(n, "empty module name component") }
+
+	ascii(0, "module ")
+	ascii(7, path)
+	let end = 7 + n
+	io.store(end, 10)
+	io.store(end + 1, 10)
+	let version = "parmanu 0.1.0"
+	ascii(end + 2, version)
+	io.store(end + 2 + byte_length(version), 10)
+	io.flush(end + 3 + byte_length(version))
+}
+
 fn read_module() {
 	directory_request(1)
 	int kind = directory_request(2)

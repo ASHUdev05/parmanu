@@ -40,6 +40,9 @@ pass it to the emulator separately.
 
 ## Building one directory
 
+In a new project directory, run `parmanu init github.com/owner/project` to
+create `parmanu.mod`. This command refuses to overwrite an existing manifest.
+
 Inside a directory of `package main` files, run `parmanu check .` and
 `parmanu build . -o app.exe`. Use `parmanu test . -o tests.exe` to build
 a test executable. Each command reads the immediate regular `.pr` files

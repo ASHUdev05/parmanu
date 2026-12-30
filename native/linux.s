@@ -136,6 +136,34 @@ command:
     mov eax, 3
     ret
 command_file:
+    cmp byte ptr [rsi], 105
+    jne format_command
+    cmp rcx, 3
+    jne usage
+    lea rdi, [rip+init_word]
+    call word_is
+    lea rax, [rip+manifest_name]
+    mov [r15+0x600480], rax
+    mov byte ptr [r15+0x600490], 6  # Fresh non-executable output.
+    mov rsi, [r9+24]
+    xor eax, eax
+module_argument:
+    mov dl, [rsi+rax]
+    test dl, dl
+    jz module_ready
+    cmp eax, 255
+    jae usage
+    mov [r15+rax+0x760000], dl
+    inc eax
+    jmp module_argument
+module_ready:
+    shl rax, 32
+    or rax, 0x760000
+    mov [r15+0x6004b0], rax
+    mov eax, 16
+    ret
+manifest_name: .asciz "parmanu.mod"
+format_command:
     cmp byte ptr [rsi], 102
     jne check_command
     lea rdi, [rip+fmt_word]

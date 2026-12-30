@@ -15,13 +15,6 @@ function Get-ParmanuDigest([string]$Root) {
     finally { $sha.Dispose() }
 }
 
-function Initialize-ParmanuProject([string]$Root, [string]$Name) {
-    if ($Name -cnotmatch '^[\p{L}\p{N}_-]+(?:[./][\p{L}\p{N}_-]+)*$') { throw 'Expected a module path' }
-    $path = Join-Path $Root 'parmanu.mod'
-    if (Test-Path -LiteralPath $path) { throw "$path already exists" }
-    [IO.File]::WriteAllLines($path,@("module $Name",'','parmanu 0.1.0'))
-}
-
 function Add-ParmanuDependency([string]$Root, [string]$Spec, [string]$LocalRepo) {
     [void](Get-ParmanuManifest $Root)
     if ($Spec -cnotmatch '^([A-Za-z0-9_.-]+(?:/[\p{L}\p{N}_-]+)+)@([A-Za-z0-9][A-Za-z0-9._-]*)$') {

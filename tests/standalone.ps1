@@ -57,6 +57,27 @@ try {
     [void][IO.Directory]::CreateDirectory($fixture)
     Push-Location $fixture
     try {
+        $project = [IO.Directory]::CreateDirectory("$fixture/project").FullName
+        Push-Location $project
+        try {
+            foreach ($name in '../bad','a//b','a..b','"bad name"','org/vendor/lib','bad@tag') {
+                $bad = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList "init $name" -RedirectStandardError "$project/error.txt" -WindowStyle Hidden -Wait -PassThru
+                if (!$bad.ExitCode -or (Test-Path parmanu.mod)) { throw "Accepted module $name" }
+            }
+            & "$dir/parmanu.exe" init github.com/example/संगणना
+            if ($LASTEXITCODE) { throw 'Native init failed' }
+            $duplicate = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'init example.org/other' -RedirectStandardError "$project/error.txt" -WindowStyle Hidden -Wait -PassThru
+            if (!$duplicate.ExitCode -or [IO.File]::ReadAllText("$project/parmanu.mod") -cne "module github.com/example/संगणना`n`nparmanu 0.1.0`n") {
+                throw 'Unexpected or overwritten manifest'
+            }
+            [void][IO.Directory]::CreateDirectory("$project/lib")
+            [IO.File]::WriteAllText("$project/lib/value.pr", "package lib`npub fn answer() -> int { 42 }")
+            [IO.File]::WriteAllText("$project/main.pr", 'package main
+import "github.com/example/संगणना/lib"
+fn main() { assert(lib.answer() == 42) }')
+            & "$dir/parmanu.exe" check .
+            if ($LASTEXITCODE) { throw 'New module import failed' }
+        } finally { Pop-Location }
         $source = "fn main() {`n  let x=1`n}`n"
         [IO.File]::WriteAllText("$fixture/input.pr", $source)
         $stdout = & "$dir/parmanu.exe" fmt input.pr -o '新 copy.pr'

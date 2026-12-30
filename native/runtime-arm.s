@@ -102,6 +102,31 @@ command:
     b command_done
 command_file:
     ldrb w6,[x4]
+    cmp w6,#105
+    b.ne format_command
+    cmp x3,#3
+    b.ne usage
+    adr x5,init_word
+    bl match_word
+    adr x22,manifest_name
+    mov x26,#6 // Fresh non-executable output.
+    ldr x4,[x24,#24]
+    mov x5,#0x760000
+    mov x6,#0
+module_argument:
+    ldrb w7,[x4,x6]
+    cbz w7,module_ready
+    cmp x6,#255
+    b.hs usage
+    strb w7,[x5,x6]
+    add x6,x6,#1
+    b module_argument
+module_ready:
+    orr x5,x5,x6,lsl #32
+    str x5,[x14,#0x4b0]
+    mov x0,#16
+    b command_done
+format_command:
     cmp w6,#102
     b.ne check_command
     adr x5,fmt_word
@@ -925,6 +950,8 @@ build_word: .asciz "build"
 check_word: .asciz "check"
 run_word: .asciz "run"
 run_error: .ascii "cannot run program\n"
+manifest_name: .asciz "parmanu.mod"
+init_word: .asciz "init"
 fmt_word: .asciz "fmt"
 check_flag: .asciz "--check"
 write_flag: .asciz "-w"

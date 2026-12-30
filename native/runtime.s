@@ -923,6 +923,19 @@ args_end:
     mov eax, 3
     jmp command_end
 command_file:
+    cmp word ptr [rdx], 105
+    jne format_command
+    cmp ecx, 3
+    jne usage
+    lea r8, [rip+init_word]
+    call word_is
+    lea rax, [rip+manifest_name]
+    mov [r15+0x600480], rax
+    mov byte ptr [r15+0x600490], 16
+    mov r8, [r15+0x600510]
+    jmp encode_argument
+manifest_name: .short 112,97,114,109,97,110,117,46,109,111,100,0
+format_command:
     cmp word ptr [rdx], 102
     jne check_command
     lea r8, [rip+fmt_word]
@@ -1213,6 +1226,7 @@ walk_name:
     inc ecx
     test ax, ax
     jnz walk_name
+encode_argument:
     lea rax, [r15+0x760000]
     mov [rsp+32], rax
     mov qword ptr [rsp+40], 16384
@@ -1228,6 +1242,9 @@ walk_name:
     shl rax, 32
     or rax, 0x760000
     mov [r15+0x6004b0], rax
+    mov eax, 16
+    cmp byte ptr [r15+0x600490], 16
+    je command_end
     mov r9, [rsp+64]
     mov eax, 1
     test dword ptr [r9+16], 16
@@ -1447,7 +1464,9 @@ open_destination:
     xor r8d, r8d
     xor r9d, r9d
     mov qword ptr [rsp+32], 2
-    # Formatter and ELF output paths must always be fresh.
+    # Manifests, formatter and ELF output paths must always be fresh.
+    cmp byte ptr [r15+0x600490], 16
+    je fresh_destination
     cmp byte ptr [r15+0x600490], 6
     je fresh_destination
     cmp qword ptr [r15+0x1000118], 108
@@ -1514,6 +1533,7 @@ file_error:
 check_word: .asciz "check"
 run_word: .asciz "run"
 run_error: .ascii "cannot run program\n"
+init_word: .asciz "init"
 fmt_word: .asciz "fmt"
 check_flag: .asciz "--check"
 write_flag: .asciz "-w"

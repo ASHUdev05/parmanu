@@ -137,7 +137,18 @@ module or import path and 1,024 local import declarations.
 
 ### Modules and dependencies
 
-Use `.\parmanu.ps1 init github.com/owner/project` in the project root and `.\parmanu.ps1 run .` to build a directory. Install a dependency explicitly with `.\parmanu.ps1 get github.com/owner/library@v1.0.0`. An optional final argument supplies a local Git repository. Git is used during installation only. Install transitive modules explicitly for now.
+From a new project directory, run `parmanu init github.com/owner/project`.
+The standalone compiler creates a UTF-8 `parmanu.mod` with the module path
+and `parmanu 0.1.0`. It refuses to replace an existing file. No network
+access or Git installation is required. The wrapper's `init` command calls
+the same compiler command.
+
+Use up to 255 UTF-8 bytes. Separate nonempty name components with dots
+or slashes. Components accept Unicode identifier continuation characters
+and hyphens. The directory names `vendor` and `.git` are reserved.
+After adding a main package, run `parmanu run .`.
+
+Install a dependency explicitly with `.\parmanu.ps1 get github.com/owner/library@v1.0.0`. An optional final argument supplies a local Git repository. Git is used during installation only. Install transitive modules explicitly for now.
 
 The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. The wrapper verifies vendored contents offline. It qualifies module symbols using a token pass. Qualified imports inside interpolated strings, complex shadowing and all Unicode identifiers in package names are not fully supported.
 
@@ -191,6 +202,6 @@ require (
 )
 ```
 
-The planned CLI uses `parmanu init github.com/nyad/shop` and `parmanu get github.com/example/http@v1.2.0`. Resolve tags or commit revisions directly through Git. Support private repositories using the user's Git configuration, self-hosted remotes, and local paths. No mandatory registry or proxy.
+The planned native installer uses `parmanu get github.com/example/http@v1.2.0`. Resolve tags or commit revisions directly through Git. Support private repositories using the user's Git configuration, self-hosted remotes, and local paths. No mandatory registry or proxy.
 
 Commit `parmanu.sum` alongside the manifest. Record the resolved transitive graph, full commit IDs, and source checksums. Ordinary locked builds verify pinned content and reject mismatches. Only explicit dependency operations change selected revisions. Cached or vendored sources enable offline builds. A first download still requires trust in the chosen repository. Version conflict resolution and the exact lockfile encoding need a specification before the package manager milestone.
