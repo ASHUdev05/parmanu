@@ -316,7 +316,7 @@ fn compile_source(int command) {
 		else { i = signature(s, i); }
 	}
 	let entry = lookup(s, "main");
-	io.store(528, 233);
+	init_entry();
 	if command == 5 { test_harness(s); }
 	else if entry == 0 || io.load(entry + 37) != 0 || io.load(entry + 2) != 0 || io.load(entry + 3) != 0 {
 		io.fail(0, "expected fn main()");

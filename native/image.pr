@@ -13,7 +13,7 @@ fn put(int at, int value, int width) {
 	}
 }
 
-fn emit(int value) {
+fn raw_byte(int value) {
 	let at = pos();
 	if at >= 1046528 { io.fail(0, "image exceeds bootstrap capacity"); }
 	io.store(at, value);
@@ -21,6 +21,7 @@ fn emit(int value) {
 }
 
 fn word32(int value) {
+	if pos() > 1046524 { io.fail(0, "image exceeds bootstrap capacity"); }
 	put(pos(), value, 4);
 	io.store(1048576, pos() + 4);
 }
@@ -30,23 +31,12 @@ fn nibble(int c) -> int {
 	c - 48
 }
 
-fn machine(string hex) {
+fn raw_code(string hex) {
 	int i = 0;
 	for text.byte(hex, i) >= 0 {
-		emit(nibble(text.byte(hex, i)) * 16 + nibble(text.byte(hex, i + 1)));
+		raw_byte(nibble(text.byte(hex, i)) * 16 + nibble(text.byte(hex, i + 1)));
 		i += 2;
 	}
-}
-
-fn relative(int at, int target) {
-	put(at, target - at - 4, 4);
-}
-
-fn branch(string opcode) -> int {
-	machine(opcode);
-	let at = pos();
-	word32(0);
-	at
 }
 
 fn link(int at) { relative(at, pos()); }

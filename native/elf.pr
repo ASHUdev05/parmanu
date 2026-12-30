@@ -1,4 +1,7 @@
-fn print_version() { io.println("Parmanu 0.1.0-dev (linux-x64)"); }
+fn print_version() {
+	if elf_arch() == 183 { io.println("Parmanu 0.1.0-dev (linux-arm64)"); }
+	else { io.println("Parmanu 0.1.0-dev (linux-x64)"); }
+}
 
 // ELF64 program headers. Text includes the headers and the runtime at offset 512.
 // The second load segment reserves zero-filled scratch space without file bytes.
@@ -9,7 +12,8 @@ fn segment(int at, int kind_id, int flags, int base, int size, int memory) {
 	put(at + 24, base, 8);
 	put(at + 32, size, 8);
 	put(at + 40, memory, 8);
-	put(at + 48, 4096, 8);
+	if elf_arch() == 183 { put(at + 48, 65536, 8); }
+	else { put(at + 48, 4096, 8); }
 }
 
 fn finish_image() {
@@ -19,7 +23,7 @@ fn finish_image() {
 	put(5, 1, 1);
 	put(6, 1, 1);
 	put(16, 2, 2);
-	put(18, 62, 2);
+	put(18, elf_arch(), 2);
 	put(20, 1, 4);
 	put(24, 4194816, 8);
 	put(32, 64, 8);
@@ -27,7 +31,13 @@ fn finish_image() {
 	put(54, 56, 2);
 	put(56, 3, 2);
 	segment(64, 1, 5, 4194304, pos(), pos());
-	segment(120, 1, 6, 6287360, 0, 22020096);
+	if elf_arch() == 183 {
+		put(56, 4, 2);
+		segment(120, 1, 6, 6291456, 0, 19922944);
+		// Keep an unmapped gap between scratch storage and the ARM value stack.
+		segment(232, 1, 6, 31457280, 0, 8388608);
+	}
+	else { segment(120, 1, 6, 6287360, 0, 22020096); }
 	// PT_GNU_STACK requests a non-executable stack.
 	segment(176, 1685382481, 6, 0, 0, 0);
 	io.flush(pos());

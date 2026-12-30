@@ -143,7 +143,7 @@ fn try_block(string s, int p) -> int {
 		if remaining / bit % 2 == 0 { io.fail(i, "unreachable catch"); }
 		remaining -= bit;
 		machine("4983FA");
-		emit(t);
+		operand8(t);
 		let next = branch("0F85");
 		i = catch_body(s, advance(s, i), t);
 		if io.load(1048583) == 0 { returned = 0; }

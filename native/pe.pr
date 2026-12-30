@@ -10,6 +10,7 @@ fn api(int base, int index, string name) {
 // Position-independent Windows x64 image, separate executable and writable sections.
 // The writable section includes zero-filled input, work and output buffers.
 fn finish_image() {
+	if elf_arch() != 62 { io.fail(0, "PE runtime requires x64"); }
 	let data = (pos() + 511) / 512 * 512;
 	ascii(0, "MZ");
 	put(60, 64, 4);

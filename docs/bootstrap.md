@@ -30,6 +30,14 @@ cmp parmanu next
 
 The Linux compiler creates a new executable and refuses existing output paths. It writes static ELF64 images with separate read-execute and read-write segments and a non-executable stack. The runtime uses Linux system calls directly. Regenerate both embedded runtime files with `.\native\assemble.ps1` after changing either assembly source.
 
+## Linux ARM64
+
+Run `.\tools\linux-native.ps1 -Arch arm64` on Windows x64 to generate the initial Linux AArch64 compiler. Test from the checkout root on Linux ARM64 using `sh tests/linux-native.sh arm64`, or on Linux x64 using `QEMU=qemu-aarch64 sh tests/linux-native.sh arm64` with QEMU on PATH. On the target, copy `parmanu` and `compiler.pr` from `target/linux-arm64` and use the same self-rebuild commands as Linux x64. The compiler emits static ARM64 ELF programs. Validation to date uses QEMU.
+
+The [ARM64 emitter](../native/arm64.pr) maps shared operations identified by their x64 byte sequences to [AArch64 templates](../native/templates-arm.s). Each template line contains one or more four-byte instructions and ends with its key. Literal data is aligned before resuming instruction emission. The [runtime](../native/runtime-arm.s) uses Linux system calls and a dedicated eight MiB value stack. The stack uses register X28, separate from the kernel-provided stack. X29 addresses the current frame.
+
+After editing either ARM assembly file, run `.\native\assemble-arm.ps1` with the Rust `aarch64-unknown-linux-musl` target installed. Commit both assembly sources and their matching generated Parmanu fragments. Assembly is a maintainer step only.
+
 ## Recover from source
 
 `.\parmanu.ps1 bootstrap -FromRust` uses stable Rust with Cargo on Windows x64. It can use an existing local installation in the workspace. The recovery path is independent of the bundled executable. The [Rust translator](../src/main.rs) handles only the trusted [recovery frontend](../bootstrap/compiler.pr). That frontend translates the combined current compiler to Rust. Rust builds a cross compiler which then produces the first native compiler. Keep the recovery frontend compatible with syntax used by the compiler itself.

@@ -288,7 +288,7 @@ fn dispatch(string s, int f) {
 			if io.load(record(t) + 5) == 0 && conforms(s, t, target) {
 				let implementation = method(s, t, token(s, io.load(f)));
 				machine("488338");
-				emit(t);
+				operand8(t);
 				let skip_call = branch("0F85");
 				fixup(implementation);
 				io.store(1120000 + count, branch("E9"));

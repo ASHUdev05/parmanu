@@ -1,0 +1,34 @@
+// ARM instructions are aligned even when a branch skips inline UTF-8 data.
+fn align_code() {
+	for pos() % 4 != 0 { raw_byte(0); }
+}
+
+fn literal_base() -> int { 4194304 }
+fn elf_arch() -> int { 183 }
+fn init_entry() { put(528, 0, 4); }
+
+fn emit(int value) {
+	if value == 80 { machine("50"); }
+	else if value == 82 { machine("52"); }
+	else if value == 184 { machine("B8"); }
+	else if value == 186 { machine("BA"); }
+	else if value == 195 { machine("C3"); }
+	else { io.fail(0, "unsupported ARM64 operation"); }
+}
+
+fn operand8(int value) { word32(value); }
+
+// The common emitter treats a fixup as one byte past the branch start.
+// The largest possible image fits within the 26-bit branch displacement.
+fn relative(int at, int target) {
+	let delta = target - (at - 1);
+	if delta % 4 != 0 { io.fail(0, "unaligned ARM64 branch"); }
+	put(at - 1, 335544320 + (delta / 4 + 67108864) % 67108864, 4);
+}
+
+fn branch(string opcode) -> int {
+	if opcode != "E9" { machine(opcode); }
+	let at = pos();
+	word32(0);
+	at + 1
+}

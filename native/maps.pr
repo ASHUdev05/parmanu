@@ -42,7 +42,7 @@ fn find_key(int slot, int key, int key_type, int step, int index, int p) -> int 
 	let found = branch("0F85");
 	machine("488385");
 	word32(index);
-	emit(step);
+	operand8(step);
 	relative(branch("E9"), top);
 	link(found);
 	absent

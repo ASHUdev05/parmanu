@@ -1,0 +1,2 @@
+package main
+fn main() { let value = 4611686018427387904 * 2 }

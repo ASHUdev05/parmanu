@@ -113,16 +113,16 @@ fn character(string s, int p) -> int {
 }
 
 fn encode(int c) -> int {
-	if c < 128 { emit(c); return 0; }
-	if c < 2048 { emit(192 + c / 64); }
+	if c < 128 { raw_byte(c); return 0; }
+	if c < 2048 { raw_byte(192 + c / 64); }
 	else {
-		if c < 65536 { emit(224 + c / 4096); }
+		if c < 65536 { raw_byte(224 + c / 4096); }
 		else {
-			emit(240 + c / 262144);
-			emit(128 + c / 4096 % 64);
+			raw_byte(240 + c / 262144);
+			raw_byte(128 + c / 4096 % 64);
 		}
-		emit(128 + c / 64 % 64);
+		raw_byte(128 + c / 64 % 64);
 	}
-	emit(128 + c % 64);
+	raw_byte(128 + c % 64);
 	0
 }

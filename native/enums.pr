@@ -118,7 +118,7 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 			handled += 1;
 			load_slot(tag);
 			machine("4883F8");
-			emit(k);
+			operand8(k);
 			miss = branch("0F85");
 			i = advance(s, i);
 			if payload != 0 {

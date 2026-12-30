@@ -1,0 +1,567 @@
+// Linux AArch64. x28 is an eight-byte slot stack separate from the system SP.
+// x19..x27 hold runtime state. User code uses x0..x14, x28 and x29.
+.text
+.macro done
+    ldr x14,[x28],#8
+    br x14
+.endm
+    b startup
+.org 8
+    b print_char
+.org 16
+main_slot:
+    nop
+.org 24
+    b append_item
+.org 32
+    b read_input
+.org 40
+    b free_list
+.org 48
+    b byte_at
+.org 56
+    b command
+.org 64
+    b slice
+.org 72
+    b stderr_on
+.org 80
+    b equal
+.org 88
+    b stderr_off
+.org 96
+    b load
+.org 104
+    b print_double
+.org 112
+    b store
+.org 128
+    b flush
+.org 144
+    b print_text
+.org 160
+    b print_int
+.org 176
+    b print_bool
+.org 192
+    b newline
+.org 208
+    b fail
+.org 224
+    b trap
+.org 232
+    b next_char
+startup:
+    mov x19,#0
+    mov x20,#1
+    mov x22,#0
+    mov x23,#0
+    mov x24,sp
+    mov x25,#0x800000
+    mov x27,#0x610000
+    mov x28,#0x2600000
+    adr x14,success
+    str x14,[x28,#-8]!
+    b main_slot
+success:
+    mov x0,#0
+    b terminate
+exit_error:
+    mov x0,#1
+terminate:
+    mov x8,#93
+    svc #0
+    brk #0
+command:
+    ldr x3,[x24]
+    mov x0,#0
+    cmp x3,#1
+    b.eq command_done
+    ldr x4,[x24,#16]
+    cmp x3,#2
+    b.ne command_file
+    adr x5,version_word
+    bl match_word
+    mov x0,#3
+    b command_done
+command_file:
+    mov x26,#2
+    cmp x3,#3
+    b.ne command_build
+    adr x5,check_word
+    bl match_word
+    b open_input
+command_build:
+    cmp x3,#5
+    b.ne usage
+    mov x26,#1
+    adr x5,build_word
+    ldrb w6,[x4]
+    cmp w6,#116
+    b.ne command_output
+    mov x26,#5
+    adr x5,test_word
+command_output:
+    bl match_word
+    ldr x4,[x24,#32]
+    adr x5,output_word
+    bl match_word
+    ldr x22,[x24,#40]
+open_input:
+    mov x0,#-100
+    ldr x1,[x24,#24]
+    mov x2,#0
+    mov x8,#56
+    svc #0
+    tbnz x0,#63,file_error
+    mov x19,x0
+    mov x0,x26
+command_done:
+    done
+match_word:
+    ldrb w6,[x4],#1
+    ldrb w7,[x5],#1
+    cmp w6,w7
+    b.ne usage
+    cbnz w6,match_word
+    ret
+usage:
+    mov x0,#4
+    done
+read_input:
+    cbnz x23,read_done
+read_loop:
+    mov x0,x19
+    add x1,x27,x23
+    mov x2,#0x100000
+    subs x2,x2,x23
+    b.eq trap
+    mov x8,#63
+    svc #0
+    cmn x0,#4
+    b.eq read_loop
+    tbnz x0,#63,file_error
+    add x23,x23,x0
+    cbnz x0,read_loop
+read_done:
+    orr x0,x27,x23,lsl #32
+    done
+load:
+    ldr x1,[x28,#8]
+    lsr x2,x1,#21
+    cbnz x2,trap
+    ldr x0,[x25,x1,lsl #3]
+    done
+store:
+    ldr x1,[x28,#16]
+    lsr x2,x1,#21
+    cbnz x2,trap
+    ldr x0,[x28,#8]
+    str x0,[x25,x1,lsl #3]
+    done
+flush:
+    cbz x22,pack
+    mov x0,#-100
+    mov x1,x22
+    mov x2,#193
+    mov x3,#493
+    mov x8,#56
+    svc #0
+    tbnz x0,#63,file_error
+    mov x20,x0
+pack:
+    ldr x2,[x28,#8]
+    mov x1,#0x1800000
+    cmp x2,#0x100000
+    b.hi trap
+    mov x3,x2
+pack_loop:
+    cbz x3,write
+    sub x3,x3,#1
+    ldr x4,[x25,x3,lsl #3]
+    strb w4,[x1,x3]
+    b pack_loop
+byte_at:
+    ldr x1,[x28,#16]
+    ldr x2,[x28,#8]
+    cmp x2,x1,lsr #32
+    b.hs absent
+    mov w1,w1
+    ldrb w0,[x1,x2]
+    done
+absent:
+    mov x0,#-1
+    done
+slice:
+    ldr x1,[x28,#24]
+    ldr x2,[x28,#16]
+    ldr x3,[x28,#8]
+    lsr x4,x1,#32
+    mov w1,w1
+    cmp x3,x4
+    b.hi trap
+    cmp x2,x3
+    b.hi trap
+    b.eq slice_end
+    ldrb w5,[x1,x2]
+    and w5,w5,#192
+    cmp w5,#128
+    b.eq trap
+slice_end:
+    cmp x3,x4
+    b.eq slice_ok
+    ldrb w5,[x1,x3]
+    and w5,w5,#192
+    cmp w5,#128
+    b.eq trap
+slice_ok:
+    sub x3,x3,x2
+    add x0,x1,x2
+    orr x0,x0,x3,lsl #32
+    done
+equal:
+    ldr x1,[x28,#16]
+    ldr x2,[x28,#8]
+    lsr x3,x1,#32
+    mov x0,#0
+    cmp x3,x2,lsr #32
+    b.ne unequal
+    mov w1,w1
+    mov w2,w2
+compare_loop:
+    cbz x3,same
+    sub x3,x3,#1
+    ldrb w4,[x1,x3]
+    ldrb w5,[x2,x3]
+    cmp w4,w5
+    b.eq compare_loop
+unequal:
+    done
+same:
+    mov x0,#1
+    done
+stderr_on:
+    mov x21,x20
+    mov x20,#2
+    done
+stderr_off:
+    mov x20,x21
+    done
+print_text:
+    ldr x1,[x28,#8]
+    lsr x2,x1,#32
+    mov w1,w1
+    b write
+newline:
+    adr x1,lf
+    mov x2,#1
+    b write
+print_bool:
+    ldr x0,[x28,#8]
+    adr x1,yes
+    mov x2,#4
+    cbnz x0,write
+    adr x1,no
+    mov x2,#5
+    b write
+print_int:
+    ldr x3,[x28,#8]
+    bl decimal
+write:
+    bl write_all
+    done
+write_all:
+    cbz x2,written
+    mov x0,x20
+    mov x8,#64
+    svc #0
+    cmn x0,#4
+    b.eq write_all
+    cmp x0,#0
+    b.le exit_error
+    add x1,x1,x0
+    sub x2,x2,x0
+    b write_all
+written:
+    ret
+decimal:
+    mov x1,x27
+    mov x4,#10
+    cmp x3,#0
+    cneg x5,x3,lt
+digits:
+    udiv x6,x5,x4
+    msub x7,x6,x4,x5
+    add w7,w7,#48
+    strb w7,[x1,#-1]!
+    mov x5,x6
+    cbnz x5,digits
+    tbz x3,#63,number_end
+    mov w7,#45
+    strb w7,[x1,#-1]!
+number_end:
+    sub x2,x27,x1
+    ret
+fail:
+    mov x20,#2
+    adr x1,prefix
+    mov x2,#14
+    bl write_all
+    ldr x3,[x28,#16]
+    bl decimal
+    bl write_all
+    adr x1,colon
+    mov x2,#2
+    bl write_all
+    ldr x1,[x28,#8]
+    lsr x2,x1,#32
+    mov w1,w1
+    bl write_all
+    ldr x9,[x28,#16]
+    cmp x9,x23
+    b.hi end_diagnostic
+    mov x10,#1
+    mov x11,#1
+    mov x12,#0
+position_loop:
+    cmp x12,x9
+    b.hs position_ready
+    ldrb w13,[x27,x12]
+    add x12,x12,#1
+    cmp w13,#10
+    b.ne column
+    add x10,x10,#1
+    mov x11,#1
+    b position_loop
+column:
+    and w13,w13,#192
+    cmp w13,#128
+    cinc x11,x11,ne
+    b position_loop
+position_ready:
+    adr x1,line_label
+    mov x2,#7
+    bl write_all
+    mov x3,x10
+    bl decimal
+    bl write_all
+    adr x1,column_label
+    mov x2,#9
+    bl write_all
+    mov x3,x11
+    bl decimal
+    bl write_all
+    adr x1,close_label
+    mov x2,#1
+    bl write_all
+end_diagnostic:
+    adr x1,lf
+    mov x2,#1
+    b report
+file_error:
+    adr x1,open_error
+    mov x2,#17
+    b report
+trap:
+    adr x1,panic_msg
+    mov x2,#14
+report:
+    mov x20,#2
+    bl write_all
+    b exit_error
+yes: .ascii "true"
+no: .ascii "false"
+lf: .byte 10
+prefix: .ascii "error at byte "
+colon: .ascii ": "
+line_label: .ascii " (line "
+column_label: .ascii ", column "
+close_label: .ascii ")"
+panic_msg: .ascii "runtime error\n"
+open_error: .ascii "cannot open file\n"
+version_word: .asciz "version"
+build_word: .asciz "build"
+check_word: .asciz "check"
+test_word: .asciz "test"
+output_word: .asciz "-o"
+.balign 4
+// The allocation length precedes the first element, as on Linux x64.
+append_item:
+    ldr x9,[x28,#16]
+    ldp x6,x7,[x9]
+    cmp x6,x7
+    b.lo append_ready
+    cbnz x6,append_grow
+    mov x7,#4
+    mov x0,#0
+    mov x1,#40
+    mov x2,#3
+    mov x3,#34
+    mov x4,#-1
+    mov x5,#0
+    mov x8,#222
+    svc #0
+    b append_allocated
+append_grow:
+    mov x0,#0x10000000
+    cmp x6,x0
+    b.hs trap
+    lsl x7,x6,#1
+    ldr x0,[x9,#16]
+    sub x0,x0,#8
+    ldr x1,[x0]
+    lsl x2,x7,#3
+    add x2,x2,#8
+    mov x3,#1
+    mov x8,#216
+    svc #0
+append_allocated:
+    tbnz x0,#63,trap
+    lsl x1,x7,#3
+    add x1,x1,#8
+    str x1,[x0],#8
+    stp x7,x0,[x9,#8]
+append_ready:
+    ldr x0,[x9,#16]
+    ldr x1,[x28,#8]
+    str x1,[x0,x6,lsl #3]
+    add x6,x6,#1
+    str x6,[x9]
+    done
+free_list:
+    ldr x0,[x28,#8]
+    cbz x0,empty_list
+    sub x0,x0,#8
+    ldr x1,[x0]
+    mov x8,#215
+    svc #0
+    cbnz x0,trap
+empty_list:
+    done
+
+// Scale the magnitude, round to nearest even and trim implicit precision.
+print_double:
+    ldp x9,x3,[x28,#8]
+    fmov d0,x3
+    fabs d0,d0
+    mov x5,#6
+    cmp x9,#0
+    csel x5,x5,x9,lt
+    mov x6,x5
+    mov x4,#10
+    mov x7,#1
+scale:
+    cbz x6,scaled
+    mul x7,x7,x4
+    sub x6,x6,#1
+    b scale
+scaled:
+    scvtf d1,x7
+    fmul d0,d0,d1
+    fcvtzu x6,d0
+    tbnz x6,#63,trap
+    fcmp d0,d0
+    b.vs trap
+    fcvtns x6,d0
+    mov x1,x27
+fraction:
+    cbz x5,whole
+    udiv x7,x6,x4
+    msub x8,x7,x4,x6
+    mov x6,x7
+    sub x5,x5,#1
+    tbz x9,#63,write_fraction
+    cmp x1,x27
+    b.ne write_fraction
+    cbz x8,fraction
+write_fraction:
+    add w8,w8,#48
+    strb w8,[x1,#-1]!
+    b fraction
+whole:
+    mov x5,x6
+    cmp x1,x27
+    b.eq double_digits
+    mov w8,#46
+    strb w8,[x1,#-1]!
+double_digits:
+    bl digits
+    b write
+
+next_char:
+    ldp x2,x1,[x28,#8]
+    lsr x3,x1,#32
+    mov w1,w1
+    cmp x2,x3
+    b.hs absent
+    ldrb w0,[x1,x2]
+    add x2,x2,#1
+    cmp w0,#128
+    b.lo decoded
+    cmp w0,#194
+    b.lo trap
+    mov x4,#1
+    mov w5,#31
+    mov w6,#128
+    cmp w0,#224
+    b.lo decode_start
+    mov x4,#2
+    mov w5,#15
+    mov w6,#2048
+    cmp w0,#240
+    b.lo decode_start
+    cmp w0,#244
+    b.hi trap
+    mov x4,#3
+    mov w5,#7
+    mov w6,#65536
+decode_start:
+    and w0,w0,w5
+decode_loop:
+    cmp x2,x3
+    b.hs trap
+    ldrb w7,[x1,x2]
+    sub w7,w7,#128
+    cmp w7,#63
+    b.hi trap
+    orr w0,w7,w0,lsl #6
+    add x2,x2,#1
+    subs x4,x4,#1
+    b.ne decode_loop
+    cmp w0,w6
+    b.lo trap
+    mov w5,#0x110000
+    cmp w0,w5
+    b.hs trap
+    lsr w5,w0,#11
+    cmp w5,#27
+    b.eq trap
+decoded:
+    done
+print_char:
+    ldr x3,[x28,#8]
+    mov x1,x27
+    cmp x3,#128
+    b.lo first_byte
+    mov w4,#1
+    mov w5,#192
+    cmp x3,#2048
+    b.lo continuation
+    mov w4,#2
+    mov w5,#224
+    cmp x3,#65536
+    b.lo continuation
+    mov w4,#3
+    mov w5,#240
+continuation:
+    and w6,w3,#63
+    orr w6,w6,#128
+    strb w6,[x1,#-1]!
+    lsr x3,x3,#6
+    subs w4,w4,#1
+    b.ne continuation
+    orr w3,w3,w5
+first_byte:
+    strb w3,[x1,#-1]!
+    sub x2,x27,x1
+    b write

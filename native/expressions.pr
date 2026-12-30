@@ -30,10 +30,11 @@ fn literal(string s, int start, int last) {
 		encode(character(s, i));
 		i = io.load(1048587);
 	}
-	link(jump);
 	let length = pos() - address;
+	align_code();
+	link(jump);
 	machine("48B8");
-	word32(4197888 + address);
+	word32(literal_base() + address);
 	word32(length);
 }
 
@@ -54,7 +55,7 @@ fn print_literal(string s, int p) -> int {
 				let precision = text.byte(s, i + 2);
 				if text.byte(s, i + 1) != 46 || !digit(precision) { io.fail(i, "expected .0 through .9"); }
 				machine("506A");
-				emit(precision - 48);
+				operand8(precision - 48);
 				intrinsic(104, 2);
 				i += 3;
 			} else { write_value(p, result()); }
