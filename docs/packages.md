@@ -31,6 +31,9 @@ wrapper if you need it to retain the executable.
 ### Local imports
 
 Pass the directory containing `parmanu.mod` to the standalone compiler.
+The PowerShell wrapper also passes local modules directly to the native
+compiler after checking dependency metadata. This preserves file-local
+aliases, original diagnostic locations and package visibility checks.
 Try the [shop module](../examples/shop) from the repository root.
 
 ```sh

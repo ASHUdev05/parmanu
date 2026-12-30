@@ -26,6 +26,8 @@ It sorts the files, builds a source map and reuses the symbol workspace
 after staging the source. When a root manifest is present the
 [module resolver](../native/modules.pr) resolves local functions, enums, classes, structs and interfaces in dependency order and
 records file ownership and visibility without rewriting source tokens.
+The wrapper uses this resolver for modules without external requirements.
+Only modules with locked Git dependencies still use the wrapper's token pass.
 See [directory package limits](packages.md).
 The compiler's own fragments still need the ordered bootstrap concatenation
 because only the lexer fragment carries a package header.

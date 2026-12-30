@@ -117,14 +117,18 @@ function Resolve-ParmanuPackage([string]$Key, [hashtable]$Graph) {
     return $exports
 }
 
-function Join-ParmanuModule([string]$Root, [string]$File) {
+function Resolve-ParmanuModuleSource([string]$Root, [string]$File) {
+    # Validate both files before choosing a resolver, even for an empty lock.
+    $locks = @(Get-ParmanuLockedDependencies $Root)
+    if (!$locks.Count) { return $Root }
     $graph = @{
         Root=$Root; Module=(Get-ParmanuManifest $Root); Serial=0
         Active=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         Done=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
-        Code=[Text.StringBuilder]::new(); Locks=@(Get-ParmanuLockedDependencies $Root)
+        Code=[Text.StringBuilder]::new(); Locks=$locks
     }
     [void]$graph.Code.AppendLine('package main').AppendLine('import "std/io"').AppendLine('import "std/text"')
     [void](Resolve-ParmanuPackage $graph.Module $graph)
     [IO.File]::WriteAllText($File,$graph.Code.ToString())
+    return $File
 }

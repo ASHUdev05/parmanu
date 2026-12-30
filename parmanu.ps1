@@ -96,8 +96,8 @@ function Build-Compiler {
 }
 
 function Test-Native {
-    Join-ParmanuModule "$PSScriptRoot/examples/shop" "$target/shop.pr"
-    Invoke-ParmanuCompiler $compiler "$target/shop.pr" "$target/shop.exe"
+    & $compiler build "$PSScriptRoot/examples/shop" -o "$target/shop.exe"
+    if ($LASTEXITCODE) { throw 'Could not build directory package' }
     if ((Invoke-ParmanuProgram "$target/shop.exe").Trim() -ne '42') { throw 'Package test failed' }
     Write-Host 'Passed directory packages'
     foreach ($expected in Get-ChildItem "$PSScriptRoot/tests/*.txt") {
@@ -160,8 +160,7 @@ if ($Command -in @('bootstrap','rebuild')) {
 if (!$Source) { throw 'Provide a .pr source file' }
 $file = (Resolve-Path -LiteralPath $Source).Path
 if ((Test-Path -LiteralPath $file -PathType Container) -and (Test-Path -LiteralPath (Join-Path $file 'parmanu.mod'))) {
-    Join-ParmanuModule $file "$target/module.pr"
-    $file = "$target/module.pr"
+    $file = Resolve-ParmanuModuleSource $file "$target/module.pr"
 }
 if ($Command -eq 'test') {
     & $compiler test $file -o "$target/unit-tests.exe"
