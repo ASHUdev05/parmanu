@@ -1,15 +1,15 @@
 #!/bin/sh
 # Package a native Linux compiler only after verifying its fixed point.
 set -eu
-sh tests/linux-native.sh
+. ./tools/linux-arch.sh
+sh tests/linux-native.sh "$arch"
 dist="$PWD/target/dist"
 mkdir -p "$dist"
 stage=$(mktemp -d)
-install -m 755 target/linux-x64/parmanu tools/install.sh "$stage"
-install -m 644 target/linux-x64/compiler.pr examples/hello.pr docs/install.md docs/status.md "$stage"
+install -m 755 "target/linux-$arch/parmanu" tools/install.sh "$stage"
+install -m 644 "target/linux-$arch/compiler.pr" examples/hello.pr docs/install.md docs/status.md "$stage"
 cd "$stage"
-test "$(./parmanu version)" = 'Parmanu 0.1.0-dev (linux-x64)'
-pkg=parmanu-0.1.0-dev-linux-x86_64.tar.gz
+test "$(run ./parmanu version)" = "Parmanu 0.1.0-dev (linux-$arch)"
 sha256sum parmanu compiler.pr hello.pr install.md status.md install.sh > SHA256SUMS
 tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner -czf "$dist/$pkg" \
     SHA256SUMS compiler.pr hello.pr install.md install.sh parmanu status.md

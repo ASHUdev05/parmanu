@@ -1,11 +1,7 @@
 #!/bin/sh
 set -eu
 dir=$(mktemp -d)
-arch=${1:-x64}
-run() {
-    if [ -n "${QEMU:-}" ]; then "$QEMU" "$@"; else "$@"; fi
-}
-if [ -n "${QEMU:-}" ]; then QEMU=$(realpath "$(command -v "$QEMU")"); fi
+. ./tools/linux-arch.sh
 install -m 755 "target/linux-$arch/parmanu" "$dir/parmanu"
 cd "$dir"
 run ./parmanu version
