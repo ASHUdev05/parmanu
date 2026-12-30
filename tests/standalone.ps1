@@ -121,6 +121,17 @@ try {
         Copy-Item -LiteralPath "$root/examples/shop" -Destination "$fixture/shop" -Recurse
         $output = & "$dir/parmanu.exe" run shop
         if ($LASTEXITCODE -or $output -cne '42') { throw 'Standalone grouped imports failed' }
+        Copy-Item -LiteralPath "$root/examples/signals" -Destination "$fixture/signals" -Recurse
+        $output = & "$dir/parmanu.exe" run signals
+        if ($LASTEXITCODE -or ($output -join ',') -cne 'नमस्ते,hello,done') { throw 'Imported enum payload or pattern failed' }
+        [IO.File]::WriteAllText("$fixture/signals/wire/private.pr", "package wire`nenum Hidden { Secret }")
+        [IO.File]::WriteAllText("$fixture/signals/other.pr", 'package main
+import "example.org/signals/wire"
+fn leak() { let secret = wire.Secret }')
+        $hidden = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'check signals' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$hidden.ExitCode -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch 'other\.pr: error at byte \d+: package enum is private \(line 3, column 31\)') {
+            throw 'Missing private enum diagnostic'
+        }
         [void][IO.Directory]::CreateDirectory("$fixture/shop/数学")
         [IO.File]::WriteAllText("$fixture/shop/数学/math.pr", 'package 数学
 pub fn twice(int x) -> int { x * 2 }')

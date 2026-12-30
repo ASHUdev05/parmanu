@@ -117,7 +117,7 @@ fn statement(string s, int p) -> int {
 	if w == "if" && op == "let" { return unwrap_block(s, advance(s, next)); }
 	if w == "for" && token(s, advance(s, next)) == "in" { return iterate(s, next, advance(s, advance(s, next))); }
 	if w == "if" || w == "for" { return control(s, p); }
-	if w == "f64" || enum_id(s, w) != 0 || w == "Map" || w == "Set" || w == "List" || class_id(s, w) != 0 || w == "let" || w == "Optional" || w == "char" || w == "int" || w == "string" || w == "bool" || op == ":=" {
+	if w == "f64" || enum_id(s, w) != 0 || w == "Map" || w == "Set" || w == "List" || class_id(s, w) != 0 || w == "let" || w == "Optional" || w == "char" || w == "int" || w == "string" || w == "bool" || op == ":=" || qualified_binding(s, p) {
 		int name = next;
 		int mutable = 1;
 		int wanted = 0;
@@ -126,7 +126,7 @@ fn statement(string s, int p) -> int {
 		else {
 			if w == "let" {
 				mutable = 0;
-				if op == "f64" || op == "char" || op == "Optional" || op == "int" || op == "string" || op == "bool" {
+				if op == "f64" || op == "char" || op == "Optional" || op == "int" || op == "string" || op == "bool" || qualified_binding(s, next) {
 					name = parse_type(s, next);
 					wanted = result();
 				}
@@ -303,21 +303,24 @@ fn main() {
 // offsets for references to earlier declarations. No token can span files.
 fn declare_file(string s, int start) {
 	let pkg = io.load(1048648);
-	int i = package_header(s, start, pkg, false);
+	int i = start;
 	for text.byte(s, i) >= 0 {
 		let exported = token(s, i) == "pub";
 		if exported { i = advance(s, i); }
 		let decl = token(s, i);
-		if pkg != 0 && decl != "fn" { io.fail(i, "imported packages currently support functions only"); }
+		if pkg != 0 && decl != "fn" && decl != "enum" { io.fail(i, "imported packages support functions and enums"); }
 		if decl == "const" { i = constant_decl(s, i); }
 		else if decl == "comptime" { i = const_function(s, i); }
 		else if decl == "test" { i = test_declaration(s, i); }
-		else if decl == "enum" { i = enum_decl(s, i); }
+		else if decl == "enum" { i = enum_decl(s, i, exported); }
 		else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i); }
 		else {
 			let f = io.load(1048578);
 			i = signature(s, i);
-			if exported { io.store(function_export(f), 1); }
+			if exported {
+				if io.load(1048646) > 0 { check_enum_exports(f); }
+				io.store(function_export(f), 1);
+			}
 		}
 	}
 }
@@ -333,15 +336,8 @@ fn compile_source(int command) {
 	io.store(1048581, 1200000);
 	io.store(1048590, 40);
 	io.store(1048599, 91);
-	if count == 0 { declare_file(s, 0); }
-	int unit = 0;
-	for unit < count {
-		select_file(unit);
-		let slot = 1048704 + unit * 2;
-		declare_file(text.slice(s, 0, io.load(slot + 2) - 2), io.load(slot));
-		unit += 1;
-	}
-	if io.load(1048646) > 0 { visit_package(0); }
+	if count == 0 { declare_file(s, package_header(s, 0, 0, false)); }
+	else { index_packages(s, count); }
 	io.store(1048648, 0);
 	let entry = lookup(s, "main");
 	init_entry();

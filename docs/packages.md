@@ -28,7 +28,7 @@ After resolving any module imports, `.\parmanu.ps1 run PATH` delegates
 execution to the native compiler. Supply an explicit output path to the
 wrapper if you need it to retain the executable.
 
-### Local function imports
+### Local imports
 
 Pass the directory containing `parmanu.mod` to the standalone compiler.
 Try the [shop module](../examples/shop) from the repository root.
@@ -62,11 +62,25 @@ can be called from another package. The private `fee` function remains
 available to every file in `billing`. Different packages can use the same
 function name. Import cycles and duplicate qualifiers are errors.
 
-Imported packages currently support free functions only. Keep tests in
+### Imported enums
+
+The [signals example](../examples/signals) exports `pub enum Signal` from
+the `wire` package. A public enum exports its variants. With the file-local
+import `import w "example.org/signals/wire"`, use `w.Signal` as the type,
+`w.Message("hello")` to construct a payload and `w.Stop` for an empty variant.
+Use the same qualifier in switch patterns. Try `parmanu run examples/signals`.
+
+Types from distinct packages remain distinct even with identical names and
+variants. A private enum cannot appear in the signature of a public module
+function. The compiler checks dependencies before their importers. Declare
+enums before signatures that use them within the same package. The current
+limit is nine enums per program with up to 40 variants each.
+
+Imported packages support free functions and enums. Keep tests in
 the root package. Imports cannot traverse links, `..`, `vendor` or nested
 modules. The native compiler uses the module name for resolution and does
 not fetch dependencies or process version requirements and vendor locks.
-Use the wrapper for Git dependencies or imports of user-defined types.
+Use the wrapper for Git dependencies or imports of classes.
 
 With a manifest, 512 source files share 1,027,152 bytes of staging space
 including each UTF-8 source path and four bytes of bookkeeping per file.

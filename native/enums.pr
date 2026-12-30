@@ -3,22 +3,31 @@ fn is_enum(int t) -> bool { t >= 91 && t <= 99 }
 fn wide(int t) -> bool { optional(t) || is_enum(t) || t >= 16 && t <= 34 }
 
 fn enum_id(string s, string name) -> int {
-	if io.load(1048648) != 0 { return 0; }
+	package_enum(s, name, io.load(1048648))
+}
+
+// Each enum uses at most 122 words for its name, count and 40 variants.
+// The last two words carry its declaring package and export flag.
+fn package_enum(string s, string name, int pkg) -> int {
 	int t = 91;
 	for t < io.load(1048599) {
-		if token(s, io.load(record(t))) == name { return t; }
+		let r = record(t);
+		if io.load(r + 126) == pkg && token(s, io.load(r)) == name { return t; }
 		t += 1;
 	}
 	0
 }
 
 fn variant(string s, string name) -> int {
-	if io.load(1048648) != 0 { return 0; }
+	package_variant(s, name, io.load(1048648))
+}
+
+fn package_variant(string s, string name, int pkg) -> int {
 	int t = 91;
 	for t < io.load(1048599) {
 		let r = record(t);
 		int j = 0;
-		for j < io.load(r + 1) {
+		for io.load(r + 126) == pkg && j < io.load(r + 1) {
 			let k = r + 2 + j * 3;
 			if token(s, io.load(k)) == name { return k; }
 			j += 1;
@@ -28,13 +37,28 @@ fn variant(string s, string name) -> int {
 	0
 }
 
-fn enum_decl(string s, int p) -> int {
+fn visible_enum(int t, int p) {
+	if is_enum(t) && io.load(record(t) + 127) == 0 { io.fail(p, "package enum is private"); }
+}
+
+fn check_enum_exports(int f) {
+	visible_enum(io.load(f + 2), io.load(f));
+	int j = 0;
+	for j < io.load(f + 3) {
+		visible_enum(parameter_type(io.load(f + 6 + j * 2)), io.load(f + 5 + j * 2));
+		j += 1;
+	}
+}
+
+fn enum_decl(string s, int p, bool exported) -> int {
 	let t = io.load(1048599);
 	let name = advance(s, p);
 	identifier(s, name);
 	if t > 99 || enum_id(s, token(s, name)) != 0 { io.fail(name, "duplicate or excess enum"); }
 	let r = record(t);
 	io.store(r, name);
+	io.store(r + 126, io.load(1048648));
+	if exported { io.store(r + 127, 1); }
 	io.store(1048599, t + 1);
 	int i = expect(s, advance(s, name), "{");
 	int n = 0;
@@ -109,7 +133,14 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 			int k = 0;
 			int payload = 0;
 			if is_enum(t) {
-				let slot = variant(s, token(s, i));
+				int pkg = io.load(1048648);
+				if token(s, advance(s, i)) == "." {
+					pkg = import_binding(s, io.load(1048647), token(s, i));
+					if pkg == 0 { io.fail(i, "unknown package qualifier"); }
+					i = advance(s, advance(s, i));
+				}
+				let slot = package_variant(s, token(s, i), pkg);
+				if slot != 0 && pkg != io.load(1048648) { visible_enum(io.load(slot + 1), i); }
 				if slot == 0 || io.load(slot + 1) != t { io.fail(i, "wrong variant"); }
 				k = (slot - record(t) - 2) / 3;
 				payload = io.load(slot + 2);

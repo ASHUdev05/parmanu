@@ -1,0 +1,28 @@
+package main
+
+import (
+	"std/io"
+	w "example.org/signals/wire"
+)
+
+fn describe(w.Signal signal) -> string {
+	switch signal {
+		case w.Message(value): value
+		case w.Stop: "done"
+	}
+}
+
+fn stop() -> w.Signal {
+	w.Stop
+}
+
+fn main() {
+	let w.Signal first = w.greeting()
+	io.println(describe(first))
+	io.println(describe(w.Message("hello")))
+	io.println(describe(stop()))
+}
+
+test "imported variant" {
+	assert(describe(w.Message("ok")) == "ok")
+}

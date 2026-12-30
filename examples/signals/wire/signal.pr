@@ -1,0 +1,10 @@
+package wire
+
+pub enum Signal {
+	Message(string text)
+	Stop
+}
+
+pub fn greeting() -> Signal {
+	Message("नमस्ते")
+}

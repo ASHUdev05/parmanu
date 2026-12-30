@@ -218,6 +218,30 @@ reject_module 'math.pr:' 'package name must match directory'
 printf 'package 数学\npub fn twice(int x) -> int { fee() }' > module/数学/math.pr
 reject_module 'math.pr:' 'unknown function'
 echo 'Native local imports, private helpers, aliases and cycles passed'
+cp -R "$root/examples/signals" signals
+run ./third build signals -o signals-app
+run ./signals-app > output
+printf 'नमस्ते\nhello\ndone\n' | cmp - output
+run ./third test signals -o signals-test
+test "$(run ./signals-test)" = 'imported variant'
+mkdir signals/second
+printf 'package second\npub enum Signal { Stop }\n' > signals/second/signal.pr
+printf 'package main\nimport "example.org/signals/second"\nfn wrong() -> string { describe(second.Stop) }\n' > signals/other.pr
+if run ./third check signals 2>error; then exit 1; fi
+grep -q 'other.pr: error at byte .*type mismatch' error
+printf 'package second\nenum Signal { Stop }\n' > signals/second/signal.pr
+if run ./third check signals 2>error; then exit 1; fi
+grep -q 'other.pr: error at byte .*package enum is private' error
+printf 'package main\nimport "example.org/signals/second"\nfn hidden(second.Signal x) {}\n' > signals/other.pr
+if run ./third check signals 2>error; then exit 1; fi
+grep -q 'other.pr: error at byte .*package enum is private' error
+printf 'pub fn expose() -> Signal { Stop }\n' >> signals/second/signal.pr
+if run ./third check signals 2>error; then exit 1; fi
+grep -q 'second/signal.pr: error at byte .*package enum is private' error
+printf 'package main\nimport "example.org/signals/wire"\nfn incomplete(wire.Signal s) -> string { switch s { case wire.Stop: "done" } }\n' > signals/other.pr
+if run ./third check signals 2>error; then exit 1; fi
+grep -q 'other.pr: error at byte .*non-exhaustive switch' error
+echo 'Imported enum identity, privacy and exhaustiveness passed'
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null
 cp ./-unit.pr ./-

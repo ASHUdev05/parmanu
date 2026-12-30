@@ -223,7 +223,7 @@ fn atom(string s, int p) -> int {
 	if name == "assert" { return assertion(s, next, p); }
 	if name == "switch" { return switch_value(s, p, 1); }
 	let variant_slot = variant(s, name);
-	if variant_slot != 0 { return make_variant(s, variant_slot, next); }
+	if variant_slot != 0 && token(s, next) != "." { return make_variant(s, variant_slot, next); }
 	if name == "None" { machine("31C031D2"); return typed(5, next); }
 	if name == "Some" { return some(s, next); }
 	if name == "move" {
@@ -287,6 +287,11 @@ fn atom(string s, int p) -> int {
 		if source == 0 && io.load(1048646) > 0 {
 			let pkg = import_binding(s, io.load(1048647), name);
 			if pkg != 0 {
+				let slot = package_variant(s, token(s, member), pkg);
+				if slot != 0 {
+					visible_enum(io.load(slot + 1), member);
+					return make_variant(s, slot, advance(s, member));
+				}
 				let f = package_function(s, token(s, member), pkg);
 				if f == 0 { io.fail(member, "unknown package function"); }
 				if io.load(function_export(f)) == 0 { io.fail(member, "package function is private"); }

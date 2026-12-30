@@ -46,9 +46,27 @@ fn pair_type(int first, int second, int p) -> int {
 	10 + first * 5 + second
 }
 
+fn qualified_binding(string s, int p) -> bool {
+	if io.load(1048654) == 0 { return false; }
+	let dot = advance(s, p);
+	if token(s, dot) != "." || local(s, p) != 0 { return false; }
+	let name = advance(s, advance(s, dot));
+	word_start(s, name) && token(s, advance(s, name)) == "="
+}
+
 fn parse_type(string s, int p) -> int {
 	let w = token(s, p);
 	int i = advance(s, p);
+	if token(s, i) == "." {
+		let pkg = import_binding(s, io.load(1048647), w);
+		if pkg == 0 { io.fail(p, "unknown package qualifier"); }
+		let member = advance(s, i);
+		// The dependency's declaration may lie beyond this file's end.
+		let imported = package_enum(io.read(), token(s, member), pkg);
+		if imported == 0 { io.fail(member, "unknown package type"); }
+		visible_enum(imported, member);
+		return typed(imported, advance(s, member));
+	}
 	if w == "Optional" {
 		i = expect(s, i, "<");
 		let element = kind(s, i);

@@ -166,7 +166,22 @@ fn package_header(string s, int start, int pkg, bool discover) -> int {
 	i
 }
 
-fn visit_package(int pkg) {
+// Record file-local imports and body positions before resolving signatures.
+// Each file still has a hard end so malformed input cannot consume its sibling.
+fn index_packages(string s, int count) {
+	int unit = 0
+	for unit < count {
+		select_file(unit)
+		let slot = 1048704 + unit * 2
+		let source = text.slice(s, 0, io.load(slot + 2) - 2)
+		let body = package_header(source, io.load(slot), io.load(1048648), false)
+		io.store(1871200 + unit, body)
+		unit += 1
+	}
+	visit_package(s, 0)
+}
+
+fn visit_package(string s, int pkg) {
 	io.store(1871000 + pkg, 1)
 	int slot = 1865000
 	for slot < 1865000 + io.load(1048654) * 5 {
@@ -174,9 +189,19 @@ fn visit_package(int pkg) {
 			let target = io.load(slot + 1)
 			let state = io.load(1871000 + target)
 			if state == 1 { io.fail(io.load(slot + 4), "package import cycle") }
-			if state == 0 { visit_package(target) }
+			if state == 0 { visit_package(s, target) }
 		}
 		slot += 5
+	}
+	// Dependencies now have stable type identities, even if the importing
+	// file sorts before them in the combined source.
+	int unit = 0
+	for unit < io.load(1048642) {
+		if io.load(1856640 + unit) == pkg {
+			select_file(unit)
+			declare_file(text.slice(s, 0, io.load(1048706 + unit * 2) - 2), io.load(1871200 + unit))
+		}
+		unit += 1
 	}
 	io.store(1871000 + pkg, 2)
 }
