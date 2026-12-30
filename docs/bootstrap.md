@@ -18,7 +18,7 @@ Native commands are `version`, `check FILE.pr`, and `build FILE.pr -o FILE.exe`.
 
 ## Linux x64
 
-On Windows run `.\tools\linux-native.ps1`. The verified Windows compiler builds a Windows-hosted compiler with the [ELF writer](../native/elf.pr) and [Linux runtime](../native/linux.s). That compiler produces `target/linux-x64/parmanu`. Run `sh tests/linux-native.sh` at the checkout root in Linux x64 to verify two generations, run examples and exercise rejection and runtime tests.
+On Windows run `.\parmanu.ps1 bootstrap -Target linux-x64` and `.\parmanu.ps1 bootstrap -Target linux-arm64` to prepare all three binaries for comparison. Every compiler includes the [ELF writer](../native/elf.pr) and [Windows writer](../native/pe.pr). The same source produces each compiler by changing only the output target. Run `sh tests/linux-native.sh` at the checkout root in Linux x64 to verify two generations, compare all target binaries, run examples and exercise rejection and runtime tests.
 
 Copy `parmanu` and `compiler.pr` from `target/linux-x64` to a Linux x64 directory. Rebuild there without Windows, Rust, an assembler or a linker.
 
@@ -32,7 +32,7 @@ The Linux compiler creates a new executable and refuses existing output paths. I
 
 ## Linux ARM64
 
-Run `.\tools\linux-native.ps1 -Arch arm64` on Windows x64 to generate the initial Linux AArch64 compiler. Test from the checkout root on Linux ARM64 using `sh tests/linux-native.sh arm64`, or on Linux x64 using `QEMU=qemu-aarch64 sh tests/linux-native.sh arm64` with QEMU on PATH. On the target, copy `parmanu` and `compiler.pr` from `target/linux-arm64` and use the same self-rebuild commands as Linux x64. The compiler emits static ARM64 ELF programs. Validation to date uses QEMU.
+Run `.\parmanu.ps1 bootstrap -Target linux-arm64` on Windows x64 to generate the initial Linux AArch64 compiler. Test from the checkout root on Linux ARM64 using `sh tests/linux-native.sh arm64`, or on Linux x64 using `QEMU=qemu-aarch64 sh tests/linux-native.sh arm64` with QEMU on PATH. On the target, copy `parmanu` and `compiler.pr` from `target/linux-arm64` and use the same self-rebuild commands as Linux x64. The compiler emits static ARM64 ELF programs. Validation to date uses QEMU.
 
 The [ARM64 emitter](../native/arm64.pr) maps shared operations identified by their x64 byte sequences to [AArch64 templates](../native/templates-arm.s). Each template line contains one or more four-byte instructions and ends with its key. Literal data is aligned before resuming instruction emission. The [runtime](../native/runtime-arm.s) uses Linux system calls and a dedicated eight MiB value stack. The stack uses register X28, separate from the kernel-provided stack. X29 addresses the current frame.
 

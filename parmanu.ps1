@@ -3,10 +3,14 @@ param(
     [string]$Command = 'bootstrap',
     [string]$Source,
     [string]$OutputPath,
+    [Alias('Target')][ValidateSet('windows-x64','linux-x64','linux-arm64')][string]$OutputTarget = 'windows-x64',
     [switch]$FromRust
 )
 
 $ErrorActionPreference = 'Stop'
+if ($OutputTarget -ne 'windows-x64' -and $Command -notin 'build','bootstrap') {
+    throw 'Use -Target with build or bootstrap'
+}
 . "$PSScriptRoot/native/driver.ps1"
 . "$PSScriptRoot/tools/packages.ps1"
 . "$PSScriptRoot/tools/documentation.ps1"
@@ -26,8 +30,12 @@ $target = Join-Path $PSScriptRoot 'target'
 [void][IO.Directory]::CreateDirectory($target)
 $compiler = "$target/parmanu.exe"
 $combined = "$target/compiler.pr"
-. "$PSScriptRoot/native/sources.ps1"
-$code = Get-CompilerSource 'pe' 'runtime'
+$files = [IO.Directory]::GetFiles("$PSScriptRoot/native", '*.pr')
+[Array]::Sort($files, [StringComparer]::Ordinal)
+$code = [IO.File]::ReadAllText("$PSScriptRoot/native/lexer.pr")
+foreach ($file in $files) {
+    if ([IO.Path]::GetFileName($file) -ne 'lexer.pr') { $code += [IO.File]::ReadAllText($file) }
+}
 $changed = !(Test-Path $combined) -or [IO.File]::ReadAllText($combined) -cne $code
 if ($changed) { [IO.File]::WriteAllText($combined, $code) }
 
@@ -92,7 +100,18 @@ if ($Command -eq 'fmt') {
     Format-Parmanu (Resolve-Path -LiteralPath $Source).Path ($OutputPath -eq '--check')
     return
 }
-if ($Command -in @('bootstrap','rebuild')) { return }
+if ($Command -in @('bootstrap','rebuild')) {
+    if ($OutputTarget -ne 'windows-x64') {
+        $dir = "$target/$OutputTarget"
+        [void][IO.Directory]::CreateDirectory($dir)
+        $temp = "$dir/$([guid]::NewGuid())"
+        & $compiler build $combined -o $temp --target $OutputTarget
+        if ($LASTEXITCODE) { throw "Failed to build $OutputTarget compiler" }
+        Move-Item -LiteralPath $temp -Destination "$dir/parmanu" -Force
+        Copy-Item -LiteralPath $combined -Destination "$dir/compiler.pr" -Force
+    }
+    return
+}
 if (!$Source) { throw 'Provide a .pr source file' }
 $file = (Resolve-Path -LiteralPath $Source).Path
 if (Test-Path -LiteralPath $file -PathType Container) {
@@ -106,6 +125,12 @@ if ($Command -eq 'test') {
     return
 }
 if ($Command -eq 'check') { Invoke-ParmanuCompiler $compiler $file ''; return }
+if ($OutputTarget -ne 'windows-x64') {
+    if (!$OutputPath) { throw 'Provide an output path for the cross-compiled program' }
+    & $compiler build $file -o $OutputPath --target $OutputTarget
+    if ($LASTEXITCODE) { throw "Failed to build $OutputTarget program" }
+    return
+}
 if (!$OutputPath) { $OutputPath = "$target/program-$([IO.Path]::GetFileNameWithoutExtension($file)).exe" }
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 if ([IO.Path]::GetExtension($destination) -ne '.exe') { throw 'Expected an .exe output path' }

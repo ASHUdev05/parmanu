@@ -5,7 +5,7 @@ case "$arch" in
     arm64) machine=aarch64 ;;
     *) echo 'Expected x64 or arm64' >&2; exit 1 ;;
 esac
-pkg="parmanu-0.1.0-dev-linux-$machine.tar.gz"
+pkg="parmanu-0.1.0-dev.2-linux-$machine.tar.gz"
 if [ -n "${QEMU:-}" ]; then
     runner=$(command -v "$QEMU")
     QEMU=$(realpath "$runner")

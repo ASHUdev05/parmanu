@@ -5,7 +5,7 @@ The native compiler is experimental on Windows x64, Linux x64 and Linux ARM64. [
 | Area | Working subset | Remaining work |
 | --- | --- | --- |
 | Native bootstrap | Direct x64 PE and x64 or ARM64 ELF output, single-file build and check, byte-identical self-rebuild | Other targets, optimization pipeline, debug information |
-| [Packages](install.md) | Windows x64, Linux x64 and Linux ARM64 self-hosted compilers and Linux x64 and ARM64 cross-compilers targeting Windows x64 | Signing and hardware validation on ARM64 |
+| [Packages](install.md) | One self-hosting compiler per host with all three output targets selectable through `--target` | Signing and hardware validation on ARM64 |
 | Values | Signed 64-bit int, basic f64, bool, UTF-8 string, char, arithmetic, comparisons, simple bindings | Additional integer widths, general conversions, full floating-point formatting |
 | Control | Conditions, C-style and condition loops, ranges, scalar switch and switch expressions, break and continue | Nested patterns and multiple payload fields |
 | Functions | Named scalar arguments and literal defaults, typed arguments, final expressions, expression bodies, pairs, explicit and inferred one-parameter generic specialization | General constraints, higher-order functions, general closure capture |
@@ -23,4 +23,4 @@ Source must be valid UTF-8. The frontend accepts a leading BOM, Unicode whitespa
 
 ## Operational limits
 
-Use trusted programs. No general memory-safety guarantee has been established. The bootstrap compiler reads less than 1 MiB of input, emits images of at most 1 MiB and limits each function to 16 parameters and 3,584 bytes of frame storage. Compiler scratch operations are bootstrap primitives. Type checking is interleaved with emission, without a complete typed intermediate representation. Error locations are byte offsets in the source supplied to the executable. The package wrapper combines and qualifies files before compilation, which changes those locations. Each compiler targets Windows x64, Linux x64 or Linux ARM64. ARM64 builds have been exercised under QEMU on x64. No speed or latency comparison has been established.
+Use trusted programs. No general memory-safety guarantee has been established. The bootstrap compiler reads less than 1 MiB of input, emits images of at most 1 MiB and limits each function to 16 parameters and 3,584 bytes of frame storage. Compiler scratch operations are bootstrap primitives. Type checking is interleaved with emission, without a complete typed intermediate representation. Error locations are byte offsets in the source supplied to the executable. The package wrapper combines and qualifies files before compilation, which changes those locations. Each compiler supports Windows x64, Linux x64 and Linux ARM64 output. ARM64 builds have been exercised under QEMU on x64. No speed or latency comparison has been established.

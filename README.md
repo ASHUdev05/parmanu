@@ -20,6 +20,14 @@ fn main() {
 
 ## Run a program
 
+Install the compiler for your host once. With 0.1.0-dev.2, use `--target` to select an output platform or omit it to build for the host.
+
+```sh
+parmanu build examples/hello.pr -o hello.exe --target windows-x64
+parmanu build examples/hello.pr -o hello-linux --target linux-x64
+parmanu build examples/hello.pr -o hello-arm --target linux-arm64
+```
+
 See [installation instructions](docs/install.md) for Windows x64 and Linux x64 or ARM64 hosts. See the Linux bootstrap instructions for [x64](docs/bootstrap.md#linux-x64) and [ARM64](docs/bootstrap.md#linux-arm64).
 
 From PowerShell at the repository root, bootstrap once using the included Windows seed. The seed is a compiled program. For a recovery build from source instead, see [bootstrap](docs/bootstrap.md).

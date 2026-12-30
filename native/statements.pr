@@ -285,8 +285,9 @@ fn compile_function(string s, int f) {
 
 fn main() {
 	let command = io.command();
+	select_target();
 	if command == 3 { print_version(); }
-	else if command == 4 { io.fail(0, "usage: parmanu build INPUT.pr -o OUTPUT | check INPUT.pr | test INPUT.pr -o TEST | version"); }
+	else if command == 4 { io.fail(0, "usage: parmanu build INPUT.pr -o OUTPUT [--target TARGET] | check INPUT.pr | test INPUT.pr -o TEST [--target TARGET] | version"); }
 	else { compile_source(command); }
 }
 

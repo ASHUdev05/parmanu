@@ -608,7 +608,7 @@ arg_next:
 arg_start:
     test r11d, r11d
     jnz arg_byte
-    cmp ecx, 5
+    cmp ecx, 7
     jae usage
     mov [r15+rcx*8+0x600500], r9
     inc ecx
@@ -653,6 +653,28 @@ command_file:
     mov qword ptr [r15+0x600480], 0
     jmp open_input
 command_build:
+    cmp ecx, 7
+    jne default_target
+    mov rdx, [r15+0x600528]
+    lea r8, [rip+target_word]
+    call word_is
+    mov rdx, [r15+0x600530]
+    cmp word ptr [rdx], 0
+    je usage
+    xor ecx, ecx
+copy_target:
+    movzx eax, word ptr [rdx+rcx*2]
+    test eax, eax
+    jz target_done
+    cmp ecx, 15
+    jae usage
+    mov [r15+rcx*8+0x1000118], rax
+    inc ecx
+    jmp copy_target
+target_done:
+    mov rdx, [r15+0x600508]
+    mov ecx, 5
+default_target:
     cmp ecx, 5
     jne usage
     cmp word ptr [rdx], 116
@@ -669,6 +691,8 @@ command_output:
     call word_is
     mov rdx, [r15+0x600520]
     mov [r15+0x600480], rdx
+    cmp qword ptr [r15+0x1000118], 108
+    je open_input
     xor ecx, ecx
 extension_scan:
     cmp word ptr [rdx+rcx*2], 0
@@ -726,6 +750,11 @@ open_destination:
     xor r8d, r8d
     xor r9d, r9d
     mov qword ptr [rsp+32], 2
+    # Cross-target ELF paths have no required extension. Never replace a source file.
+    cmp qword ptr [r15+0x1000118], 108
+    jne create_destination
+    mov qword ptr [rsp+32], 1
+create_destination:
     mov qword ptr [rsp+40], 128
     mov qword ptr [rsp+48], 0
     call qword ptr [r15+0x6000c8]
@@ -747,6 +776,7 @@ build_word: .asciz "build"
 test_word: .asciz "test"
 version_word: .asciz "version"
 output_word: .asciz "-o"
+target_word: .asciz "--target"
 exe_word: .asciz ".exe"
 open_error: .ascii "cannot open file\n"
 

@@ -1,6 +1,6 @@
-fn print_version() {
-	if elf_arch() == 183 { io.println("Parmanu 0.1.0-dev (linux-arm64)"); }
-	else { io.println("Parmanu 0.1.0-dev (linux-x64)"); }
+fn linux_version() {
+	if elf_arch() == 183 { io.println("Parmanu 0.1.0-dev.2 (linux-arm64)"); }
+	else { io.println("Parmanu 0.1.0-dev.2 (linux-x64)"); }
 }
 
 // ELF64 program headers. Text includes the headers and the runtime at offset 512.
@@ -16,7 +16,7 @@ fn segment(int at, int kind_id, int flags, int base, int size, int memory) {
 	else { put(at + 48, 4096, 8); }
 }
 
-fn finish_image() {
+fn finish_elf() {
 	put(0, 127, 1);
 	ascii(1, "ELF");
 	put(4, 2, 1);

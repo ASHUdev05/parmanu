@@ -1,6 +1,6 @@
 # Install into a new per-user directory without changing persistent shell settings.
 [CmdletBinding()]
-param([string]$Destination = "$env:LOCALAPPDATA/Parmanu/0.1.0-dev/windows-x64")
+param([string]$Destination = "$env:LOCALAPPDATA/Parmanu/0.1.0-dev.2/windows-x64")
 
 $ErrorActionPreference = 'Stop'
 $Destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)

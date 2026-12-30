@@ -73,6 +73,10 @@ terminate:
     svc #0
     brk #0
 command:
+    mov x12,#0x1000000
+    add x12,x12,#0x110
+    mov x13,#2
+    str x13,[x12],#8
     ldr x3,[x24]
     mov x0,#0
     cmp x3,#1
@@ -92,6 +96,27 @@ command_file:
     bl match_word
     b open_input
 command_build:
+    cmp x3,#7
+    b.ne default_target
+    ldr x4,[x24,#48]
+    adr x5,target_word
+    bl match_word
+    ldr x4,[x24,#56]
+    ldrb w6,[x4]
+    cbz w6,usage
+    mov x7,#0
+copy_target:
+    ldrb w6,[x4,x7]
+    cbz w6,target_done
+    cmp x7,#15
+    b.hs usage
+    str x6,[x12,x7,lsl #3]
+    add x7,x7,#1
+    b copy_target
+target_done:
+    ldr x4,[x24,#16]
+    mov x3,#5
+default_target:
     cmp x3,#5
     b.ne usage
     mov x26,#1
@@ -384,6 +409,7 @@ build_word: .asciz "build"
 check_word: .asciz "check"
 test_word: .asciz "test"
 output_word: .asciz "-o"
+target_word: .asciz "--target"
 .balign 4
 // The allocation length precedes the first element, as on Linux x64.
 append_item:

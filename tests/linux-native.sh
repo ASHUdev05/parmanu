@@ -11,6 +11,19 @@ cmp parmanu second
 cmp second third
 echo 'Native Linux fixed point verified'
 root=$OLDPWD
+for target in windows-x64 linux-x64 linux-arm64; do
+    case "$target" in
+        windows-x64) expected="$root/target/parmanu.exe" ;;
+        *) expected="$root/target/$target/parmanu" ;;
+    esac
+    run ./third build "$root/target/compiler.pr" -o "$target" --target "$target"
+    cmp "$target" "$expected"
+    run ./third test "$root/examples/unit.pr" -o "test-$target" --target "$target"
+done
+if run ./third build "$root/examples/hello.pr" -o bad --target linux-unknown 2>error; then exit 1; fi
+grep -q 'expected windows-x64' error
+test ! -e bad
+echo 'All three target compilers reproduced byte for byte'
 for src in "$root"/examples/*.pr; do
     name=$(basename "$src" .pr)
     run ./third check "$src"

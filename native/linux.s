@@ -117,6 +117,7 @@ empty_list:
 
 # Linux supplies argc and an array of NUL-terminated byte strings at entry.
 command:
+    mov qword ptr [r15+0x1000110], 1
     mov r9, [r15+0x600500]
     mov rcx, [r9]
     xor eax, eax
@@ -137,6 +138,28 @@ command_file:
     call word_is
     jmp open_input
 command_build:
+    cmp rcx, 7
+    jne default_target
+    mov rsi, [r9+48]
+    lea rdi, [rip+target_word]
+    call word_is
+    mov rsi, [r9+56]
+    cmp byte ptr [rsi], 0
+    je usage
+    xor ecx, ecx
+copy_target:
+    movzx eax, byte ptr [rsi+rcx]
+    test eax, eax
+    jz target_done
+    cmp ecx, 15
+    jae usage
+    mov [r15+rcx*8+0x1000118], rax
+    inc ecx
+    jmp copy_target
+target_done:
+    mov rsi, [r9+16]
+    mov ecx, 5
+default_target:
     cmp rcx, 5
     jne usage
     mov r8d, 1

@@ -12,6 +12,24 @@ try {
     if ($LASTEXITCODE -or (Get-FileHash 'second copy.exe').Hash -ne (Get-FileHash parmanu.exe).Hash) {
         throw 'Standalone bootstrap mismatch'
     }
+    foreach ($platform in 'windows-x64','linux-x64','linux-arm64') {
+        $out = "$dir/$platform-$([guid]::NewGuid()).exe"
+        & .\parmanu.exe build compiler.pr -o $out --target $platform
+        if ($LASTEXITCODE) { throw "Could not emit $platform" }
+        $image = [IO.File]::ReadAllBytes($out)
+        if ($platform -eq 'windows-x64') {
+            if ((Get-FileHash $out).Hash -ne (Get-FileHash parmanu.exe).Hash) { throw 'Explicit host mismatch' }
+        } else {
+            $machine = if ($platform -eq 'linux-arm64') { 183 } else { 62 }
+            if ([BitConverter]::ToUInt32($image,0) -ne 0x464C457F -or [BitConverter]::ToUInt16($image,18) -ne $machine) {
+                throw "Unexpected ELF target $platform"
+            }
+        }
+    }
+    $invalid = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'build compiler.pr -o invalid.exe --target linux-unknown' -RedirectStandardError "$dir/rejected.txt" -WindowStyle Hidden -Wait -PassThru
+    if ($invalid.ExitCode -ne 1 -or (Test-Path invalid.exe) -or (Get-Content rejected.txt -Raw) -notmatch 'expected windows-x64') {
+        throw 'Invalid target should fail before writing output'
+    }
     $unicode = Get-ChildItem "$root/examples/*.pr" | Where-Object { $_.BaseName -match '[^\x00-\x7F]' } | Select-Object -First 1
     $exe = "$dir/$($unicode.BaseName) demo.exe"
     & '.\second copy.exe' build $unicode.FullName -o $exe

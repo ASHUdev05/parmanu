@@ -1,5 +1,3 @@
-fn print_version() { io.println("Parmanu 0.1.0-dev (windows-x64)"); }
-
 fn api(int base, int index, string name) {
 	let offset = 512 + index * 32;
 	put(base + 256 + index * 8, 2097152 + offset, 4);
@@ -9,7 +7,7 @@ fn api(int base, int index, string name) {
 
 // Position-independent Windows x64 image, separate executable and writable sections.
 // The writable section includes zero-filled input, work and output buffers.
-fn finish_image() {
+fn finish_pe() {
 	if elf_arch() != 62 { io.fail(0, "PE runtime requires x64"); }
 	let data = (pos() + 511) / 512 * 512;
 	ascii(0, "MZ");
