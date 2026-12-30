@@ -1,0 +1,5 @@
+package main
+class User(pub int id) {}
+class Other(pub int id) {}
+fn inspect(User? candidate) {}
+fn main() { inspect(Some(Other(1))) }

@@ -1,3 +1,10 @@
+// Parameter modes occupy the hundreds digit of ordinary type codes.
+// Optional records keep their full code and always pass by shared borrow.
+fn parameter_type(int spec) -> int {
+	if object_optional(spec) { return spec; }
+	spec % 100
+}
+
 // Append the default value table after the reserved call-patch arena.
 fn default_slot(int f, int index) -> int {
 	1950000 + (f - 1050000) / 40 * 16 + index

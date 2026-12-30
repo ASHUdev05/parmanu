@@ -1,0 +1,6 @@
+package main
+class User(pub int age) {}
+fn increment(User? candidate) {
+	if let user = candidate { user.age += 1 }
+}
+fn main() {}

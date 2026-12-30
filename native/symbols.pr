@@ -75,7 +75,7 @@ fn signature(string s, int start) -> int {
 			if io.load(record(kind(s, i)) + 5) != 1 { io.fail(i, "expected interface"); }
 		}
 		i = parse_type(s, i);
-		if object_optional(result()) { io.fail(i, "optional object parameters unsupported"); }
+		if object_optional(result()) && mode != 0 { io.fail(i, "optional object parameters are read-only"); }
 		if wide(result()) && mode == 100 { io.fail(i, "wide inout unsupported"); }
 		let t = result() + mode;
 		identifier(s, i);

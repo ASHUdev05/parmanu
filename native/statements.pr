@@ -250,11 +250,12 @@ fn compile_function(string s, int f) {
 	int j = 0;
 	for j < count {
 		let spec = io.load(f + 6 + j * 2);
+		let param = parameter_type(spec);
 		int mode = 0;
 		if spec / 100 == 1 { mode = 2; }
-		if object_type(spec % 100) && spec / 100 != 0 { mode = 1; }
-		if wide(spec % 100) { remaining -= 1; }
-		bind(s, io.load(f + 5 + j * 2), spec % 100, 8 + remaining * 8, mode);
+		if object_type(param) && spec / 100 != 0 { mode = 1; }
+		if wide(param) { remaining -= 1; }
+		bind(s, io.load(f + 5 + j * 2), param, 8 + remaining * 8, mode);
 		remaining -= 1;
 		j += 1;
 	}

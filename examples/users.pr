@@ -19,6 +19,11 @@ fn relay(int id) -> User? {
 	find_user(id)
 }
 
+fn score(int base, Optional<User> candidate, int extra) -> int {
+	if let user = candidate { return base + user.age + extra }
+	base
+}
+
 fn main() {
 	let found = find_user(1)
 	let another = create()
@@ -38,4 +43,7 @@ fn main() {
 	let overwrite = create()
 	chosen.display()
 	overwrite.display()
+	io.println(score(10, found, 2))
+	io.println(score(10, None, 2))
+	io.println(score(10, Some(User("Kai", 20)), 2))
 }

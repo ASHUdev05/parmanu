@@ -154,20 +154,21 @@ fn invoke(string s, int p) -> int {
 			n = io.load(f + 3);
 		} else {
 			let spec = io.load(f + 6 + n * 2);
-			if object_type(spec % 100) {
+			let param = parameter_type(spec);
+			if object_type(param) {
 				i = object_arg(s, i, spec);
-			} else if spec % 100 == 90 {
+			} else if param == 90 {
 				if spec / 100 == 1 { io.fail(i, "specify type for inout argument"); }
 				i = expression(s, i, 1);
 				f = specialize(f, result(), p);
 				emit(80);
 			} else if spec / 100 == 1 {
 				let v = exclusive(s, i);
-				check(i, io.load(v + 1), spec % 100);
+				check(i, io.load(v + 1), param);
 				i = advance(s, advance(s, i));
 			} else {
 				if spec / 100 == 2 && token(s, i) == "move" { i = advance(s, i); }
-				i = argument(s, i, spec % 100);
+				i = argument(s, i, param);
 			}
 			n += 1;
 		}
