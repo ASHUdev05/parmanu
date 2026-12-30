@@ -36,8 +36,16 @@ fn finish_elf() {
 		segment(120, 1, 6, 6291456, 0, 19922944);
 		// Keep an unmapped gap between scratch storage and the ARM value stack.
 		segment(232, 1, 6, 31457280, 0, 8388608);
+		if io.load(1048627) != 0 {
+			put(56, 5, 2);
+			segment(288, 1, 6, 41943040, 0, 16842752);
+		}
 	}
-	else { segment(120, 1, 6, 6287360, 0, 22020096); }
+	else {
+		int data_memory = 22020096;
+		if io.load(1048627) != 0 { data_memory = 52494336; }
+		segment(120, 1, 6, 6287360, 0, data_memory);
+	}
 	// PT_GNU_STACK requests a non-executable stack.
 	segment(176, 1685382481, 6, 0, 0, 0);
 	io.flush(pos());

@@ -92,6 +92,14 @@ fn builtin(string s, int p) -> int {
 			intrinsic(64, 3);
 			t = 3;
 		} else { io.fail(member, "unknown text operation"); }
+	} else if name == "read_text" {
+		if class_id(s, "FileError") != 0 { io.fail(member, "local FileError hides the built-in I/O error"); }
+		i = argument(s, i, 3);
+		i = expect(s, i, ")");
+		// Only programs containing a file read need the extra virtual storage.
+		io.store(1048627, 1);
+		intrinsic(120, 1);
+		return checked_result(s, i, error_bit(100), 3);
 	} else if name == "command" {
 		intrinsic(56, 0);
 		t = 1;

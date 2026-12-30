@@ -6,6 +6,7 @@ The native compiler is experimental on Windows x64, Linux x64 and Linux ARM64. [
 | --- | --- | --- |
 | Native bootstrap | Direct x64 PE and x64 or ARM64 ELF output, single-file build and check, byte-identical self-rebuild | Other targets, optimization pipeline, debug information |
 | [Packages](install.md) | One self-hosting compiler per host with all three output targets selectable through `--target` | Signing and hardware validation on ARM64 |
+| [Text files](../tests/read_text.pr) | `io.read_text` with checked `FileError`. Paths must contain 1–4095 UTF-8 bytes and no NUL. Each read accepts up to 1 MiB. Successful reads share 16 MiB per process, retained until exit. | Reclaim storage, stream larger files, distinguish failure causes |
 | Values | Signed 64-bit int, basic f64, bool, UTF-8 string, char, arithmetic, comparisons, simple bindings | Additional integer widths, general conversions, full floating-point formatting |
 | Control | Conditions, C-style and condition loops, ranges, scalar switch and switch expressions, break and continue | Nested patterns and multiple payload fields |
 | Functions | Named scalar arguments and literal defaults, typed arguments, final expressions, expression bodies, pairs, explicit and inferred one-parameter generic specialization | General constraints, higher-order functions, general closure capture |

@@ -33,6 +33,16 @@ if run ./third fmt broken.pr > output 2>error; then exit 1; fi
 test ! -s output
 grep -q 'unclosed delimiter' error
 root=$OLDPWD
+printf 'नमस्ते 🌍' > 'नमस्ते 🌍.txt'
+: > empty.txt
+printf '\300\257' > bad.txt
+truncate -s 1048577 large.txt
+truncate -s 1048576 exact.txt
+run ./third build "$root/tests/read_text.pr" -o read-text
+run ./read-text > output
+printf 'missing\nनमस्ते 🌍\n' > expected
+cmp expected output
+echo 'Checked UTF-8 file reads passed'
 for target in windows-x64 linux-x64 linux-arm64; do
     case "$target" in
         windows-x64) expected="$root/target/parmanu.exe" ;;

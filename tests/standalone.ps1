@@ -53,6 +53,21 @@ try {
         if ($proc.ExitCode -ne 1 -or [IO.File]::ReadAllText("$dir/trap.txt") -notmatch $expected) { throw "Expected a controlled failure for $test" }
     }
     Write-Host 'Standalone, Unicode paths, malformed UTF-8 and runtime traps passed'
+    $fixture = Join-Path $dir ([guid]::NewGuid().ToString())
+    [void][IO.Directory]::CreateDirectory($fixture)
+    Push-Location $fixture
+    try {
+        [IO.File]::WriteAllText("$fixture/नमस्ते 🌍.txt", 'नमस्ते 🌍')
+        [IO.File]::WriteAllBytes("$fixture/empty.txt", [byte[]]::new(0))
+        [IO.File]::WriteAllBytes("$fixture/bad.txt", [byte[]](0xC0,0xAF))
+        [IO.File]::WriteAllBytes("$fixture/large.txt", [byte[]]::new(1048577))
+        [IO.File]::WriteAllBytes("$fixture/exact.txt", [byte[]]::new(1048576))
+        & "$dir/parmanu.exe" build "$root/tests/read_text.pr" -o read-text.exe
+        if ($LASTEXITCODE) { throw 'Could not build file I/O fixture' }
+        $output = & .\read-text.exe
+        if ($LASTEXITCODE -or ($output -join ',') -cne 'missing,नमस्ते 🌍') { throw "File I/O failed: $output" }
+        Write-Host 'Checked UTF-8 file reads passed'
+    } finally { Pop-Location }
 } finally {
     Pop-Location
     $env:Path = $previousPath

@@ -33,6 +33,8 @@ main_slot:
     jmp print_double
 .org 112
     jmp store
+.org 120
+    jmp read_text
 .org 128
     jmp flush
 .org 144
@@ -474,12 +476,20 @@ next_char:
     mov rdx, [rsp+8]
     cmp rdx, r8
     jae absent
+    call decode_scalar
+    test eax, eax
+    js trap
+    ret
+invalid_scalar:
+    mov eax, -1
+    ret
+decode_scalar:
     movzx eax, byte ptr [rcx+rdx]
     inc rdx
     cmp eax, 128
     jb decoded
     cmp eax, 194
-    jb trap
+    jb invalid_scalar
     mov r9d, 1
     mov r10d, 31
     cmp eax, 224
@@ -489,40 +499,181 @@ next_char:
     cmp eax, 240
     jb decode_more
     cmp eax, 244
-    ja trap
+    ja invalid_scalar
     inc r9d
     shr r10d, 1
 decode_more:
     and eax, r10d
 decode_loop:
     cmp rdx, r8
-    jae trap
+    jae invalid_scalar
     movzx r11d, byte ptr [rcx+rdx]
     sub r11d, 128
     cmp r11d, 63
-    ja trap
+    ja invalid_scalar
     shl eax, 6
     or eax, r11d
     inc rdx
     dec r9d
     jnz decode_loop
     cmp eax, 0x10ffff
-    ja trap
+    ja invalid_scalar
     cmp eax, 0xd800
     jb check_short
     cmp eax, 0xdfff
-    jbe trap
+    jbe invalid_scalar
 check_short:
     cmp r10d, 7
     jne check_three
     cmp eax, 65536
-    jb trap
+    jb invalid_scalar
 check_three:
     cmp r10d, 15
     jne decoded
     cmp eax, 2048
-    jb trap
+    jb invalid_scalar
 decoded:
+    ret
+
+# Keep successful strings alive in a bounded arena. Read one extra byte to
+# distinguish an exact fit from truncation. Failed reads never advance the cursor.
+read_text:
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 112
+    mov [rsp+80], r12
+    mov [rsp+88], r13
+    mov [rsp+96], r14
+    mov r8, [rbp+16]
+    mov edx, r8d
+    add rdx, r15
+    shr r8, 32
+    test r8, r8
+    jz text_failed
+    cmp r8, 4095
+    ja text_failed
+    xor ecx, ecx
+text_path:
+    mov al, [rdx+rcx]
+    test al, al
+    jz text_failed
+    mov [r15+rcx+0x740000], al
+    inc rcx
+    cmp rcx, r8
+    jb text_path
+    mov byte ptr [r15+rcx+0x740000], 0
+.ifdef LINUX
+    lea rdi, [r15+0x740000]
+    xor esi, esi
+    mov eax, 2
+    syscall
+    test rax, rax
+    js text_failed
+.else
+    mov ecx, 65001
+    mov edx, 8
+    lea r8, [r15+0x740000]
+    mov r9d, -1
+    lea rax, [r15+0x741000]
+    mov [rsp+32], rax
+    mov qword ptr [rsp+40], 4096
+    call qword ptr [r15+0x6000d8]
+    test eax, eax
+    jz text_failed
+    lea rcx, [r15+0x741000]
+    mov edx, 0x80000000
+    mov r8d, 1
+    xor r9d, r9d
+    mov qword ptr [rsp+32], 3
+    mov qword ptr [rsp+40], 128
+    mov qword ptr [rsp+48], 0
+    call qword ptr [r15+0x6000c8]
+    cmp rax, -1
+    je text_failed
+.endif
+    mov r12, rax
+    xor r13d, r13d
+    mov r14d, 0x1000000
+    sub r14d, [r15+0x6004a0]
+    cmp r14d, 0x100000
+    jbe text_read
+    mov r14d, 0x100000
+text_read:
+    mov edx, [r15+0x6004a0]
+    add rdx, r13
+    lea rdx, [r15+rdx+0x2800000]
+    mov r8d, r14d
+    sub r8d, r13d
+    inc r8d
+.ifdef LINUX
+    mov rdi, r12
+    mov rsi, rdx
+    mov edx, r8d
+    xor eax, eax
+    syscall
+    cmp rax, -4
+    je text_read
+    test rax, rax
+    js text_read_error
+.else
+    mov rcx, r12
+    lea r9, [rsp+64]
+    mov qword ptr [rsp+32], 0
+    call qword ptr [r15+0x600088]
+    test eax, eax
+    jz text_read_error
+    mov eax, [rsp+64]
+.endif
+    test eax, eax
+    jz text_close
+    add r13, rax
+    cmp r13, r14
+    jbe text_read
+text_read_error:
+    mov r13, -1
+text_close:
+.ifdef LINUX
+    mov rdi, r12
+    mov eax, 3
+    syscall
+    test eax, eax
+    jnz text_failed
+.else
+    mov rcx, r12
+    call qword ptr [r15+0x6000f8]
+    test eax, eax
+    jz text_failed
+.endif
+    test r13, r13
+    js text_failed
+    mov r8, r13
+    mov ecx, [r15+0x6004a0]
+    lea rcx, [r15+rcx+0x2800000]
+    xor edx, edx
+text_validate:
+    cmp rdx, r8
+    je text_ok
+    call decode_scalar
+    test eax, eax
+    js text_failed
+    jmp text_validate
+text_ok:
+    add [r15+0x6004a0], r13d
+    sub rcx, r15
+    mov rax, r13
+    shl rax, 32
+    or rax, rcx
+    xor r10d, r10d
+    jmp text_return
+text_failed:
+    xor eax, eax
+    mov r10d, 100
+text_return:
+    mov r12, [rsp+80]
+    mov r13, [rsp+88]
+    mov r14, [rsp+96]
+    leave
     ret
 
 # A list descriptor lives in its owner's frame. Its allocation grows

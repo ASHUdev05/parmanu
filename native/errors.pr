@@ -4,6 +4,8 @@ fn throws_type(int f) -> int { io.load(owner(f) + 3) }
 
 fn error_decl(string s, int p) -> int {
 	let t = class_id(s, token(s, p));
+	// The built-in payload-free I/O error has a distinct tag outside user classes.
+	if t == 0 && token(s, p) == "FileError" { return 100; }
 	if t == 0 || io.load(record(t) + 6) != 1 {
 		io.fail(p, "expected a declared error class");
 	}
@@ -71,9 +73,11 @@ fn throwing(string s, int p) -> int {
 }
 
 fn checked_call(string s, int p, int f) -> int {
+	checked_result(s, p, throws_type(f), io.load(f + 2))
+}
+
+fn checked_result(string s, int p, int failures, int value) -> int {
 	if io.load(1048598) == 1 { io.fail(p, "checked call in deferred action"); }
-	let failures = throws_type(f);
-	let value = io.load(f + 2);
 	let op = token(s, p);
 	machine("4D85D2");
 	let success = branch("0F84");

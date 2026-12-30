@@ -112,6 +112,25 @@ let name = find_user(2)?.name ?? "Guest"
 
 An optional access such as `candidate?.age_after(years())` evaluates the receiver once. When it is absent, the method and its arguments are skipped and the result is `None`. When present, an ordinary result becomes `Some(value)` and an already optional result keeps its existing tag. Chaining preserves field visibility and permits only read-only methods. See [the runnable example](../examples/chaining.pr).
 
+### Reading text files
+
+With `import "std/io"`, `io.read_text(path)` reads a file into an immutable
+`string`. Relative paths start at the process working directory. Empty files
+return `""`. The reader preserves line endings and any UTF-8 byte order mark.
+An invalid path, a failed read, invalid UTF-8 or a [runtime limit](status.md)
+raises the checked error `FileError`.
+
+```pr
+fn load_config(string path) -> string throws FileError {
+	io.read_text(path)?
+}
+```
+
+Use `let config = io.read_text("config.txt") catch ""` when an empty
+configuration is appropriate for every failure.
+
+### Declaring checked errors
+
 Checked errors use declared error types implementing `Error`. A function can list multiple errors after `throws`. The compiler lowers success and failure to a tagged result. Ordinary tuples remain available for independent values.
 
 ```parmanu

@@ -35,6 +35,8 @@ main_slot:
     b print_double
 .org 112
     b store
+.org 120
+    b read_text
 .org 128
     b flush
 .org 144
@@ -538,12 +540,19 @@ next_char:
     mov w1,w1
     cmp x2,x3
     b.hs absent
+    bl decode_scalar
+    tbnz w0,#31,trap
+    done
+invalid_scalar:
+    mov w0,#-1
+    ret
+decode_scalar:
     ldrb w0,[x1,x2]
     add x2,x2,#1
     cmp w0,#128
     b.lo decoded
     cmp w0,#194
-    b.lo trap
+    b.lo invalid_scalar
     mov x4,#1
     mov w5,#31
     mov w6,#128
@@ -555,7 +564,7 @@ next_char:
     cmp w0,#240
     b.lo decode_start
     cmp w0,#244
-    b.hi trap
+    b.hi invalid_scalar
     mov x4,#3
     mov w5,#7
     mov w6,#65536
@@ -563,24 +572,100 @@ decode_start:
     and w0,w0,w5
 decode_loop:
     cmp x2,x3
-    b.hs trap
+    b.hs invalid_scalar
     ldrb w7,[x1,x2]
     sub w7,w7,#128
     cmp w7,#63
-    b.hi trap
+    b.hi invalid_scalar
     orr w0,w7,w0,lsl #6
     add x2,x2,#1
     subs x4,x4,#1
     b.ne decode_loop
     cmp w0,w6
-    b.lo trap
+    b.lo invalid_scalar
     mov w5,#0x110000
     cmp w0,w5
-    b.hs trap
+    b.hs invalid_scalar
     lsr w5,w0,#11
     cmp w5,#27
-    b.eq trap
+    b.eq invalid_scalar
 decoded:
+    ret
+// Match the x64 process-lifetime arena and probe one byte past each limit.
+read_text:
+    ldr x1,[x28,#8]
+    lsr x2,x1,#32
+    mov w1,w1
+    cbz x2,text_failed
+    cmp x2,#4095
+    b.hi text_failed
+    mov x3,#0x740000
+    mov x4,#0
+text_path:
+    ldrb w5,[x1,x4]
+    cbz w5,text_failed
+    strb w5,[x3,x4]
+    add x4,x4,#1
+    cmp x4,x2
+    b.lo text_path
+    strb wzr,[x3,x4]
+    mov x0,#-100
+    mov x1,x3
+    mov x2,#0
+    mov x8,#56
+    svc #0
+    tbnz x0,#63,text_failed
+    mov x9,x0
+    mov x11,#0
+    mov x15,#0x600000
+    ldr x16,[x15,#0x4a0]
+    mov x12,#0x2800000
+    add x12,x12,x16
+    mov x13,#0x1000000
+    sub x13,x13,x16
+    mov x14,#0x100000
+    cmp x13,x14
+    csel x13,x13,x14,lo
+text_read:
+    mov x0,x9
+    add x1,x12,x11
+    sub x2,x13,x11
+    add x2,x2,#1
+    mov x8,#63
+    svc #0
+    cmn x0,#4
+    b.eq text_read
+    tbnz x0,#63,text_read_error
+    cbz x0,text_close
+    add x11,x11,x0
+    cmp x11,x13
+    b.ls text_read
+text_read_error:
+    mov x11,#-1
+text_close:
+    mov x0,x9
+    mov x8,#57
+    svc #0
+    cbnz x0,text_failed
+    tbnz x11,#63,text_failed
+    mov x1,x12
+    mov x2,#0
+    mov x3,x11
+text_validate:
+    cmp x2,x3
+    b.eq text_ok
+    bl decode_scalar
+    tbnz w0,#31,text_failed
+    b text_validate
+text_ok:
+    add x16,x16,x11
+    str x16,[x15,#0x4a0]
+    orr x0,x12,x11,lsl #32
+    mov x10,#0
+    done
+text_failed:
+    mov x0,#0
+    mov x10,#100
     done
 print_char:
     ldr x3,[x28,#8]

@@ -1,0 +1,6 @@
+package main
+import "std/io"
+
+fn main() {
+	let contents = io.read_text(42) catch ""
+}

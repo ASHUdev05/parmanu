@@ -1,0 +1,37 @@
+package main
+import "std/io"
+import "std/text"
+
+fn load_text(string path) -> string throws FileError {
+	io.read_text(path)?
+}
+
+fn main() throws FileError {
+	let greeting = load_text("नमस्ते 🌍.txt")?
+	let empty = io.read_text("empty.txt")?
+	assert(empty == "")
+	let bad = io.read_text("bad.txt") catch "invalid"
+	assert(bad == "invalid")
+	let large = io.read_text("large.txt") catch "oversize"
+	assert(large == "oversize")
+	let path = "empty.txt\u{0}ignored"
+	let rejected = io.read_text(path) catch "nul"
+	assert(rejected == "nul")
+	try {
+		io.println(load_text("missing.txt"))
+	} catch FileError err {
+		io.println("missing")
+	}
+	let exact = io.read_text("exact.txt")?
+	assert(text.byte(exact, 1048575) == 0)
+	assert(text.byte(exact, 1048576) == -1)
+	for i in 0..14 {
+		let chunk = io.read_text("exact.txt")?
+		assert(text.byte(chunk, 1048575) == 0)
+	}
+	let exhausted = io.read_text("exact.txt") catch "full"
+	assert(exhausted == "full")
+	assert(io.read_text("empty.txt")? == "")
+	assert(greeting == "नमस्ते 🌍")
+	io.println(greeting)
+}
