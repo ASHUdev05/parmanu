@@ -113,6 +113,20 @@ try {
         if ($LASTEXITCODE) { throw 'Directory check included negative fixtures' }
         $changed = & "$dir/parmanu.exe" fmt sources -w
         if ($LASTEXITCODE -or $changed) { throw 'Directory formatting was not idempotent' }
+        [void][IO.Directory]::CreateDirectory("$fixture/新 package/nested")
+        Copy-Item "$root/examples/answer/math.pr","$root/examples/answer/main.pr" -Destination '新 package'
+        [IO.File]::WriteAllText("$fixture/新 package/nested/ignored.pr", 'fn broken() {')
+        & "$dir/parmanu.exe" check '新 package'
+        if ($LASTEXITCODE) { throw 'Native package check failed' }
+        & "$dir/parmanu.exe" build '新 package' -o answer.exe
+        if ($LASTEXITCODE -or (& .\answer.exe) -cne '42') { throw 'Cross-file call failed' }
+        & "$dir/parmanu.exe" test '新 package' -o answer-test.exe
+        if ($LASTEXITCODE -or (& .\answer-test.exe) -cne 'cross-file call') { throw 'Cross-file test failed' }
+        [IO.File]::WriteAllText("$fixture/新 package/math.pr", "package main`nfn main() {}")
+        $duplicate = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'build "新 package" -o bad-package.exe' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$duplicate.ExitCode -or (Test-Path bad-package.exe) -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch 'math\.pr: error at byte 16: duplicate function \(line 2, column 4\)') {
+            throw 'Incorrect cross-file diagnostic or output created after error'
+        }
         [IO.File]::WriteAllText("$fixture/नमस्ते 🌍.txt", 'नमस्ते 🌍')
         [IO.File]::WriteAllBytes("$fixture/empty.txt", [byte[]]::new(0))
         [IO.File]::WriteAllBytes("$fixture/bad.txt", [byte[]](0xC0,0xAF))

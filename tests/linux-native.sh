@@ -110,6 +110,49 @@ run ./third fmt batch -w > output
 test "$(wc -l < output)" -eq 320
 run ./third fmt batch --check
 root=$OLDPWD
+mkdir -p '新 package/nested' empty-package
+cp "$root/examples/answer/math.pr" '新 package/math.pr'
+cp "$root/examples/answer/main.pr" '新 package/main.pr'
+cp broken.pr '新 package/nested/ignored.pr'
+cp broken.pr '新 package/ignored.txt'
+ln -s ../broken.pr '新 package/link.pr'
+run ./third check '新 package'
+ln -s "$root/examples/hello.pr" linked-source.pr
+run ./third check linked-source.pr
+run ./third build '新 package' -o answer
+run ./answer > output
+printf '42\n' | cmp - output
+run ./third test '新 package' -o answer-test
+run ./answer-test > output
+printf 'cross-file call\n' | cmp - output
+for platform in windows-x64 linux-x64 linux-arm64; do
+    run ./third build "$root/examples/answer" -o "original-$platform" --target "$platform"
+    run ./third build '新 package' -o "copy-$platform" --target "$platform"
+    cmp "original-$platform" "copy-$platform"
+done
+if run ./third check empty-package 2>error; then exit 1; fi
+grep -q 'directory contains no .pr files' error
+printf 'package other\n' > '新 package/math.pr'
+if run ./third build '新 package' -o bad-package 2>error; then exit 1; fi
+test ! -e bad-package
+grep -Fq 'math.pr: error at byte 8: expected package main (line 1, column 9)' error
+printf 'package main\nfn double(int value) -> int { true }' > '新 package/math.pr'
+if run ./third check '新 package' 2>error; then exit 1; fi
+grep -q 'math.pr: error at byte .*type mismatch (line 2,' error
+printf 'package main\nfn main() {}' > '新 package/math.pr'
+if run ./third check '新 package' 2>error; then exit 1; fi
+grep -Fq 'math.pr: error at byte 16: duplicate function (line 2, column 4)' error
+printf 'package main\n// \200' > '新 package/math.pr'
+if run ./third check '新 package' 2>error; then exit 1; fi
+grep -Fq 'math.pr: error at byte 16: invalid UTF-8' error
+printf '\357\273\277package main\nfn double(int value) -> int { value * 2 }' > '新 package/math.pr'
+run ./third check '新 package'
+printf 'package main\nfn before() -> int => double(3) // no final newline' > '新 package/first.pr'
+run ./third check '新 package'
+printf 'package main\nfn before() { ' > '新 package/first.pr'
+if run ./third check '新 package' 2>error; then exit 1; fi
+grep -q 'first.pr: error at byte .*unclosed block' error
+echo 'Native multi-file packages and per-file diagnostics passed'
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null
 cp ./-unit.pr ./-

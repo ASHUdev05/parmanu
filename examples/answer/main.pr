@@ -1,0 +1,11 @@
+package main
+
+import "std/io"
+
+fn main() {
+	io.println(double(21))
+}
+
+test "cross-file call" {
+	assert(double(21) == 42)
+}

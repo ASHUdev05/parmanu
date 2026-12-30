@@ -1,0 +1,5 @@
+package main
+
+fn double(int value) -> int {
+	value * 2
+}

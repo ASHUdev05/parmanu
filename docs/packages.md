@@ -2,9 +2,34 @@
 
 ## Available commands
 
+The standalone compiler accepts a directory for `check`, `build` and
+`test`. Try the [answer example](../examples/answer) from the repository root.
+
+```sh
+parmanu check examples/answer
+parmanu build examples/answer -o answer.exe
+parmanu test examples/answer -o answer-tests.exe
+```
+
+Each command processes regular files ending in lowercase `.pr` directly
+inside the directory, in UTF-8 filename order. Subdirectories and linked
+entries are skipped. Each file starts with `package main` and can import
+`"std/io"` and `"std/text"` using separate import statements. Function
+bodies may call functions in later files. Types and constants still need
+to be declared before use. Source diagnostics use the original file's
+path, byte offset, line and Unicode scalar column.
+
+This mode needs no manifest and does not resolve external imports or read
+vendor locks. Up to 512 files share 1,047,152 bytes of staging space,
+including the UTF-8 path and three bytes of bookkeeping per file. Build
+and test require `-o` and support `--target`. Test emits a separate executable.
+The wrapper uses this native path for directories without `parmanu.mod`.
+
+### Modules and dependencies
+
 Use `.\parmanu.ps1 init github.com/owner/project` in the project root and `.\parmanu.ps1 run .` to build a directory. Install a dependency explicitly with `.\parmanu.ps1 get github.com/owner/library@v1.0.0`. An optional final argument supplies a local Git repository. Git is used during installation only. Install transitive modules explicitly for now.
 
-The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. The wrapper verifies vendored contents offline. It qualifies module symbols using a token pass. Qualified imports inside interpolated strings, complex shadowing and all Unicode identifiers in package names are not fully supported. The standalone executable accepts one compilation unit.
+The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. The wrapper verifies vendored contents offline. It qualifies module symbols using a token pass. Qualified imports inside interpolated strings, complex shadowing and all Unicode identifiers in package names are not fully supported.
 
 ## Target design
 

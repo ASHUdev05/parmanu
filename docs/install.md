@@ -20,6 +20,14 @@ parmanu build hello.pr -o hello-arm64 --target linux-arm64
 
 Use fresh output paths. Windows requires a `.exe` suffix for Windows programs. When moving a Linux executable from Windows, set its executable bit on Linux with `chmod +x`. Run each program on a compatible system.
 
+## Building one directory
+
+Inside a directory of `package main` files, run `parmanu check .` and
+`parmanu build . -o app.exe`. Use `parmanu test . -o tests.exe` to build
+a test executable. Each command reads the immediate regular `.pr` files
+in filename order. The standalone compiler supports `std/io` and `std/text`
+imports. Imports from other directories still require the module wrapper.
+
 ## Reading source from standard input
 
 For the standalone compiler, a single `-` in the source position reads UTF-8

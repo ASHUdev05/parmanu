@@ -373,11 +373,40 @@ stderr_off:
 fail:
     mov rax, [r15+0x600410]
     mov [r15+0x600408], rax
+    # Map the combined cursor to the last file starting at or before it.
+    mov rcx, [r15+0x6004d0]
+    test rcx, rcx
+    jz fail_path
+    mov rdx, [rsp+16]
+    shl rcx, 4
+find_unit:
+    sub rcx, 16
+    mov rax, [r15+rcx+0x1000400]
+    cmp rax, rdx
+    jbe found_unit
+    test rcx, rcx
+    jnz find_unit
+    jmp fail_path
+found_unit:
+    mov [r15+0x6004d8], rax
+    mov rax, [r15+rcx+0x1000408]
+    mov edx, eax
+    cmp edx, 0x610000
+    jb fail_path
+    mov rcx, rax
+    shr rcx, 32
+    add rcx, rdx
+    cmp rcx, 0x710000
+    ja fail_path
+    mov [r15+0x6004c8], rax
+fail_path:
     call walk_diagnostic
     lea rdx, [rip+prefix]
     mov r8d, 14
     call write
-    push qword ptr [rsp+16]
+    mov rax, [rsp+16]
+    sub rax, [r15+0x6004d8]
+    push rax
     call print_int
     add rsp, 8
     lea rdx, [rip+colon]
@@ -392,7 +421,7 @@ fail:
     ja end_diagnostic
     mov r8d, 1
     mov edx, 1
-    xor ecx, ecx
+    mov rcx, [r15+0x6004d8]
 position_loop:
     cmp rcx, r9
     jae report_position
@@ -921,6 +950,7 @@ check_command:
     lea r8, [rip+check_word]
     call word_is
     mov qword ptr [r15+0x600480], 0
+    mov byte ptr [r15+0x600490], 2
     jmp open_input
 command_build:
     cmp ecx, 7
@@ -953,6 +983,7 @@ default_target:
     mov byte ptr [r15+0x600490], 5
     jmp command_output
 normal_build:
+    mov byte ptr [r15+0x600490], 1
     lea r8, [rip+build_word]
 command_output:
     call word_is
@@ -989,15 +1020,20 @@ open_input:
     je usage
     jmp input_ready
 open_source_file:
-    cmp byte ptr [r15+0x600490], 7
-    je format_input
-    cmp byte ptr [r15+0x600490], 8
-    jne source_ready
+    cmp byte ptr [r15+0x600490], 6
+    je source_ready
 format_input:
     call qword ptr [r15+0x600100] # GetFileAttributesW
+    mov rcx, [r15+0x600510]
+    cmp byte ptr [r15+0x600490], 6
+    ja require_regular
+    cmp byte ptr [r15+0x6004b8], 0
+    jne require_regular
+    test eax, 16
+    jz source_ready
+require_regular:
     test eax, 0x400 # reparse point
     jnz file_error
-    mov rcx, [r15+0x600510]
     test eax, 16
     jnz walk_root
     cmp byte ptr [r15+0x600490], 8
@@ -1058,6 +1094,11 @@ walk_root_copy:
     jnz walk_root_copy
     movzx eax, byte ptr [r15+0x600490]
     mov [r15+0x6004b8], al
+    cmp eax, 7
+    jae walk_formatter
+    add eax, 10
+    jmp command_end
+walk_formatter:
     add eax, 2
     jmp command_end
 walk_request:
@@ -1066,6 +1107,8 @@ walk_request:
     mov qword ptr [r15+0x6004b0], 0
     mov eax, [r15+0x1000200]
     mov rdx, [r15+0x6004c0]
+    cmp eax, 5
+    je package_input
     lea r9, [r15+rdx+0x780000]
     lea rcx, [r15+0x750000]
     cmp eax, 1
@@ -1281,6 +1324,33 @@ create_destination:
     leave
     ret
 .endif
+
+# Request 5 repacks the sorted source bytes and paths into the input buffer.
+# Clear the staging words before image emission, including header padding.
+package_input:
+    mov rcx, [r15+0x1000210]
+    cmp rcx, 512
+    ja file_error
+    mov [r15+0x6004d0], rcx
+    mov r8, [r15+0x1000218]
+    cmp r8, 1048576
+    jae file_error
+    shl rcx, 4
+    mov rax, [r15+rcx+0x1000400] # Last boundary excludes the path strings.
+    cmp rax, r8
+    ja file_error
+    mov [r15+0x600420], rax
+    mov byte ptr [r15+0x600428], 1
+    mov qword ptr [r15+0x6004c8], 0
+    xor ecx, ecx
+package_byte:
+    cmp rcx, r8
+    jae command_end
+    mov al, [r15+rcx*8+0x800000]
+    mov [r15+rcx+0x610000], al
+    mov qword ptr [r15+rcx*8+0x800000], 0
+    inc rcx
+    jmp package_byte
 walk_diagnostic:
     mov rax, [r15+0x6004c8]
     test rax, rax

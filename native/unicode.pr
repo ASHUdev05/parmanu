@@ -29,14 +29,18 @@ fn scalar(string s, int p) -> int {
 }
 
 fn validate_source(string s) -> int {
-	int p = 0;
+	validate_from(s, 0)
+}
+
+fn validate_from(string s, int start) -> int {
+	int p = start;
 	for text.byte(s, p) >= 0 {
 		let c = scalar(s, p);
 		if c == 0 { io.fail(p, "NUL in source"); }
 		p += width(text.byte(s, p));
 	}
-	if scalar(s, 0) == 65279 { return 3; }
-	0
+	if scalar(s, start) == 65279 { return start + 3; }
+	start
 }
 
 fn range_bound(string data, int offset) -> int {

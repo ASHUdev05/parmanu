@@ -188,10 +188,8 @@ open_input:
     b input_ready
 open_source_file:
     mov x2,#0
-    cmp x26,#7
-    b.eq format_input
-    cmp x26,#8
-    b.ne source_ready
+    cmp x26,#6
+    b.ls source_ready
 format_input:
     mov x2,#0x8800 // AArch64 O_NOFOLLOW | O_NONBLOCK
 source_ready:
@@ -199,10 +197,8 @@ source_ready:
     svc #0
     tbnz x0,#63,file_error
     mov x19,x0
-    cmp x26,#7
-    b.eq format_stat
-    cmp x26,#8
-    b.ne input_ready
+    cmp x26,#6
+    b.eq input_ready
 format_stat:
     mov x1,#0x740000
     add x1,x1,#0x2000
@@ -213,10 +209,16 @@ format_stat:
     and w7,w6,#0xf000
     cmp w7,#0x4000
     b.eq walk_root
+    cmp x26,#6
+    b.hi require_regular
+    mov x3,#0x600000
+    ldr x3,[x3,#0x4b8]
+    cbz x3,input_ready
+require_regular:
     cmp w7,#0x8000
     b.ne file_error
-    cmp x26,#7
-    b.eq input_ready
+    cmp x26,#8
+    b.ne input_ready
     mov w7,#0x92 // At least one write bit must be set.
     tst w6,w7
     b.eq file_error
@@ -246,6 +248,11 @@ walk_root_copy:
     add x3,x3,#1
     cbnz w4,walk_root_copy
     str x26,[x14,#0x4b8]
+    cmp x26,#7
+    b.hs walk_formatter
+    add x0,x26,#10
+    done
+walk_formatter:
     add x0,x26,#2
     done
 walk_request:
@@ -254,6 +261,8 @@ walk_request:
     ldr x3,[x14,#0x4b0]
     str x3,[x14,#0x4c8]
     str xzr,[x14,#0x4b0]
+    cmp x0,#5
+    b.eq package_input
     mov x9,#0x750000
     ldr x10,[x14,#0x4c0]
     mov x11,#0x780000
@@ -270,6 +279,30 @@ walk_request:
     mov x0,#-100
     mov x1,x9
     b format_input
+// Restore a single contiguous input and zero the future image workspace.
+package_input:
+    mov x1,#0x1000000
+    ldr x2,[x1,#0x210]
+    cmp x2,#512
+    b.hi file_error
+    str x2,[x14,#0x4d0]
+    ldr x3,[x1,#0x218]
+    cmp x3,#0x100000
+    b.hs file_error
+    add x1,x1,x2,lsl #4
+    ldr x23,[x1,#0x400] // Last boundary excludes the path strings.
+    cmp x23,x3
+    b.hi file_error
+    str xzr,[x14,#0x4c8]
+    mov x0,#0
+package_byte:
+    cmp x0,x3
+    b.hs command_done
+    ldr x2,[x25,x0,lsl #3]
+    strb w2,[x27,x0]
+    str xzr,[x25,x0,lsl #3]
+    add x0,x0,#1
+    b package_byte
 walk_close:
     mov x0,x19
     mov x8,#57
@@ -634,11 +667,40 @@ number_end:
     ret
 fail:
     mov x20,#2
+    // Find the source file containing the absolute cursor.
+    mov x14,#0x600000
+    ldr x3,[x14,#0x4d0]
+    cbz x3,fail_path
+    mov x4,#0x1000000
+    add x4,x4,#0x400
+    ldr x5,[x28,#16]
+find_unit:
+    sub x3,x3,#1
+    add x6,x4,x3,lsl #4
+    ldp x7,x8,[x6]
+    cmp x7,x5
+    b.ls found_unit
+    cbnz x3,find_unit
+    b fail_path
+found_unit:
+    str x7,[x14,#0x4d8]
+    mov w6,w8
+    cmp x6,x27
+    b.lo fail_path
+    add x6,x6,x8,lsr #32
+    sub x6,x6,x27
+    cmp x6,#0x100000
+    b.hi fail_path
+    str x8,[x14,#0x4c8]
+fail_path:
     bl walk_diagnostic
     adr x1,prefix
     mov x2,#14
     bl write_all
     ldr x3,[x28,#16]
+    mov x4,#0x600000
+    ldr x4,[x4,#0x4d8]
+    sub x3,x3,x4
     bl decimal
     bl write_all
     adr x1,colon
@@ -653,7 +715,8 @@ fail:
     b.hi end_diagnostic
     mov x10,#1
     mov x11,#1
-    mov x12,#0
+    mov x12,#0x600000
+    ldr x12,[x12,#0x4d8]
 position_loop:
     cmp x12,x9
     b.hs position_ready

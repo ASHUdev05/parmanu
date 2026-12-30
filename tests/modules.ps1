@@ -4,6 +4,9 @@ $driver = "$root/parmanu.ps1"
 $fixture = "$root/target/modules-$([Guid]::NewGuid().ToString('N'))"
 [void][IO.Directory]::CreateDirectory("$fixture/library")
 [void][IO.Directory]::CreateDirectory("$fixture/app")
+& $driver check "$root/examples/answer"
+& $driver build "$root/examples/answer" "$fixture/answer.exe"
+if ((& "$fixture/answer.exe") -ne '42') { throw 'Native directory build failed' }
 Push-Location "$fixture/library"
 try {
     & $driver init github.com/example/math

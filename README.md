@@ -40,7 +40,19 @@ From PowerShell at the repository root, bootstrap once using the included Window
 .\target\hello.exe
 ```
 
-The example prints `Answer: 42`. The executable accepts a single file. The PowerShell wrapper also supports modules, documentation, running programs, and tests.
+The example prints `Answer: 42`. To build a [multi-file program](examples/answer)
+with the standalone compiler, pass the directory as the input.
+
+```sh
+parmanu check examples/answer
+parmanu build examples/answer -o answer.exe
+parmanu test examples/answer -o answer-tests.exe
+```
+
+Run the first executable to print `42`, or the second to exercise the
+cross-file test. Inside a package directory you can use `.` as the input.
+For [imports from other directories](docs/packages.md), documentation or
+building and running in one step, use the PowerShell wrapper.
 
 ```powershell
 .\parmanu.ps1 run examples\संगणना.pr

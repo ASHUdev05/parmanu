@@ -20,7 +20,14 @@ The standalone commands also accept [standard input](install.md#reading-source-f
 in place of the source path except when using `fmt -w`. A bare `-` now selects stdin. Use `./-` for
 a file of that name. The no-argument binary filter protocol is unchanged.
 
-For a directory use `fmt DIR --check` or `fmt DIR -w`. The native compiler
+For a single executable package, `check DIR`, `build DIR -o OUTPUT` and
+`test DIR -o OUTPUT` use the [native directory loader](../native/packages.pr).
+It sorts the files, builds a source map and reuses the symbol workspace
+after staging the source. See [directory package limits](packages.md).
+The compiler's own fragments still need the ordered bootstrap concatenation
+because only the lexer fragment carries a package header.
+
+For recursive formatting use `fmt DIR --check` or `fmt DIR -w`. The native compiler
 chooses files in [Parmanu](../native/formatter.pr). Its runtime maintains
 an enumeration stack with up to 64 frames and reuses the input and output
 buffers between sources. See the [directory rules](style.md#formatting-directories).

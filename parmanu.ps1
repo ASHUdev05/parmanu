@@ -154,7 +154,7 @@ if ($Command -in @('bootstrap','rebuild')) {
 }
 if (!$Source) { throw 'Provide a .pr source file' }
 $file = (Resolve-Path -LiteralPath $Source).Path
-if (Test-Path -LiteralPath $file -PathType Container) {
+if ((Test-Path -LiteralPath $file -PathType Container) -and (Test-Path -LiteralPath (Join-Path $file 'parmanu.mod'))) {
     Join-ParmanuModule $file "$target/module.pr"
     $file = "$target/module.pr"
 }
@@ -164,7 +164,11 @@ if ($Command -eq 'test') {
     [Console]::Write((Invoke-ParmanuProgram "$target/unit-tests.exe"))
     return
 }
-if ($Command -eq 'check') { Invoke-ParmanuCompiler $compiler $file ''; return }
+if ($Command -eq 'check') {
+    & $compiler check $file
+    if ($LASTEXITCODE) { throw "Could not check $file" }
+    return
+}
 if ($OutputTarget -ne 'windows-x64') {
     if (!$OutputPath) { throw 'Provide an output path for the cross-compiled program' }
     & $compiler build $file -o $OutputPath --target $OutputTarget
@@ -174,7 +178,8 @@ if ($OutputTarget -ne 'windows-x64') {
 if (!$OutputPath) { $OutputPath = "$target/program-$([IO.Path]::GetFileNameWithoutExtension($file)).exe" }
 $destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($OutputPath)
 if ([IO.Path]::GetExtension($destination) -ne '.exe') { throw 'Expected an .exe output path' }
-Invoke-ParmanuCompiler $compiler $file $destination
+& $compiler build $file -o $destination
+if ($LASTEXITCODE) { throw "Could not build $file" }
 if ($Command -eq 'run') {
     [Console]::Write((Invoke-ParmanuProgram $destination))
 }

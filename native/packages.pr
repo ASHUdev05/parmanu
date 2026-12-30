@@ -1,0 +1,112 @@
+// Requests select enter, next, open, close or commit the combined input.
+// The runtime keeps the current path alive until the next directory entry.
+fn directory_request(int operation) -> int {
+	io.store(1048640, operation)
+	io.command()
+}
+
+fn byte_length(string s) -> int {
+	int n = 0
+	for text.byte(s, n) >= 0 { n += 1 }
+	n
+}
+
+fn path_separator(int c) -> bool {
+	// Use the host saved before --target selection.
+	c == 47 || c == 92 && io.load(1048645) == 0
+}
+
+fn filename_start(string path, int stop) -> int {
+	int i = stop
+	for i > 0 && !path_separator(text.byte(path, i - 1)) { i -= 1 }
+	i
+}
+
+// Before code generation the symbol workspace is free. Each record holds
+// the next index, path length, source length, path bytes and source bytes.
+fn package_before(int a, int b) -> bool {
+	int i = 0
+	for i < io.load(a + 1) && i < io.load(b + 1) {
+		let x = io.load(a + 3 + i)
+		let y = io.load(b + 3 + i)
+		if x != y { return x < y }
+		i += 1
+	}
+	io.load(a + 1) < io.load(b + 1)
+}
+
+fn package_copy(int dest, int src, int count) {
+	int i = 0
+	for i < count {
+		io.store(dest + i, io.load(src + i))
+		i += 1
+	}
+}
+
+fn collect_package() {
+	directory_request(1)
+	int kind = directory_request(2)
+	int count = 0
+	int head = 0
+	int cursor = 1050000
+	int size = 0
+	for kind != 0 {
+		let path = io.read()
+		let n = byte_length(path)
+		if kind == 2 && n - filename_start(path, n) > 3 && token_at(path, n - 3, ".pr") {
+			directory_request(3)
+			let source = io.read()
+			let length = byte_length(source)
+			if count >= 512 { io.fail(0, "package exceeds 512 files") }
+			if cursor + 3 + n + length > 2097152 { io.fail(0, "package exceeds input capacity") }
+			io.store(cursor + 1, n)
+			io.store(cursor + 2, length)
+			ascii(cursor + 3, path)
+			ascii(cursor + 3 + n, source)
+			directory_request(4)
+			int previous = 0
+			int next = head
+			for next != 0 && package_before(next, cursor) {
+				previous = next
+				next = io.load(next)
+			}
+			io.store(cursor, next)
+			if previous == 0 { head = cursor }
+			else { io.store(previous, cursor) }
+			cursor += 3 + n + length
+			size += length + 2
+			count += 1
+		}
+		kind = directory_request(2)
+	}
+	if count == 0 { io.fail(0, "directory contains no .pr files") }
+
+	// Preserve original file offsets and keep paths outside the parser's view.
+	// Each map entry is a source start and a packed string in the input buffer.
+	int at = 0
+	int path_at = size
+	int map = 1048704
+	for head != 0 {
+		let n = io.load(head + 1)
+		let length = io.load(head + 2)
+		io.store(map, at)
+		io.store(map + 1, n * 4294967296 + 6356992 + path_at)
+		package_copy(path_at, head + 3, n)
+		package_copy(at, head + 3 + n, length)
+		at += length
+		// Stop line comments and expression bodies before the next file.
+		// The declaration pass excludes these synthetic delimiters.
+		io.store(at, 10)
+		io.store(at + 1, 59)
+		at += 2
+		path_at += n
+		map += 2
+		head = io.load(head)
+	}
+	io.store(map, size)
+	io.store(1048642, count)
+	io.store(1048643, path_at)
+	directory_request(5)
+	int i = 1050000
+	for i < cursor { io.store(i, 0); i += 1 }
+}

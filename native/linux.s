@@ -221,23 +221,19 @@ open_input:
     jmp input_ready
 open_source_file:
     xor esi, esi
-    cmp r8d, 7
-    je format_input
-    cmp r8d, 8
-    jne source_ready
+    mov [r15+0x600498], rdi
+    cmp r8d, 6
+    jbe source_ready
 format_input:
     mov esi, 0x20800 # O_NOFOLLOW | O_NONBLOCK
-    mov [r15+0x600498], rdi
 source_ready:
     mov eax, 2
     syscall
     test rax, rax
     js file_error
     mov [r15+0x600400], rax
-    cmp r8d, 7
-    je format_stat
-    cmp r8d, 8
-    jne input_ready
+    cmp r8d, 6
+    je input_ready
 format_stat:
     mov rdi, rax
     lea rsi, [r15+0x742000]
@@ -249,10 +245,15 @@ format_stat:
     and eax, 0xf000
     cmp eax, 0x4000
     je walk_root
+    cmp r8d, 6
+    ja require_regular
+    cmp byte ptr [r15+0x6004b8], 0
+    je input_ready
+require_regular:
     cmp eax, 0x8000
     jne file_error
-    cmp r8d, 7
-    je input_ready
+    cmp r8d, 8
+    jne input_ready
     test dword ptr [rsi+24], 0x92 # At least one write bit must be set.
     jz file_error
     cmp qword ptr [rsi+16], 1
@@ -282,6 +283,11 @@ walk_root_copy:
     test al, al
     jnz walk_root_copy
     mov [r15+0x6004b8], r8b
+    cmp r8d, 7
+    jae walk_formatter
+    lea eax, [r8+10]
+    ret
+walk_formatter:
     lea eax, [r8+2]
     ret
 walk_request:
@@ -289,6 +295,8 @@ walk_request:
     mov [r15+0x6004c8], rax
     mov rax, [r15+0x1000200]
     mov qword ptr [r15+0x6004b0], 0
+    cmp eax, 5
+    je package_input
     lea r9, [r15+0x750000]
     mov r10, [r15+0x6004c0]
     lea r8, [r15+r10+0x780000]

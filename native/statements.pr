@@ -285,29 +285,30 @@ fn compile_function(string s, int f) {
 
 fn main() {
 	let command = io.command();
+	io.store(1048645, io.load(1048610));
 	select_target();
 	if command == 3 { print_version(); }
-	else if command == 4 { io.fail(0, "usage: parmanu build INPUT -o OUTPUT [--target TARGET] | check INPUT | fmt INPUT [--check | -w | -o OUTPUT] | test INPUT -o TEST [--target TARGET] | version (INPUT is a file or - for stdin)"); }
+	else if command == 4 { io.fail(0, "usage: parmanu build INPUT -o OUTPUT [--target TARGET] | check INPUT | fmt INPUT [--check | -w | -o OUTPUT] | test INPUT -o TEST [--target TARGET] | version (INPUT is a file, directory or - for stdin)"); }
 	else if command == 6 || command == 7 || command == 8 { format_source(command); }
 	else if command == 9 || command == 10 { format_directory(command); }
+	else if command == 11 || command == 12 || command == 15 {
+		collect_package();
+		compile_source(command - 10);
+	}
 	else { compile_source(command); }
 }
 
-fn compile_source(int command) {
-	let s = io.read();
-	int i = expect(s, skip(s, validate_source(s)), "package");
-	i = expect(s, i, "main");
+// Limit each signature pass to the current file while retaining absolute
+// offsets for references to earlier declarations. No token can span files.
+fn declare_file(string s, int start) {
+	int i = expect(s, skip(s, validate_from(s, start)), "package");
+	if token(s, i) != "main" { io.fail(i, "expected package main"); }
+	i = advance(s, i);
 	for token(s, i) == "import" {
 		i = advance(s, i);
 		if token(s, i) != "\"std/io\"" && token(s, i) != "\"std/text\"" { io.fail(i, "unsupported package"); }
 		i = advance(s, i);
 	}
-	io.store(1048576, 512);
-	runtime_code();
-	io.store(1048578, 1050000);
-	io.store(1048581, 1200000);
-	io.store(1048590, 40);
-	io.store(1048599, 91);
 	for text.byte(s, i) >= 0 {
 		if token(s, i) == "pub" { i = advance(s, i); }
 		let decl = token(s, i);
@@ -317,6 +318,26 @@ fn compile_source(int command) {
 		else if decl == "enum" { i = enum_decl(s, i); }
 		else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i); }
 		else { i = signature(s, i); }
+	}
+}
+
+fn compile_source(int command) {
+	let s = io.read();
+	let count = io.load(1048642);
+	// Check the first boundary before taking any UTF-8 slices.
+	if count > 0 { scalar(s, 0); }
+	io.store(1048576, 512);
+	runtime_code();
+	io.store(1048578, 1050000);
+	io.store(1048581, 1200000);
+	io.store(1048590, 40);
+	io.store(1048599, 91);
+	if count == 0 { declare_file(s, 0); }
+	int unit = 0;
+	for unit < count {
+		let slot = 1048704 + unit * 2;
+		declare_file(text.slice(s, 0, io.load(slot + 2) - 2), io.load(slot));
+		unit += 1;
 	}
 	let entry = lookup(s, "main");
 	init_entry();

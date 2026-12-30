@@ -60,53 +60,37 @@ fn operator_width(string s, int p, int before) -> int {
 	0
 }
 
-// During a directory walk the driver retains the path until the next entry.
-// Requests select enter, next, open source and close source respectively.
-fn format_request(int operation) -> int {
-	io.store(1048640, operation)
-	io.command()
-}
-
 fn format_skip(string name) -> bool {
 	name == "." || name == ".." || name == ".git" || name == "target" || name == "vendor" || name == ".rustup" || name == ".cargo-home"
-}
-
-fn format_separator(int c) -> bool {
-	c == 47 || c == 92 && io.load(1048610) == 0
 }
 
 // Keep negative compiler fixtures out of recursive rewrites even when the
 // caller starts at the tests directory itself.
 fn format_fixtures(string path, int start) -> bool {
 	int stop = start
-	for stop > 0 && format_separator(text.byte(path, stop - 1)) { stop -= 1 }
-	if stop < 5 || stop > 5 && !format_separator(text.byte(path, stop - 6)) { return false }
+	for stop > 0 && path_separator(text.byte(path, stop - 1)) { stop -= 1 }
+	if stop < 5 || stop > 5 && !path_separator(text.byte(path, stop - 6)) { return false }
 	token_at(path, stop - 5, "tests")
 }
 
 fn format_directory(int command) {
-	format_request(1)
-	int kind = format_request(2)
+	directory_request(1)
+	int kind = directory_request(2)
 	for kind != 0 {
 		let path = io.read()
-		int start = 0
-		int end_at = 0
-		for text.byte(path, end_at) >= 0 {
-			let c = text.byte(path, end_at)
-			if format_separator(c) { start = end_at + 1 }
-			end_at += 1
-		}
+		let end_at = byte_length(path)
+		let start = filename_start(path, end_at)
 		let name = text.slice(path, start, end_at)
 		if kind == 1 {
 			if !format_skip(name) && !(name == "fail" && format_fixtures(path, start)) {
 				format_directory(command)
 			}
 		} else if end_at - start > 3 && token_at(path, end_at - 3, ".pr") {
-			format_request(3)
+			directory_request(3)
 			if format_source(command) { io.println(path) }
-			format_request(4)
+			directory_request(4)
 		}
-		kind = format_request(2)
+		kind = directory_request(2)
 	}
 }
 
