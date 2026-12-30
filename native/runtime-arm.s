@@ -162,11 +162,19 @@ output_flag:
 open_input:
     mov x0,#-100
     ldr x1,[x24,#24]
+    // Only a lone "-" keeps the default descriptor 0.
+    ldrb w6,[x1]
+    cmp w6,#45
+    b.ne open_source_file
+    ldrb w6,[x1,#1]
+    cbz w6,input_ready
+open_source_file:
     mov x2,#0
     mov x8,#56
     svc #0
     tbnz x0,#63,file_error
     mov x19,x0
+input_ready:
     mov x0,x26
 command_done:
     done

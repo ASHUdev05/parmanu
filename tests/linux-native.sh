@@ -25,6 +25,11 @@ test ! -s output
 grep -q 'source needs formatting' error
 run ./third fmt 'needs formatting.pr' > formatted.pr
 cmp expected formatted.pr
+cat 'needs formatting.pr' | run ./third fmt - > output
+cmp expected output
+run ./third fmt - --check < formatted.pr
+run ./third fmt - -o stdin.pr < 'needs formatting.pr'
+cmp expected stdin.pr
 run ./third fmt formatted.pr --check
 run ./third fmt formatted.pr > output
 cmp formatted.pr output
@@ -41,6 +46,15 @@ if run ./third fmt broken.pr > output 2>error; then exit 1; fi
 test ! -s output
 grep -q 'unclosed delimiter' error
 root=$OLDPWD
+cp "$root/examples/unit.pr" ./-unit.pr
+run ./third check -unit.pr < /dev/null
+cp ./-unit.pr ./-
+run ./third check ./- < /dev/null
+run ./third check - < ./-unit.pr
+run ./third test - -o stdin-tests < ./-unit.pr
+run ./stdin-tests
+cat compiler.pr | run ./third build - -o piped
+cmp third piped
 printf 'नमस्ते 🌍' > 'नमस्ते 🌍.txt'
 : > empty.txt
 printf '\300\257' > bad.txt
@@ -89,6 +103,9 @@ for src in "$root"/tests/trap/*.pr; do
     grep -Eq 'runtime error|assertion failed' error
 done
 printf 'package main\n// \300\257' > invalid.pr
+if run ./third build - -o invalid-output < invalid.pr 2>error; then exit 1; fi
+test ! -e invalid-output
+grep -q 'UTF-8' error
 if run ./third fmt invalid.pr > output 2>error; then exit 1; fi
 test ! -s output
 grep -q 'invalid UTF-8' error

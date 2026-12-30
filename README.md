@@ -56,6 +56,8 @@ Read [Idiomatic Parmanu](docs/style.md) for naming, literal tab indentation, err
 
 Use `parmanu fmt main.pr` to print formatted source or `parmanu fmt main.pr --check` to check it without writing. On all three hosts, `parmanu fmt main.pr -o formatted.pr` saves a new copy and refuses to overwrite an existing file.
 
+Editors can send unsaved UTF-8 source to `parmanu fmt -` or `parmanu check -` over [standard input](docs/install.md#reading-source-from-standard-input). The standalone `build` and `test` commands also accept `-` as the source.
+
 Format a source file or directory in place with `.\parmanu.ps1 fmt examples`. Check formatting without editing files using `.\parmanu.ps1 fmt . --check`. Run a program's built-in tests with `.\parmanu.ps1 test examples/unit.pr`.
 
 ## Explore the implementation

@@ -20,6 +20,24 @@ parmanu build hello.pr -o hello-arm64 --target linux-arm64
 
 Use fresh output paths. Windows requires a `.exe` suffix for Windows programs. When moving a Linux executable from Windows, set its executable bit on Linux with `chmod +x`. Run each program on a compatible system.
 
+## Reading source from standard input
+
+For the standalone compiler, a single `-` in the source position reads UTF-8
+from standard input until EOF. This applies to `fmt`, `check`, `build` and
+`test`. The same size limit applies as for files (less than 1 MiB).
+If you previously passed a file literally named `-`, use `./-` instead.
+Names such as `-example.pr` still refer to files. Output paths are unchanged.
+
+```sh
+parmanu fmt - < main.pr
+parmanu check - < main.pr
+parmanu build - -o hello < main.pr
+parmanu test - -o unit-tests < unit.pr
+```
+
+These examples use a Linux shell. On Windows use a byte-preserving pipe
+or input redirection in cmd.exe and give Windows executables a `.exe` suffix.
+
 ## Formatting a file
 
 The installed compiler includes the formatter. Run `parmanu fmt hello.pr` to preview formatted text or `parmanu fmt hello.pr --check` to check the source without editing it. To save a separate UTF-8 copy, run `parmanu fmt hello.pr -o formatted.pr`. The destination must be new. All three commands leave the input untouched.

@@ -287,7 +287,7 @@ fn main() {
 	let command = io.command();
 	select_target();
 	if command == 3 { print_version(); }
-	else if command == 4 { io.fail(0, "usage: parmanu build INPUT.pr -o OUTPUT [--target TARGET] | check INPUT.pr | fmt INPUT.pr [--check | -o OUTPUT] | test INPUT.pr -o TEST [--target TARGET] | version"); }
+	else if command == 4 { io.fail(0, "usage: parmanu build INPUT -o OUTPUT [--target TARGET] | check INPUT | fmt INPUT [--check | -o OUTPUT] | test INPUT -o TEST [--target TARGET] | version (INPUT is a file or - for stdin)"); }
 	else if command == 6 || command == 7 { format_source(command == 7); }
 	else { compile_source(command); }
 }

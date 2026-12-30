@@ -959,6 +959,12 @@ extension_check:
     call word_is
 open_input:
     mov rcx, [r15+0x600510]
+    # Keep the startup stdin handle for an exact UTF-16 "-".
+    cmp word ptr [rcx], 45
+    jne open_source_file
+    cmp word ptr [rcx+2], 0
+    je input_ready
+open_source_file:
     mov edx, 0x80000000
     mov r8d, 1
     xor r9d, r9d
@@ -969,6 +975,7 @@ open_input:
     cmp rax, -1
     je file_error
     mov [r15+0x600400], rax
+input_ready:
     movzx eax, byte ptr [r15+0x600490]
     test eax, eax
     jnz command_end

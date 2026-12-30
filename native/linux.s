@@ -196,12 +196,19 @@ output_flag:
     mov [r15+0x600480], rax
 open_input:
     mov rdi, [r9+24]
+    # Only a lone "-" keeps the default descriptor 0.
+    cmp byte ptr [rdi], 45
+    jne open_source_file
+    cmp byte ptr [rdi+1], 0
+    je input_ready
+open_source_file:
     xor esi, esi
     mov eax, 2
     syscall
     test rax, rax
     js file_error
     mov [r15+0x600400], rax
+input_ready:
     mov eax, r8d
 command_end:
     ret

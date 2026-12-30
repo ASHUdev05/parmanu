@@ -16,6 +16,10 @@ Get-FileHash parmanu.exe,next.exe
 
 Native commands include `version`, `check FILE.pr`, `fmt FILE.pr [--check | -o OUTPUT]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
 
+The standalone commands also accept [standard input](install.md#reading-source-from-standard-input)
+in place of the source path. A bare `-` now selects stdin. Use `./-` for
+a file of that name. The no-argument binary filter protocol is unchanged.
+
 ## Linux x64
 
 On Windows run `.\parmanu.ps1 bootstrap -Target linux-x64` and `.\parmanu.ps1 bootstrap -Target linux-arm64` to prepare all three binaries for comparison. Every compiler includes the [ELF writer](../native/elf.pr) and [Windows writer](../native/pe.pr). The same source produces each compiler by changing only the output target. Run `sh tests/linux-native.sh` at the checkout root in Linux x64 to verify two generations, compare all target binaries, run examples and exercise rejection and runtime tests.

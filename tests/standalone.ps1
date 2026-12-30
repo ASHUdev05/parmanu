@@ -63,6 +63,10 @@ try {
         if ($LASTEXITCODE -or $stdout) { throw 'Formatter output command failed' }
         [IO.File]::WriteAllText("$fixture/expected.pr", "fn main() {`n`tlet x = 1`n}`n")
         if ((Get-FileHash '新 copy.pr').Hash -ne (Get-FileHash expected.pr).Hash) { throw 'Unexpected formatter bytes' }
+        $filter = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'fmt - -o stdin.pr' -RedirectStandardInput "$fixture/input.pr" -WindowStyle Hidden -Wait -PassThru
+        if ($filter.ExitCode -or (Get-FileHash stdin.pr).Hash -ne (Get-FileHash expected.pr).Hash) { throw 'Formatting stdin changed bytes' }
+        $piped = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'build - -o piped.exe' -RedirectStandardInput "$dir/compiler.pr" -WindowStyle Hidden -Wait -PassThru
+        if ($piped.ExitCode -or (Get-FileHash piped.exe).Hash -ne (Get-FileHash "$dir/parmanu.exe").Hash) { throw 'Bootstrap from stdin mismatch' }
         $rejected = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'fmt expected.pr -o input.pr' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
         if (!$rejected.ExitCode -or [IO.File]::ReadAllText("$fixture/input.pr") -cne $source) { throw 'Formatter replaced existing output' }
         [IO.File]::WriteAllText("$fixture/नमस्ते 🌍.txt", 'नमस्ते 🌍')
