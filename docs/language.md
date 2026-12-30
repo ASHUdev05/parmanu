@@ -101,14 +101,16 @@ fn area(Shape shape) -> f64 {
 Safe code has no null value. `Optional<T>` is a closed generic enum with `Some(T)` and `None`. `T?` abbreviates the same type. Use `if let`, exhaustive switch, optional chaining, or a lazy fallback.
 
 ```parmanu
-fn findUser(int id) -> Optional<User> {
-    if id == 1 { return Some(User("Ada", 25)) }
-    None
+fn find_user(int id) -> Optional<User> {
+	if id == 1 { return Some(User("Ada", 25)) }
+	None
 }
 
-if let user = findUser(1) { io.println(user.name) }
-let name = findUser(2)?.name ?? "Guest"
+if let user = find_user(1) { io.println(user.name) }
+let name = find_user(2)?.name ?? "Guest"
 ```
+
+An optional access such as `candidate?.age_after(years())` evaluates the receiver once. When it is absent, the method and its arguments are skipped and the result is `None`. When present, an ordinary result becomes `Some(value)` and an already optional result keeps its existing tag. Chaining preserves field visibility and permits only read-only methods. See [the runnable example](../examples/chaining.pr).
 
 Checked errors use declared error types implementing `Error`. A function can list multiple errors after `throws`. The compiler lowers success and failure to a tagged result. Ordinary tuples remain available for independent values.
 

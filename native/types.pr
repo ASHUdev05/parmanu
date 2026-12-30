@@ -7,6 +7,40 @@ fn optional_item(int t) -> int {
 	t - 5
 }
 
+// Skip the entire access, including argument evaluation, when RDX is zero.
+// A method already returning an optional supplies its own presence tag.
+fn optional_member(string s, int p) -> int {
+	if !object_optional(result()) { io.fail(p, "expected optional object"); }
+	let t = optional_item(result());
+	let member = advance(s, p);
+	int i = advance(s, member);
+	machine("4885D2");
+	let absent = branch("0F84");
+	if token(s, i) == "(" {
+		let f = method(s, t, token(s, member));
+		if f == 0 { io.fail(member, "unknown method"); }
+		if io.load(owner(f) + 1) != 0 { io.fail(member, "optional receiver is read-only"); }
+		emit(80);
+		io.store(1048592, io.load(1048592) + 1);
+		i = call_target(s, member, f, i, io.load(1048586), 1);
+		io.store(1048592, io.load(1048592) - 1);
+	} else {
+		let slot = accessible_field(s, t, member);
+		machine("488B80");
+		word32(8 + (slot - record(t) - 8) / 3 * 8);
+		io.store(1048577, io.load(slot + 1));
+	}
+	int output = result();
+	if !optional(output) {
+		if object_type(output) { output += 400; }
+		else if output >= 1 && output <= 4 { output += 5; }
+		else { io.fail(member, "unsupported optional result"); }
+		machine("BA01000000");
+	}
+	link(absent);
+	typed(output, i)
+}
+
 fn pair_type(int first, int second, int p) -> int {
 	if first < 1 || first > 4 || second < 1 || second > 4 { io.fail(p, "expected scalar pair"); }
 	10 + first * 5 + second

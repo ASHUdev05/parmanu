@@ -1,0 +1,4 @@
+package main
+class Account(private int balance) {}
+fn inspect(Account? account) -> int { account?.balance ?? 0 }
+fn main() {}

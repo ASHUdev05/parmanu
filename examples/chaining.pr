@@ -1,0 +1,26 @@
+package main
+import "std/io"
+
+class User(pub string name, pub int age) {
+	pub fn age_after(int years) -> int { self.age + years }
+	pub fn friend() -> User? { Some(User("Kai", 30)) }
+}
+
+fn find_user(int id) -> Optional<User> {
+	if id == 1 { return Some(User("आशा", 25)) }
+	None
+}
+
+fn years() -> int {
+	io.println("evaluated")
+	2
+}
+
+fn main() {
+	let found = find_user(1)
+	io.println(found?.name ?? "Guest")
+	io.println(found?.age_after(years()) ?? -1)
+	io.println(find_user(0)?.age_after(years()) ?? -1)
+	io.println(found?.friend()?.name ?? "Guest")
+	io.println(find_user(0)?.friend()?.name ?? "Guest")
+}

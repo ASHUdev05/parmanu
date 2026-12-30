@@ -124,20 +124,23 @@ fn builtin(string s, int p) -> int {
 
 fn invoke(string s, int p) -> int {
 	let mark = io.load(1048586);
-	int f = lookup(s, token(s, p));
-	int i = advance(s, p);
-	int extra = 0;
+	let i = advance(s, p);
 	if token(s, i) == "." {
 		let member = advance(s, i);
 		if token(s, member) == "init" || io.load(1048606) == 1 { io.fail(member, "invalid method call during initialization"); }
 		let v = receiver(s, p);
-		f = method(s, io.load(v + 1), token(s, member));
+		let f = method(s, io.load(v + 1), token(s, member));
 		if f == 0 { io.fail(member, "unknown method"); }
 		lend(v, io.load(owner(f) + 1), p);
 		emit(80);
-		extra = 1;
-		i = advance(s, member);
+		return call_target(s, p, f, advance(s, member), mark, 1);
 	}
+	call_target(s, p, lookup(s, token(s, p)), i, mark, 0)
+}
+
+fn call_target(string s, int p, int target, int start, int mark, int extra) -> int {
+	int f = target;
+	int i = start;
 	if f == 0 { io.fail(p, "unknown function"); }
 	if token(s, i) == "<" {
 		if io.load(f + 37) != -1 { io.fail(i, "function is not generic"); }
@@ -330,6 +333,7 @@ fn binary(string op, int t, int p) -> int {
 
 fn expression(string s, int p, int minimum) -> int {
 	int i = atom(s, p);
+	for token(s, i) == "?." { i = optional_member(s, i); }
 	for precedence(token(s, i)) >= minimum {
 		let at = i;
 		let op = token(s, i);

@@ -242,14 +242,19 @@ fn receiver(string s, int p) -> int {
 	v
 }
 
-fn field_value(string s, int p, int member, int write) -> int {
-	let v = receiver(s, p);
-	let t = io.load(v + 1);
+fn accessible_field(string s, int t, int member) -> int {
 	let slot = field(s, t, member);
 	if slot == 0 { io.fail(member, "unknown field"); }
 	let access = io.load(slot + 2);
 	if access < 0 && io.load(1048591) != -access { io.fail(member, "private field"); }
 	if access > 0 && !conforms(s, io.load(1048591), access) { io.fail(member, "inaccessible field"); }
+	slot
+}
+
+fn field_value(string s, int p, int member, int write) -> int {
+	let v = receiver(s, p);
+	let t = io.load(v + 1);
+	let slot = accessible_field(s, t, member);
 	if io.load(1048606) != 0 && v == 1101800 && io.load(1740000 + (slot - record(t) - 8) / 3) == 0 {
 		io.fail(member, "field read before initialization");
 	}

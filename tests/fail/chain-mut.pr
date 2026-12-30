@@ -1,0 +1,6 @@
+package main
+class Counter(pub int value) {
+	pub mut fn next() -> int { self.value += 1; self.value }
+}
+fn advance(Counter? counter) -> int { counter?.next() ?? 0 }
+fn main() {}
