@@ -9,4 +9,4 @@ trap 'rm -f -- "$tmp"' EXIT
 install -m 755 -- "$src/parmanu" "$tmp"
 # A hard link fails atomically if the destination exists.
 ln -T -- "$tmp" "$bin/parmanu"
-printf 'Installed %s/parmanu (target windows-x64)\n' "$bin"
+printf 'Installed %s/parmanu\n' "$bin"

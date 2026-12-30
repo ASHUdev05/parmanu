@@ -5,7 +5,7 @@ The native compiler is experimental on Windows x64 and Linux x64. [Examples](../
 | Area | Working subset | Remaining work |
 | --- | --- | --- |
 | Native bootstrap | Direct x64 PE and ELF output, single-file build and check, byte-identical self-rebuild | Other targets, optimization pipeline, debug information |
-| [Packages](install.md) | Windows x64 self-hosted compiler and Linux x64 and ARM64 cross-compilers targeting Windows x64 | Native ARM64 output, signing and hardware validation on ARM64 |
+| [Packages](install.md) | Windows and Linux x64 self-hosted compilers and Linux x64 and ARM64 cross-compilers targeting Windows x64 | Native ARM64 output, signing and hardware validation on ARM64 |
 | Values | Signed 64-bit int, basic f64, bool, UTF-8 string, char, arithmetic, comparisons, simple bindings | Additional integer widths, general conversions, full floating-point formatting |
 | Control | Conditions, C-style and condition loops, ranges, scalar switch and switch expressions, break and continue | Nested patterns and multiple payload fields |
 | Functions | Named scalar arguments and literal defaults, typed arguments, final expressions, expression bodies, pairs, explicit and inferred one-parameter generic specialization | General constraints, higher-order functions, general closure capture |
