@@ -13,21 +13,65 @@ parmanu test examples/answer -o answer-tests.exe
 ```
 
 Each command processes regular files ending in lowercase `.pr` directly
-inside the directory, in UTF-8 filename order. Subdirectories and linked
-entries are skipped. Each file starts with `package main` and can import
-`"std/io"` and `"std/text"` using separate import statements. Function
+inside the directory, in UTF-8 filename order. Linked entries and unrelated
+subdirectories are skipped. Each root file starts with `package main` and
+can import `"std/io"` and `"std/text"` separately or as a group. Function
 bodies may call functions in later files. Types and constants still need
 to be declared before use. Source diagnostics use the original file's
 path, byte offset, line and Unicode scalar column.
 
-This mode needs no manifest and does not resolve external imports or read
-vendor locks. Up to 512 files share 1,047,152 bytes of staging space,
+Without a manifest, up to 512 files share 1,047,152 bytes of staging space,
 including the UTF-8 path and three bytes of bookkeeping per file. Build
 and test require `-o` and support `--target`. Test emits a separate executable.
 The wrapper uses this native path for directories without `parmanu.mod`.
 After resolving any module imports, `.\parmanu.ps1 run PATH` delegates
 execution to the native compiler. Supply an explicit output path to the
 wrapper if you need it to retain the executable.
+
+### Local function imports
+
+Pass the directory containing `parmanu.mod` to the standalone compiler.
+Try the [shop module](../examples/shop) from the repository root.
+
+```sh
+parmanu check examples/shop
+parmanu run examples/shop
+parmanu build examples/shop -o shop.exe
+```
+
+The manifest starts with `module github.com/nyad/shop`. The following
+alternative to its `main.pr` uses a file-local alias and prints `42`.
+
+```pr
+package main
+
+import (
+	"std/io"
+	bills "github.com/nyad/shop/services/billing"
+)
+
+fn main() {
+	io.println(bills.total(20, 2))
+}
+```
+
+The compiler follows imports transitively within the named module. Each
+imported file declares the final directory name, such as `package billing`.
+The directory name is also the default qualifier. Only `pub fn` declarations
+can be called from another package. The private `fee` function remains
+available to every file in `billing`. Different packages can use the same
+function name. Import cycles and duplicate qualifiers are errors.
+
+Imported packages currently support free functions only. Keep tests in
+the root package. Imports cannot traverse links, `..`, `vendor` or nested
+modules. The native compiler uses the module name for resolution and does
+not fetch dependencies or process version requirements and vendor locks.
+Use the wrapper for Git dependencies or imports of user-defined types.
+
+With a manifest, 512 source files share 1,027,152 bytes of staging space
+including each UTF-8 source path and four bytes of bookkeeping per file.
+The current limits are 64 packages including the root, 255 bytes per
+module or import path and 1,024 local import declarations.
 
 ### Modules and dependencies
 

@@ -23,12 +23,14 @@ fn filename_start(string path, int stop) -> int {
 }
 
 // Before code generation the symbol workspace is free. Each record holds
-// the next index, path length, source length, path bytes and source bytes.
+// the next index, path length, source length, optional package ID, then bytes.
 fn package_before(int a, int b) -> bool {
+	int header = 3
+	if io.load(1048646) != 0 { header = 4 }
 	int i = 0
 	for i < io.load(a + 1) && i < io.load(b + 1) {
-		let x = io.load(a + 3 + i)
-		let y = io.load(b + 3 + i)
+		let x = io.load(a + header + i)
+		let y = io.load(b + header + i)
 		if x != y { return x < y }
 		i += 1
 	}
@@ -43,43 +45,81 @@ fn package_copy(int dest, int src, int count) {
 	}
 }
 
-fn collect_package() {
+// Walk just the components of a requested package. Matching directory entries
+// instead of opening an import string keeps traversal inside the module.
+fn scan_package(int pkg, int part) {
+	let slot = module_slot(pkg)
+	let leaf = part >= io.load(slot)
+	int stop = part
+	for stop < io.load(slot) && io.load(slot + 1 + stop) != 47 { stop += 1 }
 	directory_request(1)
 	int kind = directory_request(2)
-	int count = 0
-	int head = 0
-	int cursor = 1050000
-	int size = 0
 	for kind != 0 {
 		let path = io.read()
 		let n = byte_length(path)
-		if kind == 2 && n - filename_start(path, n) > 3 && token_at(path, n - 3, ".pr") {
+		let start = filename_start(path, n)
+		let name = text.slice(path, start, n)
+		if kind == 1 && !leaf && module_matches(name, slot, part, stop) {
+			scan_package(pkg, stop + 1)
+		} else if kind == 2 && part > io.load(module_slot(0)) + 1 && name == "parmanu.mod" {
+			io.fail(0, "import crosses a nested module")
+		} else if kind == 2 && leaf && n - start > 3 && token_at(path, n - 3, ".pr") {
 			directory_request(3)
 			let source = io.read()
 			let length = byte_length(source)
+			let count = io.load(1048642)
+			let cursor = io.load(1048650)
+			int header = 3
+			if io.load(1048646) != 0 {
+				header = 4
+				package_header(source, 0, pkg, true)
+			}
 			if count >= 512 { io.fail(0, "package exceeds 512 files") }
-			if cursor + 3 + n + length > 2097152 { io.fail(0, "package exceeds input capacity") }
+			if cursor + header + n + length > 2097152 { io.fail(0, "package exceeds input capacity") }
 			io.store(cursor + 1, n)
 			io.store(cursor + 2, length)
-			ascii(cursor + 3, path)
-			ascii(cursor + 3 + n, source)
+			if header == 4 { io.store(cursor + 3, pkg) }
+			ascii(cursor + header, path)
+			ascii(cursor + header + n, source)
 			directory_request(4)
 			int previous = 0
-			int next = head
+			int next = io.load(1048651)
 			for next != 0 && package_before(next, cursor) {
 				previous = next
 				next = io.load(next)
 			}
 			io.store(cursor, next)
-			if previous == 0 { head = cursor }
+			if previous == 0 { io.store(1048651, cursor) }
 			else { io.store(previous, cursor) }
-			cursor += 3 + n + length
-			size += length + 2
-			count += 1
+			io.store(1048650, cursor + header + n + length)
+			io.store(1048652, io.load(1048652) + length + 2)
+			io.store(1048642, count + 1)
 		}
 		kind = directory_request(2)
 	}
-	if count == 0 { io.fail(0, "directory contains no .pr files") }
+}
+
+fn collect_package() {
+	read_module()
+	int header = 3
+	io.store(1048650, 1050000)
+	if io.load(1048646) != 0 {
+		io.store(1048650, 1070000)
+		header = 4
+	}
+	let root_len = io.load(module_slot(0))
+	scan_package(0, root_len)
+	if io.load(1048642) == 0 { io.fail(0, "directory contains no .pr files") }
+	int pkg = 1
+	for pkg < io.load(1048646) {
+		let before = io.load(1048642)
+		scan_package(pkg, root_len + 1)
+		// Report a missing directory at its import in the mapped input.
+		if before == io.load(1048642) { io.store(module_slot(pkg) + 256, 1) }
+		pkg += 1
+	}
+	let size = io.load(1048652)
+	int head = io.load(1048651)
 
 	// Preserve original file offsets and keep paths outside the parser's view.
 	// Each map entry is a source start and a packed string in the input buffer.
@@ -91,8 +131,9 @@ fn collect_package() {
 		let length = io.load(head + 2)
 		io.store(map, at)
 		io.store(map + 1, n * 4294967296 + 6356992 + path_at)
-		package_copy(path_at, head + 3, n)
-		package_copy(at, head + 3 + n, length)
+		if header == 4 { io.store(1066640 + (map - 1048704) / 2, io.load(head + 3)) }
+		package_copy(path_at, head + header, n)
+		package_copy(at, head + header + n, length)
 		at += length
 		// Stop line comments and expression bodies before the next file.
 		// The declaration pass excludes these synthetic delimiters.
@@ -104,9 +145,17 @@ fn collect_package() {
 		head = io.load(head)
 	}
 	io.store(map, size)
-	io.store(1048642, count)
 	io.store(1048643, path_at)
 	directory_request(5)
-	int i = 1050000
+	let cursor = io.load(1048650)
+	int i = 1070000
+	if header == 3 { i = 1050000 }
 	for i < cursor { io.store(i, 0); i += 1 }
+	if header == 4 {
+		// Move the module names and file owners out of the function arena.
+		package_copy(1840000, 1050000, 17152)
+		i = 1050000
+		for i < 1070000 { io.store(i, 0); i += 1 }
+		io.store(1048653, 1)
+	}
 }

@@ -3,6 +3,7 @@ fn is_enum(int t) -> bool { t >= 91 && t <= 99 }
 fn wide(int t) -> bool { optional(t) || is_enum(t) || t >= 16 && t <= 34 }
 
 fn enum_id(string s, string name) -> int {
+	if io.load(1048648) != 0 { return 0; }
 	int t = 91;
 	for t < io.load(1048599) {
 		if token(s, io.load(record(t))) == name { return t; }
@@ -12,6 +13,7 @@ fn enum_id(string s, string name) -> int {
 }
 
 fn variant(string s, string name) -> int {
+	if io.load(1048648) != 0 { return 0; }
 	int t = 91;
 	for t < io.load(1048599) {
 		let r = record(t);

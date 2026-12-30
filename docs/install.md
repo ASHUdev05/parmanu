@@ -44,7 +44,10 @@ Inside a directory of `package main` files, run `parmanu check .` and
 `parmanu build . -o app.exe`. Use `parmanu test . -o tests.exe` to build
 a test executable. Each command reads the immediate regular `.pr` files
 in filename order. The standalone compiler supports `std/io` and `std/text`
-imports. Imports from other directories still require the module wrapper.
+imports. When the input directory contains `parmanu.mod`, the standalone
+compiler also resolves local packages of free functions. Import a package
+by its full module path and use its directory name to call a `pub fn`.
+Use the PowerShell wrapper for Git dependencies.
 
 ## Reading source from standard input
 

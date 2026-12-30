@@ -178,6 +178,46 @@ printf 'package main\nfn before() { ' > '新 package/first.pr'
 if run ./third check '新 package' 2>error; then exit 1; fi
 grep -q 'first.pr: error at byte .*unclosed block' error
 echo 'Native multi-file packages and per-file diagnostics passed'
+run ./third build "$root/examples/shop" -o shop
+test "$(run ./shop)" = 42
+mkdir -p module/lib module/数学 module/unrelated module/empty
+printf 'module example.org/app\n\nparmanu 0.1.0\n' > module/parmanu.mod
+printf 'broken' > module/unrelated/bad.pr
+printf 'package main\nimport ("std/io" bills "example.org/app/lib")\nfn fee() -> int { 8 }\nfn main() { io.println(bills.total() + fee()) }\ntest "imported call" { assert(bills.total() == 34) }\n' > module/main.pr
+printf 'package lib\nfn fee() -> int { 2 }\n' > module/lib/fee.pr
+printf 'package lib\nimport "example.org/app/数学"\npub fn total() -> int { 数学.twice(16) + fee() }\n' > module/lib/sum.pr
+printf 'package 数学\npub fn twice(int x) -> int { x * 2 }\n' > module/数学/math.pr
+run ./third check module
+run ./third build module -o local-app
+test "$(run ./local-app)" = 42
+run ./third test module -o local-tests
+test "$(run ./local-tests)" = 'imported call'
+reject_module() {
+    if run ./third build module -o forbidden 2>error; then exit 1; fi
+    test ! -e forbidden
+    grep -Fq "$1" error
+    grep -Fq "$2" error
+}
+printf 'package main\nimport "example.org/app/lib"\nfn f() -> int { lib.fee() }\n' > module/other.pr
+reject_module 'other.pr: error at byte 62:' 'package function is private'
+printf 'package main\nfn f() -> int { bills.total() }' > module/other.pr
+reject_module 'other.pr:' 'unknown package qualifier'
+printf 'package main\nimport "example.org/app/lib"\nimport "example.org/app/lib"' > module/other.pr
+reject_module 'other.pr:' 'duplicate or reserved import name'
+printf 'package main\nimport "example.org/app/empty"' > module/other.pr
+reject_module 'other.pr: error at byte 20:' 'imported directory has no package sources'
+printf 'package main\nimport "example.org/app/../lib"' > module/other.pr
+reject_module 'other.pr:' 'invalid import path component'
+printf 'package main\nimport "example.org/app2/lib"' > module/other.pr
+reject_module 'other.pr:' 'expected a local subpackage'
+printf 'package main\n' > module/other.pr
+printf 'package 数学\nimport "example.org/app/lib"\npub fn twice(int x) -> int { x * 2 }' > module/数学/math.pr
+reject_module 'math.pr:' 'package import cycle'
+printf 'package wrong\n' > module/数学/math.pr
+reject_module 'math.pr:' 'package name must match directory'
+printf 'package 数学\npub fn twice(int x) -> int { fee() }' > module/数学/math.pr
+reject_module 'math.pr:' 'unknown function'
+echo 'Native local imports, private helpers, aliases and cycles passed'
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null
 cp ./-unit.pr ./-

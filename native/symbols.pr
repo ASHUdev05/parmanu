@@ -35,9 +35,13 @@ fn identifier(string s, int p) {
 // Function records hold name, body, output type, arity, code offset,
 // then pairs of parameter names and types. Resolve signatures before bodies.
 fn lookup(string s, string name) -> int {
+	package_function(s, name, io.load(1048648))
+}
+
+fn package_function(string s, string name, int pkg) -> int {
 	int f = 1050000;
 	for f < io.load(1048578) {
-		if io.load(owner(f)) == 0 && token(s, io.load(f)) == name { return f; }
+		if io.load(function_package(f)) == pkg && io.load(owner(f)) == 0 && token(s, io.load(f)) == name { return f; }
 		f += 40;
 	}
 	0
@@ -46,6 +50,7 @@ fn lookup(string s, string name) -> int {
 fn signature(string s, int start) -> int {
 	let f = io.load(1048578);
 	if f >= 1100000 { io.fail(start, "too many functions"); }
+	io.store(function_package(f), io.load(1048648));
 	let name = expect(s, start, "fn");
 	identifier(s, name);
 	if io.load(owner(f)) == 0 && lookup(s, token(s, name)) != 0 { io.fail(name, "duplicate function"); }

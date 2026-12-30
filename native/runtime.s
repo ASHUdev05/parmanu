@@ -1191,6 +1191,10 @@ walk_next:
     test eax, eax
     jz file_error
 walk_leave:
+    mov r9, [rsp+64]
+    mov rcx, [r9+8]
+    lea rdx, [r15+0x750000]
+    mov word ptr [rdx+rcx*2-2], 0
     sub qword ptr [r15+0x6004c0], 8192
     jmp walk_done
 walk_entry:

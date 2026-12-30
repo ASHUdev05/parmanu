@@ -407,6 +407,9 @@ walk_directory:
     mov eax, 1
     ret
 walk_leave:
+    # Restore this directory's name so a later package scan can re-enter it.
+    mov rcx, [r8+8]
+    mov byte ptr [r9+rcx-1], 0
     sub qword ptr [r15+0x6004c0], 8192
     mov eax, 3
     syscall

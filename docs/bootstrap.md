@@ -20,10 +20,13 @@ The standalone commands also accept [standard input](install.md#reading-source-f
 in place of the source path except when using `fmt -w`. A bare `-` now selects stdin. Use `./-` for
 a file of that name. The no-argument binary filter protocol is unchanged.
 
-For a single executable package, `check DIR`, `run DIR`, `build DIR -o OUTPUT` and
+For executable packages, `check DIR`, `run DIR`, `build DIR -o OUTPUT` and
 `test DIR -o OUTPUT` use the [native directory loader](../native/packages.pr).
 It sorts the files, builds a source map and reuses the symbol workspace
-after staging the source. See [directory package limits](packages.md).
+after staging the source. When a root manifest is present the
+[module resolver](../native/modules.pr) follows local function imports and
+records file ownership and visibility without rewriting source tokens.
+See [directory package limits](packages.md).
 The compiler's own fragments still need the ordered bootstrap concatenation
 because only the lexer fragment carries a package header.
 

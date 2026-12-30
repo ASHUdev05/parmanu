@@ -397,6 +397,9 @@ walk_name:
     b.ne walk_next
     done
 walk_leave:
+    ldr x3,[x11,#8]
+    sub x3,x3,#1
+    strb wzr,[x9,x3]
     sub x10,x10,#8192
     str x10,[x14,#0x4c0]
     ldr x0,[x11]

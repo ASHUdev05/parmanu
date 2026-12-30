@@ -137,6 +137,7 @@ fn specialize(int template_id, int t, int p) -> int {
 		f += 40;
 	}
 	if f >= 1100000 { io.fail(p, "specialization capacity exceeded"); }
+	io.store(function_package(f), io.load(function_package(template_id)));
 	int j = 0;
 	for j < 37 {
 		io.store(f + j, io.load(template_id + j));

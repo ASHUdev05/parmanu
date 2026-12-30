@@ -5,6 +5,7 @@ fn record(int t) -> int { 2000000 + t * 128 }
 fn owner(int f) -> int { 2020000 + (f - 1050000) / 40 * 4 }
 
 fn class_id(string s, string name) -> int {
+	if io.load(1048648) != 0 { return 0; }
 	int t = 40;
 	for t < io.load(1048590) {
 		if token(s, io.load(record(t))) == name { return t; }

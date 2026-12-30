@@ -1,6 +1,7 @@
 // The constant evaluator accepts pure integer expressions and simple
 // one-parameter comptime functions. Bound recursion and total work.
 fn constant_slot(string s, string name) -> int {
+	if io.load(1048648) != 0 { return 0; }
 	int j = 0;
 	for j < io.load(1048603) {
 		let slot = 1800000 + j * 2;

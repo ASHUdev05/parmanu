@@ -62,8 +62,12 @@ parmanu test examples/answer -o answer-tests.exe
 
 Run the first executable to print `42`, or the second to exercise the
 cross-file test. Inside a package directory you can use `.` as the input.
-For [imports from other directories](docs/packages.md) or documentation,
-use the PowerShell wrapper.
+
+The standalone compiler also resolves [local function imports](docs/packages.md#local-function-imports)
+from a module root. Run `parmanu run examples/shop` to call the public
+`billing.total` function in a nested package. It prints `42`. External Git
+dependencies, imports of user-defined types and documentation generation
+still use the PowerShell wrapper.
 
 ```powershell
 .\parmanu.ps1 run examples\संगणना.pr

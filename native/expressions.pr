@@ -284,6 +284,16 @@ fn atom(string s, int p) -> int {
 	if token(s, next) == "." && token(s, advance(s, next)) != "." {
 		let member = advance(s, next);
 		let source = local(s, p);
+		if source == 0 && io.load(1048646) > 0 {
+			let pkg = import_binding(s, io.load(1048647), name);
+			if pkg != 0 {
+				let f = package_function(s, token(s, member), pkg);
+				if f == 0 { io.fail(member, "unknown package function"); }
+				if io.load(function_export(f)) == 0 { io.fail(member, "package function is private"); }
+				return call_target(s, p, f, advance(s, member), io.load(1048586), 0);
+			}
+			io.fail(p, "unknown package qualifier or receiver");
+		}
 		if source != 0 && dictionary(io.load(source + 1)) { return dictionary_member(s, p, source, member); }
 		if source != 0 && is_list(io.load(source + 1)) { return list_member(s, p, source, member); }
 		if source != 0 && (io.load(source + 1) >= 1000 || io.load(source + 1) == 3) {

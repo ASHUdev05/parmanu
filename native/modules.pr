@@ -1,0 +1,204 @@
+// A module has at most 64 packages. Each slot stores a UTF-8 byte count
+// followed by the full import path. Slot zero identifies the executable.
+fn module_slot(int pkg) -> int {
+	if io.load(1048653) != 0 { return 1840000 + pkg * 260 }
+	1050000 + pkg * 260
+}
+
+fn module_matches(string name, int slot, int start, int stop) -> bool {
+	int i = start
+	for i < stop {
+		if text.byte(name, i - start) != io.load(slot + 1 + i) { return false }
+		i += 1
+	}
+	text.byte(name, stop - start) < 0
+}
+
+fn module_child(string path) -> bool {
+	let root = module_slot(0)
+	let n = io.load(root)
+	int i = 0
+	for i < n {
+		if text.byte(path, i) != io.load(root + 1 + i) { return false }
+		i += 1
+	}
+	text.byte(path, n) == 47
+}
+
+fn register_package(string path, int p) -> int {
+	let n = byte_length(path)
+	if n == 0 || n > 255 { io.fail(p, "expected an import path of 1 to 255 bytes") }
+	int i = 0
+	int start = 0
+	for i <= n {
+		let c = text.byte(path, i)
+		if c == 47 || i == n {
+			let part = text.slice(path, start, i)
+			if part == "" || part == "." || part == ".." || part == "vendor" || part == ".git" {
+				io.fail(p, "invalid import path component")
+			}
+			start = i + 1
+		} else if !letter(c) && !digit(c) && c != 46 && c != 45 && c < 128 {
+			io.fail(p, "invalid import path")
+		}
+		i += 1
+	}
+	let id = io.load(1048646)
+	if id > 0 && !module_child(path) {
+		io.fail(p, "expected a local subpackage of this module")
+	}
+	if id >= 64 { io.fail(p, "module exceeds 64 packages") }
+	let slot = module_slot(id)
+	io.store(slot, n)
+	ascii(slot + 1, path)
+	io.store(1048646, id + 1)
+	id
+}
+
+fn read_module() {
+	directory_request(1)
+	int kind = directory_request(2)
+	for kind != 0 {
+		let path = io.read()
+		let n = byte_length(path)
+		if kind == 2 && text.slice(path, filename_start(path, n), n) == "parmanu.mod" {
+			directory_request(3)
+			let source = io.read()
+			let p = expect(source, skip(source, validate_source(source)), "module")
+			int stop = p
+			for text.byte(source, stop) > 32 { stop += 1 }
+			register_package(text.slice(source, p, stop), p)
+			directory_request(4)
+		}
+		kind = directory_request(2)
+	}
+}
+
+fn imported_id(string path, int p, bool discover) -> int {
+	if io.load(1048646) == 0 { io.fail(p, "local imports require parmanu.mod") }
+	int id = 1
+	for id < io.load(1048646) {
+		let slot = module_slot(id)
+		if module_matches(path, slot, 0, io.load(slot)) {
+			if !discover && io.load(slot + 256) != 0 { io.fail(p, "imported directory has no package sources") }
+			return id
+		}
+		id += 1
+	}
+	if !discover { io.fail(p, "unresolved package") }
+	register_package(path, p)
+}
+
+// Imports are local to a file. Keep original spelling offsets so diagnostics
+// and function calls refer to the user's source without rewriting tokens.
+fn import_binding(string s, int file, string name) -> int {
+	int slot = 1865000
+	for slot < 1865000 + io.load(1048654) * 5 {
+		if io.load(slot) == file && text.slice(s, io.load(slot + 2), io.load(slot + 3)) == name {
+			return io.load(slot + 1)
+		}
+		slot += 5
+	}
+	0
+}
+
+fn import_item(string s, int p, bool discover) -> int {
+	int path_pos = p
+	if text.byte(s, p) != 34 {
+		identifier(s, p)
+		path_pos = advance(s, p)
+	}
+	if text.byte(s, path_pos) != 34 { io.fail(path_pos, "expected quoted import path") }
+	let stop = end(s, path_pos) - 1
+	let path = text.slice(s, path_pos + 1, stop)
+	if path == "std/io" || path == "std/text" {
+		if path_pos != p { io.fail(p, "standard import aliases unsupported") }
+		return advance(s, path_pos)
+	}
+	let target = imported_id(path, path_pos, discover)
+	if !discover {
+		int alias = p
+		int limit = end(s, p)
+		if path_pos == p {
+			alias = filename_start(s, stop)
+			limit = stop
+		}
+		identifier(s, alias)
+		if end(s, alias) != limit { io.fail(p, "import needs an identifier alias") }
+		let name = text.slice(s, alias, limit)
+		let file = io.load(1048647)
+		if name == "io" || name == "text" || import_binding(s, file, name) != 0 {
+			io.fail(p, "duplicate or reserved import name")
+		}
+		let count = io.load(1048654)
+		if count >= 1024 { io.fail(p, "module exceeds 1024 imports") }
+		let slot = 1865000 + count * 5
+		io.store(slot, file)
+		io.store(slot + 1, target)
+		io.store(slot + 2, alias)
+		io.store(slot + 3, limit)
+		io.store(slot + 4, path_pos)
+		io.store(1048654, count + 1)
+	}
+	advance(s, path_pos)
+}
+
+fn package_header(string s, int start, int pkg, bool discover) -> int {
+	int i = expect(s, skip(s, validate_from(s, start)), "package")
+	if pkg == 0 {
+		if token(s, i) != "main" { io.fail(i, "expected package main") }
+	} else {
+		let slot = module_slot(pkg)
+		int leaf = io.load(slot)
+		for leaf > 0 && io.load(slot + leaf) != 47 { leaf -= 1 }
+		identifier(s, i)
+		if !module_matches(token(s, i), slot, leaf, io.load(slot)) { io.fail(i, "package name must match directory") }
+	}
+	i = advance(s, i)
+	for token(s, i) == "import" {
+		i = advance(s, i)
+		if token(s, i) == "(" {
+			i = advance(s, i)
+			for token(s, i) != ")" { i = import_item(s, i, discover) }
+			i = advance(s, i)
+		} else { i = import_item(s, i, discover) }
+	}
+	i
+}
+
+fn visit_package(int pkg) {
+	io.store(1871000 + pkg, 1)
+	int slot = 1865000
+	for slot < 1865000 + io.load(1048654) * 5 {
+		if io.load(1856640 + io.load(slot)) == pkg {
+			let target = io.load(slot + 1)
+			let state = io.load(1871000 + target)
+			if state == 1 { io.fail(io.load(slot + 4), "package import cycle") }
+			if state == 0 { visit_package(target) }
+		}
+		slot += 5
+	}
+	io.store(1871000 + pkg, 2)
+}
+
+fn select_file(int file) {
+	io.store(1048647, file)
+	io.store(1048648, io.load(1856640 + file))
+}
+
+fn select_function_file(int f) {
+	if io.load(1048646) > 0 {
+		let p = io.load(f)
+		int file = 0
+		for file + 1 < io.load(1048642) && io.load(1048706 + file * 2) <= p { file += 1 }
+		select_file(file)
+	}
+}
+
+fn function_package(int f) -> int {
+	1860000 + (f - 1050000) / 40
+}
+
+fn function_export(int f) -> int {
+	1861300 + (f - 1050000) / 40
+}

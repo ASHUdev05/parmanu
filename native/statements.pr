@@ -237,6 +237,7 @@ fn statement(string s, int p) -> int {
 }
 
 fn compile_function(string s, int f) {
+	select_function_file(f);
 	io.store(f + 4, pos());
 	io.store(1048588, io.load(f + 38));
 	io.store(1048589, io.load(f + 39));
@@ -301,23 +302,23 @@ fn main() {
 // Limit each signature pass to the current file while retaining absolute
 // offsets for references to earlier declarations. No token can span files.
 fn declare_file(string s, int start) {
-	int i = expect(s, skip(s, validate_from(s, start)), "package");
-	if token(s, i) != "main" { io.fail(i, "expected package main"); }
-	i = advance(s, i);
-	for token(s, i) == "import" {
-		i = advance(s, i);
-		if token(s, i) != "\"std/io\"" && token(s, i) != "\"std/text\"" { io.fail(i, "unsupported package"); }
-		i = advance(s, i);
-	}
+	let pkg = io.load(1048648);
+	int i = package_header(s, start, pkg, false);
 	for text.byte(s, i) >= 0 {
-		if token(s, i) == "pub" { i = advance(s, i); }
+		let exported = token(s, i) == "pub";
+		if exported { i = advance(s, i); }
 		let decl = token(s, i);
+		if pkg != 0 && decl != "fn" { io.fail(i, "imported packages currently support functions only"); }
 		if decl == "const" { i = constant_decl(s, i); }
 		else if decl == "comptime" { i = const_function(s, i); }
 		else if decl == "test" { i = test_declaration(s, i); }
 		else if decl == "enum" { i = enum_decl(s, i); }
 		else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i); }
-		else { i = signature(s, i); }
+		else {
+			let f = io.load(1048578);
+			i = signature(s, i);
+			if exported { io.store(function_export(f), 1); }
+		}
 	}
 }
 
@@ -335,10 +336,13 @@ fn compile_source(int command) {
 	if count == 0 { declare_file(s, 0); }
 	int unit = 0;
 	for unit < count {
+		select_file(unit);
 		let slot = 1048704 + unit * 2;
 		declare_file(text.slice(s, 0, io.load(slot + 2) - 2), io.load(slot));
 		unit += 1;
 	}
+	if io.load(1048646) > 0 { visit_package(0); }
+	io.store(1048648, 0);
 	let entry = lookup(s, "main");
 	init_entry();
 	if command == 5 { test_harness(s); }

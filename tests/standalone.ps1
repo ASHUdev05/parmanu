@@ -118,6 +118,26 @@ try {
         [IO.File]::WriteAllText("$fixture/新 package/nested/ignored.pr", 'fn broken() {')
         & "$dir/parmanu.exe" check '新 package'
         if ($LASTEXITCODE) { throw 'Native package check failed' }
+        Copy-Item -LiteralPath "$root/examples/shop" -Destination "$fixture/shop" -Recurse
+        $output = & "$dir/parmanu.exe" run shop
+        if ($LASTEXITCODE -or $output -cne '42') { throw 'Standalone grouped imports failed' }
+        [void][IO.Directory]::CreateDirectory("$fixture/shop/数学")
+        [IO.File]::WriteAllText("$fixture/shop/数学/math.pr", 'package 数学
+pub fn twice(int x) -> int { x * 2 }')
+        [IO.File]::WriteAllText("$fixture/shop/services/billing/fee.pr", 'package billing
+import m "github.com/nyad/shop/数学"
+fn fee() -> int { m.twice(1) }')
+        [IO.File]::WriteAllText("$fixture/shop/extra.pr", 'package main
+fn fee() -> int { 99 }')
+        $output = & "$dir/parmanu.exe" run shop
+        if ($LASTEXITCODE -or $output -cne '42') { throw 'Transitive import or private helper lookup failed' }
+        [IO.File]::WriteAllText("$fixture/shop/extra.pr", 'package main
+import b "github.com/nyad/shop/services/billing"
+fn fee() -> int { b.fee() }')
+        $privateCall = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'build shop -o forbidden.exe' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$privateCall.ExitCode -or (Test-Path forbidden.exe) -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch 'extra\.pr: error at byte \d+: package function is private \(line 3, column 21\)') {
+            throw 'Missing source location for private import'
+        }
         $previousTemp = $env:TMP
         $scratch = "$fixture/临时 files"
         [void][IO.Directory]::CreateDirectory($scratch)
