@@ -10,6 +10,8 @@ $source = "$dir/unpacked"
 $bin = "$dir/installed compiler"
 Expand-Archive -LiteralPath $zip -DestinationPath $source
 & "$source/install.ps1" -Destination $bin
+& "$bin/parmanu.exe" fmt "$bin/hello.pr" --check
+if ($LASTEXITCODE) { throw 'Installed formatter failed' }
 & "$bin/parmanu.exe" build "$bin/compiler.pr" -o "$dir/rebuilt.exe"
 if ($LASTEXITCODE -or (Get-FileHash "$dir/rebuilt.exe").Hash -ne (Get-FileHash "$bin/parmanu.exe").Hash) {
     throw 'Installed compiler did not reproduce itself'

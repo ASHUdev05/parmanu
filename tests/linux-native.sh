@@ -18,6 +18,20 @@ run ./second build compiler.pr -o third
 cmp parmanu second
 cmp second third
 echo 'Native Linux fixed point verified'
+printf 'fn main() {\n  let x=1\n}\n' > 'needs formatting.pr'
+printf 'fn main() {\n\tlet x = 1\n}\n' > expected
+if run ./third fmt 'needs formatting.pr' --check > output 2>error; then exit 1; fi
+test ! -s output
+grep -q 'source needs formatting' error
+run ./third fmt 'needs formatting.pr' > formatted.pr
+cmp expected formatted.pr
+run ./third fmt formatted.pr --check
+run ./third fmt formatted.pr > output
+cmp formatted.pr output
+printf 'fn broken() {' > broken.pr
+if run ./third fmt broken.pr > output 2>error; then exit 1; fi
+test ! -s output
+grep -q 'unclosed delimiter' error
 root=$OLDPWD
 for target in windows-x64 linux-x64 linux-arm64; do
     case "$target" in
@@ -53,6 +67,9 @@ for src in "$root"/tests/trap/*.pr; do
     grep -Eq 'runtime error|assertion failed' error
 done
 printf 'package main\n// \300\257' > invalid.pr
+if run ./third fmt invalid.pr > output 2>error; then exit 1; fi
+test ! -s output
+grep -q 'invalid UTF-8' error
 if run ./third check invalid.pr 2>error; then exit 1; fi
 grep -q 'invalid UTF-8' error
 run ./third test "$root/examples/unit.pr" -o 'unit tests'

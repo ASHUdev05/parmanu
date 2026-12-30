@@ -89,6 +89,22 @@ command:
     mov x0,#3
     b command_done
 command_file:
+    ldrb w6,[x4]
+    cmp w6,#102
+    b.ne check_command
+    adr x5,fmt_word
+    bl match_word
+    mov x26,#6
+    cmp x3,#3
+    b.eq open_input
+    cmp x3,#4
+    b.ne usage
+    ldr x4,[x24,#32]
+    adr x5,check_flag
+    bl match_word
+    mov x26,#7
+    b open_input
+check_command:
     mov x26,#2
     cmp x3,#3
     b.ne command_build
@@ -407,6 +423,8 @@ open_error: .ascii "cannot open file\n"
 version_word: .asciz "version"
 build_word: .asciz "build"
 check_word: .asciz "check"
+fmt_word: .asciz "fmt"
+check_flag: .asciz "--check"
 test_word: .asciz "test"
 output_word: .asciz "-o"
 target_word: .asciz "--target"

@@ -131,6 +131,21 @@ command:
     mov eax, 3
     ret
 command_file:
+    cmp byte ptr [rsi], 102
+    jne check_command
+    lea rdi, [rip+fmt_word]
+    call word_is
+    mov r8d, 6
+    cmp rcx, 3
+    je open_input
+    cmp rcx, 4
+    jne usage
+    mov rsi, [r9+32]
+    lea rdi, [rip+check_flag]
+    call word_is
+    mov r8d, 7
+    jmp open_input
+check_command:
     mov r8d, 2
     cmp rcx, 3
     jne command_build

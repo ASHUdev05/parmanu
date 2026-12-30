@@ -8,6 +8,7 @@ tar -xzf "$pkg" -C "$dir"
 cd "$dir"
 bin="$dir/installed tools"
 sh install.sh "$bin"
+run "$bin/parmanu" fmt hello.pr --check
 if sh install.sh "$bin" >/dev/null 2>&1; then exit 1; fi
 run "$bin/parmanu" build compiler.pr -o rebuilt
 cmp "$bin/parmanu" rebuilt

@@ -1,6 +1,4 @@
 function Format-Parmanu([string]$InputPath, [bool]$CheckOnly) {
-    $formatter = "$target/parmanu-fmt.exe"
-    Invoke-ParmanuCompiler $compiler "$PSScriptRoot/fmt.pr" $formatter
     $items = if (Test-Path -LiteralPath $InputPath -PathType Container) {
         Get-ParmanuSources $InputPath
     } else { Get-Item -LiteralPath $InputPath }
@@ -12,7 +10,7 @@ function Format-Parmanu([string]$InputPath, [bool]$CheckOnly) {
         }
         $original = [IO.File]::ReadAllBytes($item.FullName)
         [void]$encoding.GetString($original)
-        $formatted = Invoke-ParmanuCompiler $formatter $item.FullName '' -TextResult
+        $formatted = Invoke-ParmanuProgram $compiler ('fmt "' + $item.FullName + '"')
         if ([string]::Equals($encoding.GetString($original), $formatted, [StringComparison]::Ordinal)) { continue }
         $changed++
         Write-Host $item.FullName

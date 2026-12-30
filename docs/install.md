@@ -20,6 +20,10 @@ parmanu build hello.pr -o hello-arm64 --target linux-arm64
 
 Use fresh output paths. Windows requires a `.exe` suffix for Windows programs. When moving a Linux executable from Windows, set its executable bit on Linux with `chmod +x`. Run each program on a compatible system.
 
+## Formatting a file
+
+The installed compiler includes the formatter. Run `parmanu fmt hello.pr` to preview formatted text or `parmanu fmt hello.pr --check` to check the source without editing it. Both commands leave the file untouched.
+
 ## Windows
 
 Compare the ZIP digest with a trusted release digest before executing anything inside. The bundled checksums detect damaged files. They cannot authenticate the publisher. The development archive is unsigned.

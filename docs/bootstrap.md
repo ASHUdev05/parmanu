@@ -14,7 +14,7 @@ cd target
 Get-FileHash parmanu.exe,next.exe
 ```
 
-Native commands are `version`, `check FILE.pr`, and `build FILE.pr -o FILE.exe`. A build replaces the output on successful compilation. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
+Native commands include `version`, `check FILE.pr`, `fmt FILE.pr [--check]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
 
 ## Linux x64
 

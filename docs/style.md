@@ -1,10 +1,12 @@
 # Idiomatic Parmanu
 
-This guide defines how we write `.pr` files. Formatting rules are mechanical. Naming, API design, and clarity need human review. Follow the host language's own conventions in Rust, PowerShell, and assembly.
+This guide defines how we write `.pr` files. Formatting rules are mechanical. Naming, API design, and clarity need human review. Follow the host language's own conventions in PowerShell, shell scripts and assembly.
 
 ## Formatting contract
 
-Run `.\parmanu.ps1 fmt PATH` to format a file or directory. Add `--check` to report differences without writing. The first [formatter](../tools/fmt.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author. Directory walks omit build outputs, dependency trees, and this repository's intentionally malformed compiler fixtures.
+Run `parmanu fmt FILE.pr` to write formatted UTF-8 to standard output. The input file stays unchanged. Run `parmanu fmt FILE.pr --check` to check a file without emitting formatted text. Exit status 0 means clean. A difference reports its first byte offset and exits with status 1. Invalid UTF-8, mismatched delimiters and unterminated literals also fail before output.
+
+The Windows wrapper `.\parmanu.ps1 fmt PATH` applies the formatter in place to a file or directory. Add `--check` to report differences without writing. The [formatter](../native/formatter.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author. Directory walks omit build outputs, dependency trees, and this repository's intentionally malformed compiler fixtures.
 
 - Save UTF-8 with LF line endings and one final newline. Keep blank lines empty. Avoid more than one consecutive blank line.
 - Indent each block with **one literal tab** per nesting level. A tab is one indentation step regardless of display width. The repository's editor default is four columns. Reserve spaces for separation within a line.

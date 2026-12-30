@@ -646,6 +646,21 @@ args_end:
     mov eax, 3
     jmp command_end
 command_file:
+    cmp word ptr [rdx], 102
+    jne check_command
+    lea r8, [rip+fmt_word]
+    call word_is
+    mov byte ptr [r15+0x600490], 6
+    cmp ecx, 3
+    je open_input
+    cmp ecx, 4
+    jne usage
+    mov rdx, [r15+0x600518]
+    lea r8, [rip+check_flag]
+    call word_is
+    mov byte ptr [r15+0x600490], 7
+    jmp open_input
+check_command:
     cmp ecx, 3
     jne command_build
     lea r8, [rip+check_word]
@@ -680,7 +695,7 @@ default_target:
     cmp word ptr [rdx], 116
     jne normal_build
     lea r8, [rip+test_word]
-    mov byte ptr [r15+0x600490], 1
+    mov byte ptr [r15+0x600490], 5
     jmp command_output
 normal_build:
     lea r8, [rip+build_word]
@@ -717,9 +732,9 @@ open_input:
     cmp rax, -1
     je file_error
     mov [r15+0x600400], rax
-    mov eax, 5
-    cmp byte ptr [r15+0x600490], 1
-    je command_end
+    movzx eax, byte ptr [r15+0x600490]
+    test eax, eax
+    jnz command_end
     mov eax, 1
     cmp qword ptr [r15+0x600480], 0
     jne command_end
@@ -772,6 +787,8 @@ file_error:
     call write
     jmp exit_error
 check_word: .asciz "check"
+fmt_word: .asciz "fmt"
+check_flag: .asciz "--check"
 build_word: .asciz "build"
 test_word: .asciz "test"
 version_word: .asciz "version"
