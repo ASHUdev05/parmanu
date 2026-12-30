@@ -2,10 +2,12 @@
 set -eu
 . ./tools/linux-arch.sh
 dir=$(mktemp -d)
+guide="$PWD/docs/style.md"
 cd target/dist
 sha256sum -c "$pkg.sha256"
 tar -xzf "$pkg" -C "$dir"
 cd "$dir"
+cmp "$guide" style.md
 bin="$dir/installed tools"
 sh install.sh "$bin"
 run "$bin/parmanu" fmt hello.pr --check

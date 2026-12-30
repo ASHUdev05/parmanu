@@ -40,6 +40,8 @@ or input redirection in cmd.exe and give Windows executables a `.exe` suffix.
 
 ## Formatting a file
 
+Each archive includes the [style guide](style.md) in its checksum manifest. Windows installs the guide beside the compiler. On Linux the installer copies only the executable, so keep the extracted guide for offline use.
+
 The installed compiler includes the formatter. Run `parmanu fmt hello.pr` to preview formatted text or `parmanu fmt hello.pr --check` to check the source without editing it. To save a separate UTF-8 copy, run `parmanu fmt hello.pr -o formatted.pr`. The destination must be new. All three commands leave the input untouched. To [update one file in place](style.md), run `parmanu fmt hello.pr -w` in a trusted directory without concurrent edits. This mode requires a file path.
 
 ## Windows

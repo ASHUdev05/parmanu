@@ -16,10 +16,10 @@ try {
     $dir = "$root/target/dist"
     $stage = "$dir/$([guid]::NewGuid())"
     [void][IO.Directory]::CreateDirectory($stage)
-    foreach ($file in 'target/parmanu.exe','target/compiler.pr','examples/hello.pr','docs/status.md','tools/install.ps1','docs/install.md') {
+    foreach ($file in 'target/parmanu.exe','target/compiler.pr','examples/hello.pr','docs/status.md','docs/style.md','tools/install.ps1','docs/install.md') {
         Copy-Item -LiteralPath "$root/$file" -Destination $stage
     }
-    $hashes = foreach ($file in 'parmanu.exe','compiler.pr','hello.pr','status.md','install.md') {
+    $hashes = foreach ($file in 'parmanu.exe','compiler.pr','hello.pr','status.md','style.md','install.md') {
         (Get-FileHash -LiteralPath "$stage/$file").Hash + "  $file"
     }
     Set-Content -LiteralPath "$stage/SHA256SUMS" -Value $hashes -Encoding ascii

@@ -10,6 +10,7 @@ $source = "$dir/unpacked"
 $bin = "$dir/installed compiler"
 Expand-Archive -LiteralPath $zip -DestinationPath $source
 & "$source/install.ps1" -Destination $bin
+if ((Get-FileHash "$bin/style.md").Hash -ne (Get-FileHash "$root/docs/style.md").Hash) { throw 'Installed style guide mismatch' }
 & "$bin/parmanu.exe" fmt "$bin/hello.pr" --check
 if ($LASTEXITCODE) { throw 'Installed formatter failed' }
 & "$bin/parmanu.exe" build "$bin/compiler.pr" -o "$dir/rebuilt.exe"

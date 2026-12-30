@@ -5,7 +5,7 @@ param([string]$Destination = "$env:LOCALAPPDATA/Parmanu/0.1.0-dev.2/windows-x64"
 $ErrorActionPreference = 'Stop'
 $Destination = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Destination)
 if (Test-Path -LiteralPath $Destination) { throw "Destination already exists: $Destination" }
-$files = 'parmanu.exe','compiler.pr','hello.pr','status.md','install.md'
+$files = 'parmanu.exe','compiler.pr','hello.pr','status.md','style.md','install.md'
 $manifest = Get-Content -LiteralPath "$PSScriptRoot/SHA256SUMS"
 if ($manifest.Count -ne $files.Count) { throw 'Invalid package manifest' }
 $parent = Split-Path -Parent $Destination
