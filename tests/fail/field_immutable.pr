@@ -1,0 +1,15 @@
+package main
+import "std/io"
+
+class Point(pub int x, pub int y) {
+	pub fn sum() -> int { self.x + self.y }
+}
+
+fn bump(inout int n) { n++ }
+
+fn main() {
+	p := Point(2, 5)
+	let q = Point(1, 2)
+	let x = &mut q.x
+	io.println(x)
+}

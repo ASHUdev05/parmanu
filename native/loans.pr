@@ -72,6 +72,44 @@ fn bind_borrow(string s, int name, int t) {
 	io.store(1048607, io.load(1048607) + 1);
 }
 
+// Each field view counts as a reader of its owner to prevent moves.
+// A negative field slot marks exclusive access. Slot zero means the whole object.
+fn check_fields(int owner_slot, int slot, int write, int p) {
+	int state = io.load(owner_slot + 3);
+	if state >= 100 {
+		int v = 1100100;
+		for v < io.load(1048579) {
+			if io.load(loan_record(v)) == owner_slot {
+				let field_slot = io.load(loan_record(v) + 1);
+				if field_slot != 0 {
+					state -= 100;
+					if field_slot < 0 && (slot == 0 || field_slot == -slot) { io.fail(p, "field is exclusively borrowed"); }
+					if write == 1 && field_slot == slot { io.fail(p, "field is shared"); }
+				}
+			}
+			v += 4;
+		}
+	}
+	if write == 1 && state != 1 { io.fail(p, "immutable or borrowed receiver"); }
+}
+
+fn field_ref(string s, int p, int name, int mode) -> int {
+	let member = advance(s, advance(s, p));
+	let origin = local(s, p);
+	let next = field_value(s, p, member, 2 - mode);
+	int field_slot = field(s, io.load(origin + 1), member);
+	if mode == 1 { field_slot = -field_slot; }
+	let slot = reserve(1, name);
+	let v = io.load(1048579);
+	bind(s, name, result(), slot, mode * 2);
+	store_slot(slot);
+	io.store(loan_record(v), origin);
+	io.store(loan_record(v) + 1, field_slot);
+	io.store(origin + 3, io.load(origin + 3) + 100);
+	io.store(1048607, io.load(1048607) + 1);
+	next
+}
+
 // Local scalar references reuse the owner's stack slot. This avoids
 // materializing a pointer until a caller actually passes it to inout.
 fn scalar_ref(string s, int p, int name) -> int {
@@ -80,6 +118,7 @@ fn scalar_ref(string s, int p, int name) -> int {
 	if token(s, i) == "mut" { mode = 1; i = advance(s, i); }
 	let owner_slot = local(s, i);
 	if owner_slot == 0 { io.fail(i, "unknown borrow source"); }
+	if token(s, advance(s, i)) == "." { return field_ref(s, i, name, mode); }
 	let t = io.load(owner_slot + 1);
 	let state = io.load(owner_slot + 3);
 	if t > 4 && t != 35 || io.load(loan_record(owner_slot)) != 0 || state == 2 || state == 102 {
@@ -106,6 +145,7 @@ fn release_view(int v) {
 	if origin > 0 { io.store(origin + 3, io.load(origin + 3) - 100); }
 	if origin != 0 {
 		io.store(loan_record(v), 0);
+		io.store(loan_record(v) + 1, 0);
 		io.store(1048607, io.load(1048607) - 1);
 	}
 }
@@ -114,13 +154,15 @@ fn release_view(int v) {
 // outer loan inside a branch or loop: another path can still use it.
 fn mentioned(string s, int start, string name) -> bool {
 	int depth = 0;
+	bool member = false;
 	int i = start;
 	for text.byte(s, i) >= 0 {
 		let w = token(s, i);
 		if w == "}" && depth == 0 { return false; }
 		if w == "{" { depth += 1; }
 		if w == "}" { depth -= 1; }
-		if w == name { return true; }
+		if !member && w == name { return true; }
+		member = w == "." || w == "?.";
 		if text.byte(s, i) == 34 {
 			int j = i + 1;
 			let limit = end(s, i);

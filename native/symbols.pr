@@ -164,7 +164,7 @@ fn variable(string s, int p) -> int {
 		machine("488B95");
 		word32(io.load(v + 2) + 8);
 	}
-	if io.load(v + 3) == 2 { machine("488B00"); }
+	if io.load(v + 3) == 2 || io.load(loan_record(v) + 1) != 0 { machine("488B00"); }
 	typed(io.load(v + 1), advance(s, p))
 }
 

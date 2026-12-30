@@ -237,6 +237,12 @@ fn object_arg(string s, int start, int spec) -> int {
 }
 
 fn receiver(string s, int p) -> int {
+	let v = load_object(s, p);
+	check_fields(v, 0, 0, p);
+	v
+}
+
+fn load_object(string s, int p) -> int {
 	let v = local(s, p);
 	if v == 0 || !object_type(io.load(v + 1)) { io.fail(p, "expected object"); }
 	if io.load(v + 3) == -1 { io.fail(p, "use after move"); }
@@ -254,15 +260,16 @@ fn accessible_field(string s, int t, int member) -> int {
 	slot
 }
 
-fn field_value(string s, int p, int member, int write) -> int {
-	let v = receiver(s, p);
+// Access modes are value read, writable address and shared address.
+fn field_value(string s, int p, int member, int access) -> int {
+	let v = load_object(s, p);
 	let t = io.load(v + 1);
 	let slot = accessible_field(s, t, member);
 	if io.load(1048606) != 0 && v == 1101800 && io.load(1740000 + (slot - record(t) - 8) / 3) == 0 {
 		io.fail(member, "field read before initialization");
 	}
-	if write == 1 {
-		if io.load(v + 3) != 1 { io.fail(p, "immutable receiver"); }
+	check_fields(v, slot, access, member);
+	if access != 0 {
 		machine("488D80");
 	} else { machine("488B80"); }
 	word32(8 + (slot - record(t) - 8) / 3 * 8);

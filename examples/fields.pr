@@ -1,0 +1,22 @@
+package main
+import "std/io"
+
+class Point(pub int x, pub int y) {
+	pub fn sum() -> int { self.x + self.y }
+}
+
+fn bump(inout int n) { n++ }
+
+fn main() {
+	p := Point(2, 5)
+	let x = &mut p.x
+	let y = &mut p.y
+	x += 3
+	bump(&y)
+	io.println(x + y)
+	let a = &p.x
+	let b = &p.x
+	p.y += 1
+	io.println(a + b)
+	io.println(p.sum())
+}

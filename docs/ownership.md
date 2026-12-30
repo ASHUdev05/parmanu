@@ -33,7 +33,11 @@ The native compiler supports [free functions](../examples/references.pr) and [re
 
 For an [exclusive view](../examples/exclusive.pr), write `fn edit(inout Counter c) -> &mut Counter { c }` or return `self` from a `mut fn`. An exclusive result requires a matching `inout` parameter or mutable receiver. The native compiler currently requires method and result mutability to match.
 
-Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Projected fields, checked errors on these functions and more complex return bodies remain planned.
+Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Returning field references, checked errors on these functions and more complex return bodies remain planned.
+
+### Local field references
+
+The [field borrowing example](../examples/fields.pr) uses `let x = &mut p.x` and `let y = &mut p.y` together. Each exclusive view blocks direct access to its field and calls that read or mutate the whole object. A shared view such as `let a = &p.x` allows other readers. Both forms prevent moving the owner while the view is live. Field visibility still applies. The native compiler supports scalar fields on named objects, including `self`.
 
 ## Destruction and concurrency
 
