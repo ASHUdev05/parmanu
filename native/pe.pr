@@ -1,0 +1,77 @@
+fn print_version() { io.println("Parmanu 0.1.0-dev (windows-x64)"); }
+
+fn api(int base, int index, string name) {
+	let offset = 512 + index * 32;
+	put(base + 256 + index * 8, 2097152 + offset, 4);
+	put(base + 128 + index * 8, 2097152 + offset, 4);
+	ascii(base + offset + 2, name);
+}
+
+// Position-independent Windows x64 image, separate executable and writable sections.
+// The writable section includes zero-filled input, work and output buffers.
+fn finish_image() {
+	let data = (pos() + 511) / 512 * 512;
+	ascii(0, "MZ");
+	put(60, 64, 4);
+	ascii(64, "PE");
+	put(68, 34404, 2);
+	put(70, 2, 2);
+	put(84, 240, 2);
+	put(86, 34, 2);
+	let h = 88;
+	put(h, 523, 2);
+	put(h + 4, data - 512, 4);
+	put(h + 8, 1024, 4);
+	put(h + 16, 4096, 4);
+	put(h + 20, 4096, 4);
+	put(h + 24, 4194304, 8);
+	put(h + 32, 4096, 4);
+	put(h + 36, 512, 4);
+	put(h + 40, 6, 2);
+	put(h + 48, 6, 2);
+	put(h + 56, 24117248, 4);
+	put(h + 60, 512, 4);
+	put(h + 68, 3, 2);
+	put(h + 70, 320, 2);
+	put(h + 72, 8388608, 8);
+	put(h + 80, 4096, 8);
+	put(h + 88, 1048576, 8);
+	put(h + 96, 4096, 8);
+	put(h + 108, 16, 4);
+	put(h + 120, 2097152, 4);
+	put(h + 124, 40, 4);
+	put(h + 208, 2097280, 4);
+	put(h + 212, 128, 4);
+	ascii(328, ".text");
+	put(336, 2093056, 4);
+	put(340, 4096, 4);
+	put(344, data - 512, 4);
+	put(348, 512, 4);
+	put(364, 1610612768, 4);
+	ascii(368, ".data");
+	put(376, 22020096, 4);
+	put(380, 2097152, 4);
+	put(384, 1024, 4);
+	put(388, data, 4);
+	put(404, 3221225536, 4);
+	put(data, 2097408, 4);
+	put(data + 12, 2097536, 4);
+	put(data + 16, 2097280, 4);
+	ascii(data + 384, "KERNEL32.dll");
+	api(data, 0, "GetStdHandle");
+	api(data, 1, "ReadFile");
+	api(data, 2, "WriteFile");
+	api(data, 3, "ExitProcess");
+	api(data, 4, "GetProcessHeap");
+	api(data, 5, "HeapAlloc");
+	api(data, 6, "HeapReAlloc");
+	api(data, 7, "HeapFree");
+	api(data, 8, "GetCommandLineW");
+	api(data, 9, "CreateFileW");
+	api(data, 10, "GetConsoleMode");
+	api(data, 11, "MultiByteToWideChar");
+	api(data, 12, "WriteConsoleW");
+	api(data, 13, "ReadConsoleW");
+	api(data, 14, "WideCharToMultiByte");
+	io.flush(data + 1024);
+}

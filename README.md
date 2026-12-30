@@ -2,7 +2,7 @@
 
 **A native programming language with explicit ownership and no garbage collector.**
 
-Parmanu is an experimental, self-hosted programming language for Windows x64. Files use `.pr`. The native compiler writes Windows executables directly. It does not invoke Rust, a C compiler, an assembler, or a linker during normal builds.
+Parmanu is an experimental, self-hosted programming language for Windows x64 and Linux x64. Files use `.pr`. The native compiler writes PE or ELF executables directly. It does not invoke Rust, a C compiler, an assembler, or a linker during normal builds.
 
 ```parmanu
 package main
@@ -20,7 +20,7 @@ fn main() {
 
 ## Run a program
 
-See [installation instructions](docs/install.md) for Windows x64 and Linux x64 or ARM64 hosts. All three compilers emit Windows x64 executables. The Linux packages are cross-compilers.
+See [installation instructions](docs/install.md) for Windows x64 and Linux x64 or ARM64 hosts. For native Linux x64 output see the [Linux bootstrap](docs/bootstrap.md#linux-x64).
 
 From PowerShell at the repository root, bootstrap once using the included Windows seed. The seed is a compiled program. For a recovery build from source instead, see [bootstrap](docs/bootstrap.md).
 

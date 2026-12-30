@@ -1,6 +1,6 @@
 # Installing the standalone compiler
 
-All packages produce Windows x64 executables. Select the archive for the machine that runs the compiler. The project wrapper and development tools remain in the source repository. Use trusted inputs only.
+These packages produce Windows x64 executables. For native Linux output see the [Linux bootstrap](bootstrap.md#linux-x64). The project wrapper and development tools remain in the source repository. Use trusted inputs only.
 
 | Compiler host | Archive suffix | Can run the generated program directly |
 | --- | --- | --- |
@@ -50,4 +50,4 @@ Run `.\tests\package.ps1` from the repository root. It bootstraps the compiler, 
 
 Linux hosts use the [Rust recovery path](bootstrap.md) at build time. On the Windows build machine with Rust on PATH, run `rustup target add x86_64-unknown-linux-musl aarch64-unknown-linux-musl` then `.\tools\linux-hosts.ps1`. The script links the translated compiler with the Rust runtime and musl independently for each host. End users do not need Rust.
 
-Run `sh tests/linux-hosts.sh` from the same checkout on Linux x64 with `qemu-aarch64` installed or set `QEMU` to its path. The test compares each host's generated Windows compiler with the native Windows build byte for byte. It also compares both hosts' output for single-file examples and the test harness, and checks rejection of invalid programs. ARM64 validation uses emulation. Native Linux output and Linux self-hosting remain future work.
+Run `sh tests/linux-hosts.sh` from the same checkout on Linux x64 with `qemu-aarch64` installed or set `QEMU` to its path. The test compares each host's generated Windows compiler with the native Windows build byte for byte. It also compares both hosts' output for single-file examples and the test harness, and checks rejection of invalid programs. ARM64 validation uses emulation.

@@ -26,9 +26,8 @@ $target = Join-Path $PSScriptRoot 'target'
 [void][IO.Directory]::CreateDirectory($target)
 $compiler = "$target/parmanu.exe"
 $combined = "$target/compiler.pr"
-$files = 'lexer','unicode','xid','image','runtime','symbols','types','returns','enums','arguments','constructors','objects','errors','storage','arrays','loans','iteration','lists','maps','control','constants','query','testing','floats','expressions','statements'
-$parts = foreach ($name in $files) { [IO.File]::ReadAllText("$PSScriptRoot/native/$name.pr") }
-$code = $parts -join "`n"
+. "$PSScriptRoot/native/sources.ps1"
+$code = Get-CompilerSource 'pe' 'runtime'
 $changed = !(Test-Path $combined) -or [IO.File]::ReadAllText($combined) -cne $code
 if ($changed) { [IO.File]::WriteAllText($combined, $code) }
 

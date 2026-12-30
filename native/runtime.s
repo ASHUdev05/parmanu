@@ -50,6 +50,7 @@ main_slot:
 .org 232
     jmp next_char
 .org 240
+.ifndef LINUX
 startup:
     lea r15, [rip+entry]
     sub r15, 0x401000
@@ -129,6 +130,7 @@ console_read:
     jz trap
     add [r15+0x600420], eax
     jmp console_read
+.endif
 read_done:
     mov byte ptr [r15+0x600428], 1
     mov eax, [r15+0x600420]
@@ -284,6 +286,9 @@ positive:
     mov r8d, 0x600460
     sub r8d, edx
     add rdx, r15
+.ifdef LINUX
+    jmp write
+.else
 write:
     test r8, r8
     jz empty_write
@@ -334,6 +339,7 @@ console_write:
     leave
     ret
 
+.endif
 stderr_on:
     mov rax, [r15+0x600408]
     mov [r15+0x600488], rax
@@ -408,11 +414,15 @@ trap:
     lea rdx, [rip+panic_msg]
     mov r8d, 14
     call write
+.ifdef LINUX
+    jmp exit_error
+.else
 exit_error:
     and rsp, -16
     sub rsp, 32
     mov ecx, 1
     call qword ptr [r15+0x600098]
+.endif
 yes: .ascii "true"
 no: .ascii "false"
 lf: .byte 10
@@ -517,6 +527,7 @@ decoded:
 
 # A list descriptor lives in its owner's frame. Its allocation grows
 # geometrically. Only scalar payloads are supported by this runtime.
+.ifndef LINUX
 append_item:
     push rbp
     mov rbp, rsp
@@ -723,6 +734,7 @@ open_destination:
     mov [r15+0x600408], rax
     leave
     ret
+.endif
 file_error:
     mov rax, [r15+0x600410]
     mov [r15+0x600408], rax
