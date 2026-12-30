@@ -37,6 +37,8 @@ main_slot:
     jmp read_text
 .org 128
     jmp flush
+.org 136
+    jmp create_text
 .org 144
     jmp print_text
 .org 160
@@ -537,7 +539,12 @@ decoded:
 
 # Keep successful strings alive in a bounded arena. Read one extra byte to
 # distinguish an exact fit from truncation. Failed reads never advance the cursor.
+create_text:
+    mov eax, 1
+    jmp text_open
 read_text:
+    xor eax, eax
+text_open:
     push rbp
     mov rbp, rsp
     and rsp, -16
@@ -545,7 +552,8 @@ read_text:
     mov [rsp+80], r12
     mov [rsp+88], r13
     mov [rsp+96], r14
-    mov r8, [rbp+16]
+    mov [rsp+104], eax
+    mov r8, [rbp+16+rax*8]
     mov edx, r8d
     add rdx, r15
     shr r8, 32
@@ -566,6 +574,11 @@ text_path:
 .ifdef LINUX
     lea rdi, [r15+0x740000]
     xor esi, esi
+    cmp dword ptr [rsp+104], 0
+    je text_linux_open
+    mov esi, 193 # O_WRONLY | O_CREAT | O_EXCL
+    mov edx, 384 # 0600
+text_linux_open:
     mov eax, 2
     syscall
     test rax, rax
@@ -586,6 +599,11 @@ text_path:
     mov r8d, 1
     xor r9d, r9d
     mov qword ptr [rsp+32], 3
+    cmp dword ptr [rsp+104], 0
+    je text_windows_open
+    mov edx, 0x40000000
+    mov qword ptr [rsp+32], 1 # CREATE_NEW
+text_windows_open:
     mov qword ptr [rsp+40], 128
     mov qword ptr [rsp+48], 0
     call qword ptr [r15+0x6000c8]
@@ -594,6 +612,39 @@ text_path:
 .endif
     mov r12, rax
     xor r13d, r13d
+    cmp dword ptr [rsp+104], 0
+    je text_begin_read
+    mov r14d, [rbp+20]
+text_write:
+    cmp r13, r14
+    je text_close
+    mov edx, [rbp+16]
+    add rdx, r15
+    add rdx, r13
+    mov r8d, r14d
+    sub r8d, r13d
+.ifdef LINUX
+    mov rdi, r12
+    mov rsi, rdx
+    mov edx, r8d
+    mov eax, 1
+    syscall
+    cmp rax, -4
+    je text_write
+.else
+    mov rcx, r12
+    lea r9, [rsp+64]
+    mov qword ptr [rsp+32], 0
+    call qword ptr [r15+0x600090]
+    test eax, eax
+    jz text_io_error
+    mov eax, [rsp+64]
+.endif
+    test rax, rax
+    jle text_io_error
+    add r13, rax
+    jmp text_write
+text_begin_read:
     mov r14d, 0x1000000
     sub r14d, [r15+0x6004a0]
     cmp r14d, 0x100000
@@ -615,14 +666,14 @@ text_read:
     cmp rax, -4
     je text_read
     test rax, rax
-    js text_read_error
+    js text_io_error
 .else
     mov rcx, r12
     lea r9, [rsp+64]
     mov qword ptr [rsp+32], 0
     call qword ptr [r15+0x600088]
     test eax, eax
-    jz text_read_error
+    jz text_io_error
     mov eax, [rsp+64]
 .endif
     test eax, eax
@@ -630,7 +681,7 @@ text_read:
     add r13, rax
     cmp r13, r14
     jbe text_read
-text_read_error:
+text_io_error:
     mov r13, -1
 text_close:
 .ifdef LINUX
@@ -647,6 +698,12 @@ text_close:
 .endif
     test r13, r13
     js text_failed
+    cmp dword ptr [rsp+104], 0
+    je text_begin_validate
+    mov rax, r13
+    xor r10d, r10d
+    jmp text_return
+text_begin_validate:
     mov r8, r13
     mov ecx, [r15+0x6004a0]
     lea rcx, [r15+rcx+0x2800000]

@@ -66,7 +66,10 @@ try {
         if ($LASTEXITCODE) { throw 'Could not build file I/O fixture' }
         $output = & .\read-text.exe
         if ($LASTEXITCODE -or ($output -join ',') -cne 'missing,नमस्ते 🌍') { throw "File I/O failed: $output" }
-        Write-Host 'Checked UTF-8 file reads passed'
+        $bytes = [IO.File]::ReadAllBytes("$fixture/新 🌍.txt")
+        if ([BitConverter]::ToString($bytes) -ne 'C3-A9-00-F0-9F-8C-8D') { throw 'Created file bytes changed' }
+        if ((Get-Item "$fixture/zero.txt").Length -ne 0 -or (Test-Path "$fixture/nul-path")) { throw 'Unexpected file creation' }
+        Write-Host 'Checked UTF-8 file creation and reads passed'
     } finally { Pop-Location }
 } finally {
     Pop-Location

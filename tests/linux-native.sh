@@ -42,7 +42,11 @@ run ./third build "$root/tests/read_text.pr" -o read-text
 run ./read-text > output
 printf 'missing\nनमस्ते 🌍\n' > expected
 cmp expected output
-echo 'Checked UTF-8 file reads passed'
+printf 'é\000🌍' > expected
+cmp expected '新 🌍.txt'
+test -f zero.txt && test ! -s zero.txt || exit 1
+test ! -e nul-path
+echo 'Checked UTF-8 file creation and reads passed'
 for target in windows-x64 linux-x64 linux-arm64; do
     case "$target" in
         windows-x64) expected="$root/target/parmanu.exe" ;;

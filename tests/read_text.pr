@@ -7,6 +7,15 @@ fn load_text(string path) -> string throws FileError {
 }
 
 fn main() throws FileError {
+	let written = io.create_text("新 🌍.txt", "é\u{0}🌍")?
+	assert(written == 7)
+	let duplicate = io.create_text("新 🌍.txt", "overwrite") catch -1
+	assert(duplicate == -1)
+	assert(io.read_text("新 🌍.txt")? == "é\u{0}🌍")
+	assert(io.create_text("zero.txt", "")? == 0)
+	assert(io.read_text("zero.txt")? == "")
+	let invalid = io.create_text("nul-path\u{0}.txt", "x") catch -1
+	assert(invalid == -1)
 	let greeting = load_text("नमस्ते 🌍.txt")?
 	let empty = io.read_text("empty.txt")?
 	assert(empty == "")

@@ -39,6 +39,8 @@ main_slot:
     b read_text
 .org 128
     b flush
+.org 136
+    b create_text
 .org 144
     b print_text
 .org 160
@@ -592,8 +594,14 @@ decode_loop:
 decoded:
     ret
 // Match the x64 process-lifetime arena and probe one byte past each limit.
+create_text:
+    mov x17,#1
+    ldr x1,[x28,#16]
+    b text_open
 read_text:
+    mov x17,#0
     ldr x1,[x28,#8]
+text_open:
     lsr x2,x1,#32
     mov w1,w1
     cbz x2,text_failed
@@ -612,11 +620,34 @@ text_path:
     mov x0,#-100
     mov x1,x3
     mov x2,#0
+    cbz x17,text_openat
+    mov x2,#193 // O_WRONLY | O_CREAT | O_EXCL
+    mov x3,#384 // 0600
+text_openat:
     mov x8,#56
     svc #0
     tbnz x0,#63,text_failed
     mov x9,x0
     mov x11,#0
+    cbz x17,text_begin_read
+    ldr x12,[x28,#8]
+    lsr x13,x12,#32
+    mov w12,w12
+text_write:
+    cmp x11,x13
+    b.eq text_close
+    mov x0,x9
+    add x1,x12,x11
+    sub x2,x13,x11
+    mov x8,#64
+    svc #0
+    cmn x0,#4
+    b.eq text_write
+    cmp x0,#0
+    b.le text_io_error
+    add x11,x11,x0
+    b text_write
+text_begin_read:
     mov x15,#0x600000
     ldr x16,[x15,#0x4a0]
     mov x12,#0x2800000
@@ -635,12 +666,12 @@ text_read:
     svc #0
     cmn x0,#4
     b.eq text_read
-    tbnz x0,#63,text_read_error
+    tbnz x0,#63,text_io_error
     cbz x0,text_close
     add x11,x11,x0
     cmp x11,x13
     b.ls text_read
-text_read_error:
+text_io_error:
     mov x11,#-1
 text_close:
     mov x0,x9
@@ -648,6 +679,11 @@ text_close:
     svc #0
     cbnz x0,text_failed
     tbnz x11,#63,text_failed
+    cbz x17,text_begin_validate
+    mov x0,x11
+    mov x10,#0
+    done
+text_begin_validate:
     mov x1,x12
     mov x2,#0
     mov x3,x11
