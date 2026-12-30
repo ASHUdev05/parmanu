@@ -14,6 +14,13 @@ fn main() throws FileError {
 	assert(io.read_text("新 🌍.txt")? == "é\u{0}🌍")
 	assert(io.create_text("zero.txt", "")? == 0)
 	assert(io.read_text("zero.txt")? == "")
+	let absent = io.append_text("missing.txt", "x") catch -1
+	assert(absent == -1)
+	assert(io.create_text("日志.txt", "start")? == 5)
+	assert(io.append_text("日志.txt", "")? == 0)
+	assert(io.append_text("日志.txt", "🌍")? == 4)
+	assert(io.append_text("日志.txt", "\u{0}é")? == 3)
+	assert(io.read_text("日志.txt")? == "start🌍\u{0}é")
 	let invalid = io.create_text("nul-path\u{0}.txt", "x") catch -1
 	assert(invalid == -1)
 	let greeting = load_text("नमस्ते 🌍.txt")?

@@ -41,6 +41,8 @@ main_slot:
     jmp create_text
 .org 144
     jmp print_text
+.org 152
+    jmp append_text
 .org 160
     jmp print_int
 .org 176
@@ -539,6 +541,9 @@ decoded:
 
 # Keep successful strings alive in a bounded arena. Read one extra byte to
 # distinguish an exact fit from truncation. Failed reads never advance the cursor.
+append_text:
+    mov eax, 2
+    jmp text_open
 create_text:
     mov eax, 1
     jmp text_open
@@ -553,7 +558,9 @@ text_open:
     mov [rsp+88], r13
     mov [rsp+96], r14
     mov [rsp+104], eax
-    mov r8, [rbp+16+rax*8]
+    mov r8, [rbp+16]
+    test eax, eax
+    cmovnz r8, [rbp+24] # Both write modes take contents after the path.
     mov edx, r8d
     add rdx, r15
     shr r8, 32
@@ -575,6 +582,9 @@ text_path:
     lea rdi, [r15+0x740000]
     xor esi, esi
     cmp dword ptr [rsp+104], 0
+    je text_linux_open
+    mov esi, 1025 # O_WRONLY | O_APPEND
+    cmp dword ptr [rsp+104], 2
     je text_linux_open
     mov esi, 193 # O_WRONLY | O_CREAT | O_EXCL
     mov edx, 384 # 0600
@@ -600,6 +610,9 @@ text_linux_open:
     xor r9d, r9d
     mov qword ptr [rsp+32], 3
     cmp dword ptr [rsp+104], 0
+    je text_windows_open
+    mov edx, 4 # FILE_APPEND_DATA with OPEN_EXISTING
+    cmp dword ptr [rsp+104], 2
     je text_windows_open
     mov edx, 0x40000000
     mov qword ptr [rsp+32], 1 # CREATE_NEW

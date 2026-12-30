@@ -140,6 +140,17 @@ fn save_report(string report) -> int throws FileError {
 }
 ```
 
+Use `io.append_text(path, contents)` to add UTF-8 text to an existing file.
+It returns the number of bytes added as an `int` and adds no newline of its
+own. A missing file raises `FileError` even for empty contents. A write or
+close error may leave part of the text appended. Retrying can duplicate it.
+
+```pr
+fn log_start() -> int throws FileError {
+	io.append_text("app.log", "started\n")?
+}
+```
+
 ### Declaring checked errors
 
 Checked errors use declared error types implementing `Error`. A function can list multiple errors after `throws`. The compiler lowers success and failure to a tagged result. Ordinary tuples remain available for independent values.

@@ -92,13 +92,14 @@ fn builtin(string s, int p) -> int {
 			intrinsic(64, 3);
 			t = 3;
 		} else { io.fail(member, "unknown text operation"); }
-	} else if name == "read_text" || name == "create_text" {
+	} else if name == "read_text" || name == "create_text" || name == "append_text" {
 		if class_id(s, "FileError") != 0 { io.fail(member, "local FileError hides the built-in I/O error"); }
 		i = argument(s, i, 3);
-		if name == "create_text" {
+		if name != "read_text" {
 			i = argument(s, expect(s, i, ","), 3);
 			i = expect(s, i, ")");
-			intrinsic(136, 2);
+			if name == "append_text" { intrinsic(152, 2); }
+			else { intrinsic(136, 2); }
 			return checked_result(s, i, error_bit(100), 1);
 		}
 		i = expect(s, i, ")");
