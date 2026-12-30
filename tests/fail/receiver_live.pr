@@ -1,0 +1,14 @@
+package main
+import "std/io"
+
+class User(pub int age) {
+	pub fn view() -> &User { self }
+	pub mut fn birthday() { self.age += 1 }
+	pub mut fn bad() {
+		let x = self.view()
+		self.birthday()
+		io.println(x.age)
+	}
+}
+
+fn main() {}

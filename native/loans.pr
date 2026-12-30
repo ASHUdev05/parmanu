@@ -1,12 +1,16 @@
-// Each borrowed result carries a one-based parameter index in the function table extension.
+// A borrowed result names a one-based parameter index or -1 for self.
 fn source_index(int f) -> int { 1830000 + (f - 1050000) / 40 }
 
 fn borrowed_result(int t) -> bool { object_type(t - 700) }
 
 fn borrow_signature(string s, int f, int p) -> int {
 	let t = kind(s, p);
-	if !object_type(t) || io.load(record(t) + 5) == 1 || io.load(owner(f)) != 0 || io.load(f + 37) == -1 {
-		io.fail(p, "expected concrete object reference from a free function");
+	let receiver_type = io.load(owner(f));
+	if !object_type(t) || io.load(record(t) + 5) == 1 || io.load(f + 37) == -1 {
+		io.fail(p, "expected concrete object reference from a non-generic function");
+	}
+	if receiver_type != 0 && (io.load(owner(f) + 1) != 0 || io.load(record(receiver_type) + 5) == 1) {
+		io.fail(p, "reference returns require a read-only concrete method");
 	}
 	int i = advance(s, p);
 	string source = "";
@@ -18,6 +22,7 @@ fn borrow_signature(string s, int f, int p) -> int {
 	}
 	int n = 0;
 	int selected = 0;
+	if receiver_type == t && (source == "" || source == "self") { selected = -1; }
 	for n < io.load(f + 3) {
 		if io.load(f + 6 + n * 2) == t && (source == "" || token(s, io.load(f + 5 + n * 2)) == source) {
 			if selected != 0 { io.fail(p, "ambiguous reference source, specify from"); }
@@ -35,7 +40,10 @@ fn borrow_body(string s, int f, int body) {
 	int i = advance(s, body);
 	if token(s, i) == "return" { i = advance(s, i); }
 	let v = local(s, i);
-	if v != 1100100 + (io.load(source_index(f)) - 1) * 4 { io.fail(i, "return the declared reference source directly"); }
+	let index = io.load(source_index(f));
+	int expected = 1100100 + (index - 1) * 4;
+	if index == -1 { expected = 1101800; }
+	if v != expected { io.fail(i, "return the declared reference source directly"); }
 	load_slot(io.load(v + 2));
 	i = advance(s, i);
 	if token(s, i) == ";" { i = advance(s, i); }
@@ -44,7 +52,7 @@ fn borrow_body(string s, int f, int body) {
 
 fn bind_borrow(string s, int name, int t) {
 	int origin = io.load(1048609);
-	if origin == 0 || origin == 1101800 { io.fail(name, "expected named local reference source"); }
+	if origin == 0 { io.fail(name, "expected named reference source"); }
 	// Reborrows must outlive the intermediate view without unlocking the owner.
 	if io.load(loan_record(origin)) > 0 { origin = io.load(loan_record(origin)); }
 	let v = io.load(1048579);

@@ -1,0 +1,26 @@
+package main
+import "std/io"
+
+class User(pub int age) {
+	pub fn view() -> &User { self }
+	pub mut fn birthday() { self.age += 1 }
+	pub fn other(User peer) -> &User from peer { peer }
+	pub fn current(User peer) -> &User from self { return self }
+	pub mut fn report() {
+		let before = self.view()
+		io.println(before.age)
+		self.birthday()
+	}
+}
+
+fn main() {
+	a := User(20)
+	b := User(30)
+	let x = a.current(b)
+	b.birthday()
+	io.println(x.age)
+	let y = a.other(b)
+	a.report()
+	io.println(y.age)
+	io.println(a.age)
+}

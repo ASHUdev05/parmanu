@@ -1,0 +1,14 @@
+package main
+import "std/io"
+
+class User(pub int age) {
+	pub fn view() -> &User { self }
+	pub mut fn birthday() { self.age += 1 }
+	pub virtual fn pick(User peer) -> &User from self { self }
+}
+
+class Child(int age) extends User(age) {
+	override fn pick(User peer) -> &User from peer { peer }
+}
+
+fn main() {}

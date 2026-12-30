@@ -185,6 +185,7 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 	else { fixup(f); }
 	discard(parameter_words(f) + extra);
 	if borrowed_result(io.load(f + 2)) {
+		if io.load(source_index(f)) == -1 { origin = local(s, p); }
 		if io.load(1048595) != p || origin == 0 { io.fail(p, "bind the returned reference directly using positional arguments"); }
 		io.store(1048609, origin);
 	}

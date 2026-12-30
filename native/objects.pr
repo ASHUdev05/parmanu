@@ -31,6 +31,8 @@ fn same_signature(int a, int b) -> bool {
 	if a == 0 || b == 0 || throws_type(a) != throws_type(b) || io.load(a + 2) != io.load(b + 2) || io.load(a + 3) != io.load(b + 3) || io.load(owner(a) + 1) != io.load(owner(b) + 1) {
 		return false;
 	}
+	// Dynamic dispatch must preserve the lifetime promised to the caller.
+	if borrowed_result(io.load(a + 2)) && io.load(source_index(a)) != io.load(source_index(b)) { return false; }
 	int j = 0;
 	for j < io.load(a + 3) {
 		if io.load(a + 6 + j * 2) != io.load(b + 6 + j * 2) { return false; }
