@@ -30,6 +30,7 @@ Unicode identifier tables are committed as [xid.pr](../native/xid.pr). To regene
 - A signature pass collects declarations. [Symbol records](../native/symbols.pr) track stack locations, types, and parameter modes. The [expression parser](../native/expressions.pr) and [statement parser](../native/statements.pr) check types during x64 emission.
 - The [image writer](../native/image.pr) builds a PE32+ image with separate executable and writable sections. The [runtime](../native/runtime.s) imports Windows kernel functions for files, standard streams, and heap storage. Ordinary arithmetic and function calls use native instructions.
 - The internal call convention pushes arguments left to right. Scalar results use RAX. RDX holds a second result or presence bit. R10 carries checked errors. R15 holds the relocation delta. This is an internal convention, not a C ABI.
+- A concrete object result uses caller-owned storage passed in R11. The callee saves that destination before nested calls and copies the type tag and scalar fields into it on return. For `Optional<User>`, RDX distinguishes a present result from `None`. The current implementation requires `move` when returning a named owned object. Borrowed parameters cannot escape.
 - Compiler storage is bounded. The first 1,048,576 words hold output bytes. State starts at word 1,048,576, signatures at 1,050,000, locals at 1,100,100, loan records at 1,150,000, call patches at 1,200,000 and type metadata at 2,000,000. Do not overlap these regions.
 
 ## Verification

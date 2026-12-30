@@ -198,6 +198,7 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 	}
 	machine("488D85");
 	word32(base);
+	if name == 0 { return typed(t, expect(s, i, ")")); }
 	let slot = reserve(1, name);
 	store_slot(slot);
 	bind(s, name, t, slot, mutable);

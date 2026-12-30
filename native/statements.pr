@@ -82,6 +82,7 @@ fn statement(string s, int p) -> int {
 		if io.load(1048592) == 1 && io.load(1048582) != 0 {
 			let after = switch_value(s, p, 1);
 			check(p, result(), io.load(1048582));
+			copy_result();
 			drop_lists(1100100);
 			machine("4531D2C9C3");
 			io.store(1048583, 1);
@@ -201,6 +202,7 @@ fn statement(string s, int p) -> int {
 		let v = local(s, p);
 		if v == 0 { io.fail(p, "unknown variable"); }
 		writable(v, p);
+		if record_result(io.load(v + 1)) { io.fail(p, "cannot reassign an object binding"); }
 		if is_list(io.load(v + 1)) || dictionary(io.load(v + 1)) { io.fail(p, "cannot reassign collection"); }
 		if op != "=" { variable(s, p); emit(80); }
 		i = expression(s, advance(s, next), 1);
@@ -217,6 +219,7 @@ fn statement(string s, int p) -> int {
 		else { i = expression(s, i, 1); }
 		if w == "return" || token(s, i) == "}" && io.load(1048592) == 1 && io.load(1048582) != 0 {
 			check(p, result(), io.load(1048582));
+			copy_result();
 			if io.load(1048593) != 0 { machine("4531D2"); }
 			drop_lists(1100100);
 			machine("C9C3");
@@ -258,11 +261,13 @@ fn compile_function(string s, int f) {
 	machine("554889E54881EC");
 	let frame = pos();
 	word32(0);
+	save_destination(f);
 	let body = io.load(f + 1);
 	if io.load(m) != 0 && f == io.load(record(io.load(m)) + 7) { init_body(s, f); }
 	else if token(s, body) == "=>" {
 		let after = expression(s, advance(s, body), 1);
 		check(body, result(), io.load(f + 2));
+		copy_result();
 		if token(s, after) != "fn" && token(s, after) != "const" && token(s, after) != "comptime" && token(s, after) != "" && token(s, after) != ";" { io.fail(after, "unexpected expression token"); }
 	} else { block(s, body, 1); }
 	put(frame, io.load(1048585), 4);

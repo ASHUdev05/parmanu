@@ -1,0 +1,70 @@
+// Concrete records have inline scalar fields. A caller reserves room
+// before a call and passes the destination in R11. The callee saves it
+// because nested calls may reuse R11. RDX remains the optional tag.
+fn object_optional(int t) -> bool { t >= 440 && t <= 489 }
+
+fn record_result(int t) -> bool { object_type(t) || object_optional(t) }
+
+fn result_storage(int t, int p) {
+	if record_result(t) {
+		let slot = reserve(1 + io.load(record(t % 100) + 1), p);
+		machine("4C8D9D");
+		word32(slot);
+	}
+}
+
+fn save_destination(int f) {
+	if record_result(io.load(f + 2)) {
+		let slot = reserve(1, io.load(f));
+		machine("4C899D");
+		word32(slot);
+	}
+}
+
+// Copy the discriminator and each inline scalar from RAX into RCX.
+// Never copy a frame pointer into a result field.
+fn copy_fields(int t) {
+	let count = 1 + io.load(record(t % 100) + 1);
+	int j = 0;
+	for j < count {
+		machine("4C8B80");
+		word32(j * 8);
+		machine("4C8981");
+		word32(j * 8);
+		j += 1;
+	}
+	machine("4889C8");
+}
+
+fn copy_result() {
+	let t = io.load(1048582);
+	if record_result(t) {
+		int absent = 0;
+		if object_optional(t) {
+			machine("4885D2");
+			absent = branch("0F84");
+		}
+		// The saved destination is the first frame slot.
+		machine("488B4DF8");
+		copy_fields(t);
+		if absent != 0 { link(absent); }
+	}
+}
+
+// Fallback expressions can produce mutable bindings. Keep their storage
+// separate from the immutable payload of an existing optional.
+fn own_fallback(int t, int p) {
+	let slot = reserve(1 + io.load(record(t) + 1), p);
+	machine("488D8D");
+	word32(slot);
+	copy_fields(t);
+}
+
+fn move_owned(string s, int p) -> int {
+	let v = receiver(s, p);
+	if io.load(v + 2) >= 0 || io.load(v + 3) >= 10 || io.load(1048592) != 1 || io.load(1048598) != 0 {
+		io.fail(p, "cannot move a borrow or conditional value");
+	}
+	io.store(v + 3, -1);
+	typed(io.load(v + 1), advance(s, p))
+}

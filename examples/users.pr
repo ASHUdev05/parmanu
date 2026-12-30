@@ -1,0 +1,41 @@
+package main
+import "std/io"
+
+class User(pub string name, pub int age) {
+	pub fn display() { io.println("{self.name}, {self.age}") }
+}
+
+fn find_user(int id) -> Optional<User> {
+	if id == 1 { return Some(User("आशा", 25)) }
+	None
+}
+
+fn create() -> User {
+	let user = User("Ada", 30)
+	move user
+}
+
+fn relay(int id) -> User? {
+	find_user(id)
+}
+
+fn main() {
+	let found = find_user(1)
+	let another = create()
+	if let user = found { user.display() }
+	another.display()
+	if let user = find_user(2) { user.display() } else { io.println("absent") }
+	selected := found ?? User("Guest", 0)
+	selected.age += 1
+	selected.display()
+	if let original = found { original.display() }
+	let guest = relay(0) ?? User("Guest", 0)
+	guest.display()
+	let chosen = switch relay(1) {
+		case Some(u): User(u.name, u.age)
+		case None: User("Unknown", 0)
+	}
+	let overwrite = create()
+	chosen.display()
+	overwrite.display()
+}

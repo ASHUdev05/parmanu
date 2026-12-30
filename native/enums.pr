@@ -111,7 +111,7 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 				if slot == 0 || io.load(slot + 1) != t { io.fail(i, "wrong variant"); }
 				k = (slot - record(t) - 2) / 3;
 				payload = io.load(slot + 2);
-			} else if token(s, i) == "Some" { k = 1; payload = t - 5; }
+			} else if token(s, i) == "Some" { k = 1; payload = optional_item(t); }
 			else if token(s, i) != "None" { io.fail(i, "expected Some or None"); }
 			if io.load(seen + k) != 0 { io.fail(i, "duplicate pattern"); }
 			io.store(seen + k, 1);
@@ -147,7 +147,7 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 			io.store(1048592, io.load(1048592) - 1);
 		}
 		io.store(1048580, outer);
-		io.store(1048584, frame);
+		if !record_result(output) { io.store(1048584, frame); }
 		io.store(1048579, locals);
 		relative(branch("E9"), done - 1);
 		if miss != 0 { link(miss); }

@@ -1,0 +1,4 @@
+package main
+class User(pub int id) {}
+fn escape(User value) -> User { move value }
+fn main() {}

@@ -63,7 +63,7 @@ fn switch_value(string s, int start, int as_expression) -> int {
 	store_slot(input);
 	if is_enum(t) || optional(t) && t != 5 {
 		let after = pattern_switch(s, i, t, input, as_expression);
-		io.store(1048584, frame);
+		if !record_result(result()) { io.store(1048584, frame); }
 		return after;
 	}
 	if t < 1 || t > 4 { io.fail(start, "expected switch value"); }
@@ -145,6 +145,6 @@ fn switch_value(string s, int start, int as_expression) -> int {
 	if as_expression == 1 && fallback == 0 { io.fail(i, "switch expression requires default"); }
 	if as_expression == 0 { io.store(1048583, fallback * all_return); }
 	link(done);
-	io.store(1048584, frame);
+	if !record_result(output) { io.store(1048584, frame); }
 	typed(output, advance(s, i))
 }

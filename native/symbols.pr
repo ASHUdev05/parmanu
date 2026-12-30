@@ -75,6 +75,7 @@ fn signature(string s, int start) -> int {
 			if io.load(record(kind(s, i)) + 5) != 1 { io.fail(i, "expected interface"); }
 		}
 		i = parse_type(s, i);
+		if object_optional(result()) { io.fail(i, "optional object parameters unsupported"); }
 		if wide(result()) && mode == 100 { io.fail(i, "wide inout unsupported"); }
 		let t = result() + mode;
 		identifier(s, i);
@@ -92,7 +93,7 @@ fn signature(string s, int start) -> int {
 	if token(s, i) == "->" {
 		i = advance(s, i);
 		i = parse_type(s, i);
-		if object_type(result()) { io.fail(i, "cannot return a frame-bound object"); }
+		if record_result(result()) && io.load(record(result() % 100) + 5) == 1 { io.fail(i, "cannot return an interface by value"); }
 		io.store(f + 2, result());
 	}
 	if token(s, i) == "throws" {

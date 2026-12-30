@@ -1,6 +1,11 @@
 // A scalar occupies RAX. A pair adds RDX for the second scalar.
 // Optional values carry their presence flag in RDX. Code 5 is untyped None.
-fn optional(int t) -> bool { t >= 5 && t <= 9 }
+fn optional(int t) -> bool { t >= 5 && t <= 9 || object_optional(t) }
+
+fn optional_item(int t) -> int {
+	if object_optional(t) { return t - 400; }
+	t - 5
+}
 
 fn pair_type(int first, int second, int p) -> int {
 	if first < 1 || first > 4 || second < 1 || second > 4 { io.fail(p, "expected scalar pair"); }
@@ -13,6 +18,7 @@ fn parse_type(string s, int p) -> int {
 	if w == "Optional" {
 		i = expect(s, i, "<");
 		let element = kind(s, i);
+		if object_type(element) { return typed(400 + element, expect(s, advance(s, i), ">")); }
 		if element > 4 { io.fail(i, "expected scalar type"); }
 		return typed(5 + element, expect(s, advance(s, i), ">"));
 	}
@@ -23,12 +29,17 @@ fn parse_type(string s, int p) -> int {
 		return typed(pair_type(left, right, p), expect(s, advance(s, i), ")"));
 	}
 	let t = kind(s, p);
+	if token(s, i) == "?" && object_type(t) { return typed(400 + t, advance(s, i)); }
 	if token(s, i) == "?" && t <= 4 { return typed(5 + t, advance(s, i)); }
 	typed(t, i)
 }
 
 fn some(string s, int p) -> int {
 	let i = expression(s, expect(s, p, "("), 1);
+	if object_type(result()) {
+		machine("BA01000000");
+		return typed(result() + 400, expect(s, i, ")"));
+	}
 	if result() < 1 || result() > 4 { io.fail(p, "expected scalar payload"); }
 	machine("BA01000000");
 	typed(result() + 5, expect(s, i, ")"))
@@ -68,7 +79,7 @@ fn unwrap_block(string s, int name) -> int {
 	let frame = io.load(1048584);
 	io.store(1048580, locals);
 	let slot = reserve(1, name);
-	bind(s, name, t - 5, slot, 0);
+	bind(s, name, optional_item(t), slot, 0);
 	store_slot(slot);
 	i = block(s, i, 0);
 	io.store(1048579, locals);
