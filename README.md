@@ -20,6 +20,8 @@ fn main() {
 
 ## Run a program
 
+See [installing the standalone compiler](docs/install.md) to build and test a Windows x64 package or install from a verified archive.
+
 From PowerShell at the repository root, bootstrap once using the included Windows seed. The seed is a compiled program. For a recovery build from source instead, see [bootstrap](docs/bootstrap.md).
 
 ```powershell
