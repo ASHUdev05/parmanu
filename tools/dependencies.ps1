@@ -15,6 +15,57 @@ function Get-ParmanuDigest([string]$Root) {
     finally { $sha.Dispose() }
 }
 
+# Resolve the complete set before loading any package. A stale lock must not
+# select a different version just because its vendor tree still exists.
+function Get-ParmanuLockedDependencies([string]$Root) {
+    $required = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
+    foreach ($line in [IO.File]::ReadAllLines("$Root/parmanu.mod")) {
+        if ($line -cnotmatch '^\s*require\b') { continue }
+        if ($line -cnotmatch '^\s*require\s+(\S+)\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s*$') {
+            throw "Expected require MODULE VERSION in parmanu.mod"
+        }
+        $name = $Matches[1]
+        if ($required.ContainsKey($name)) { throw "Duplicate requirement for $name" }
+        $required.Add($name, $Matches[2])
+    }
+
+    $entries = @()
+    $path = Join-Path $Root 'parmanu.sum'
+    if (Test-Path -LiteralPath $path -PathType Leaf) {
+        $json = [IO.File]::ReadAllText($path).Trim()
+        if (!$json.StartsWith('[')) { throw 'Expected a JSON array in parmanu.sum' }
+        $entries = @($json | ConvertFrom-Json -ErrorAction Stop)
+    }
+    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+    foreach ($entry in $entries) {
+        $name = $entry.module
+        if ($name -isnot [string] -or !$required.ContainsKey($name)) { throw "Unexpected lock entry for $name" }
+        if (!$seen.Add($name)) { throw "Duplicate lock entry for $name" }
+        if ($entry.version -isnot [string] -or $entry.version -cne $required[$name]) {
+            throw "Locked version mismatch for $name"
+        }
+        if ($entry.commit -isnot [string] -or $entry.commit -cnotmatch '^[a-f0-9]{40}\z') {
+            throw "Invalid commit for $name"
+        }
+        if ($entry.version -cmatch '^[a-fA-F0-9]{40}\z' -and $entry.version -ine $entry.commit) {
+            throw "Locked commit mismatch for $name"
+        }
+        if ($entry.digest -isnot [string] -or $entry.digest -cnotmatch '^[A-F0-9]{64}\z') {
+            throw "Invalid digest for $name"
+        }
+    }
+    foreach ($name in $required.Keys) {
+        if (!$seen.Contains($name)) { throw "Missing lock entry for $name" }
+    }
+    foreach ($entry in $entries) {
+        $tree = Join-Path $Root "vendor/$($entry.commit)"
+        if (!(Test-Path -LiteralPath $tree -PathType Container)) { throw "Missing vendor tree for $($entry.module)" }
+        if ((Get-ParmanuDigest $tree) -cne $entry.digest) { throw "Vendor checksum mismatch for $($entry.module)" }
+        if ((Get-ParmanuManifest $tree) -cne $entry.module) { throw "Vendor module mismatch for $($entry.module)" }
+    }
+    $entries
+}
+
 function Add-ParmanuDependency([string]$Root, [string]$Spec, [string]$LocalRepo) {
     [void](Get-ParmanuManifest $Root)
     if ($Spec -cnotmatch '^([A-Za-z0-9_.-]+(?:/[\p{L}\p{N}_-]+)+)@([A-Za-z0-9][A-Za-z0-9._-]*)$') {

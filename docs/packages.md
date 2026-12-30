@@ -150,7 +150,15 @@ After adding a main package, run `parmanu run .`.
 
 Install a dependency explicitly with `.\parmanu.ps1 get github.com/owner/library@v1.0.0`. An optional final argument supplies a local Git repository. Git is used during installation only. Install transitive modules explicitly for now.
 
-The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. The wrapper verifies vendored contents offline. It qualifies module symbols using a token pass. Qualified imports inside interpolated strings, complex shadowing and all Unicode identifiers in package names are not fully supported.
+The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. Before resolving imports the wrapper checks every requirement offline, including
+dependencies unused by the current package. Each module must occur exactly once
+in each file with the same version. A full commit requirement must match the
+resolved commit. The wrapper checks the digest and module declaration of each
+vendor snapshot once per build. Tags are not queried again during a build.
+Restore matching files from version control or run an explicit `get` for a
+changed version. Builds never repair the lockfile.
+
+For external dependencies the wrapper qualifies module symbols using a token pass. Qualified imports inside interpolated strings, complex shadowing and all Unicode identifiers in package names are not fully supported.
 
 ## Target design
 

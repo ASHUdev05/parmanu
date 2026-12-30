@@ -50,9 +50,7 @@ function Resolve-ParmanuPackage([string]$Key, [hashtable]$Graph) {
         $dependency = $Graph.Locks | Where-Object { $Key -ceq $_.module -or $Key.StartsWith("$($_.module)/",[StringComparison]::Ordinal) } | Sort-Object { $_.module.Length } -Descending | Select-Object -First 1
         if (!$dependency) { throw "Unresolved dependency $Key" }
         $moduleName = $dependency.module
-        if ($dependency.commit -cnotmatch '^[0-9a-f]{40}$') { throw "Invalid commit for $moduleName" }
         $root = Join-Path $Graph.Root "vendor/$($dependency.commit)"
-        if ((Get-ParmanuDigest $root) -cne $dependency.digest) { throw "Vendor checksum mismatch for $moduleName" }
     }
     $relative = $Key.Substring($moduleName.Length).TrimStart('/')
     $dir = $root
@@ -124,10 +122,7 @@ function Join-ParmanuModule([string]$Root, [string]$File) {
         Root=$Root; Module=(Get-ParmanuManifest $Root); Serial=0
         Active=[Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
         Done=[Collections.Generic.Dictionary[string,object]]::new([StringComparer]::Ordinal)
-        Code=[Text.StringBuilder]::new(); Locks=@()
-    }
-    if (Test-Path -LiteralPath "$Root/parmanu.sum") {
-        $graph.Locks = @(Get-Content -Encoding UTF8 -Raw "$Root/parmanu.sum" | ConvertFrom-Json)
+        Code=[Text.StringBuilder]::new(); Locks=@(Get-ParmanuLockedDependencies $Root)
     }
     [void]$graph.Code.AppendLine('package main').AppendLine('import "std/io"').AppendLine('import "std/text"')
     [void](Resolve-ParmanuPackage $graph.Module $graph)
