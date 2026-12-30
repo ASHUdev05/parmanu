@@ -76,11 +76,26 @@ function. The compiler checks dependencies before their importers. Declare
 enums before signatures that use them within the same package. The current
 limit is nine enums per program with up to 40 variants each.
 
-Imported packages support free functions and enums. Keep tests in
-the root package. Imports cannot traverse links, `..`, `vendor` or nested
+### Imported classes and structs
+
+Run `parmanu run examples/accounts` with the standalone compiler. The
+[accounts example](../examples/accounts) prints `42`. It constructs a
+`bank.Account` through its public initializer and reads the public
+`amount` field of a `bank.Credit` struct.
+
+Use `pub class` or `pub struct` to export the type. Mark each field or
+method intended for callers outside the package with `pub`. This includes
+`fn init`. Without an explicit initializer, callers outside the package
+can construct a value only if every field is public. Optional access
+checks the same visibility rules as ordinary access. Public signatures
+cannot expose private object types.
+
+Imported packages support free functions, enums, classes and structs.
+Declare interfaces and tests in the root package. A class and its base
+must belong to the same package. Imports cannot traverse links, `..`, `vendor` or nested
 modules. The native compiler uses the module name for resolution and does
 not fetch dependencies or process version requirements and vendor locks.
-Use the wrapper for Git dependencies or imports of classes.
+Use the wrapper for Git dependencies.
 
 With a manifest, 512 source files share 1,027,152 bytes of staging space
 including each UTF-8 source path and four bytes of bookkeeping per file.

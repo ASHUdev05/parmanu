@@ -4,11 +4,24 @@ fn object_type(int t) -> bool { t >= 40 && t < 90 }
 fn record(int t) -> int { 2000000 + t * 128 }
 fn owner(int f) -> int { 2020000 + (f - 1050000) / 40 * 4 }
 
+fn type_package(int t) -> int { 1872000 + t }
+fn type_export(int t) -> int { 1872100 + t }
+
+fn check_method(int f, int member) {
+	if f == 0 { io.fail(member, "unknown method"); }
+	if io.load(function_package(f)) != io.load(1048648) && io.load(function_export(f)) == 0 {
+		io.fail(member, "package method is private");
+	}
+}
+
 fn class_id(string s, string name) -> int {
-	if io.load(1048648) != 0 { return 0; }
+	package_class(s, name, io.load(1048648))
+}
+
+fn package_class(string s, string name, int pkg) -> int {
 	int t = 40;
 	for t < io.load(1048590) {
-		if token(s, io.load(record(t))) == name { return t; }
+		if io.load(type_package(t)) == pkg && token(s, io.load(record(t))) == name { return t; }
 		t += 1;
 	}
 	0
@@ -51,6 +64,7 @@ fn conforms(string s, int actual, int wanted) -> bool {
 		for f < io.load(r + 4) {
 			let impl = method(s, actual, token(s, io.load(f)));
 			if !same_signature(f, impl) { return false; }
+			if io.load(function_package(impl)) != io.load(type_package(wanted)) && io.load(function_export(impl)) == 0 { return false; }
 			f += 40;
 		}
 		return true;
@@ -74,7 +88,7 @@ fn field(string s, int t, int p) -> int {
 	0
 }
 
-fn class_decl(string s, int start) -> int {
+fn class_decl(string s, int start, bool exported) -> int {
 	let name = advance(s, start);
 	identifier(s, name);
 	let t = io.load(1048590);
@@ -82,6 +96,8 @@ fn class_decl(string s, int start) -> int {
 	let r = record(t);
 	io.store(1048590, t + 1);
 	io.store(r, name);
+	io.store(type_package(t), io.load(1048648));
+	if exported { io.store(type_export(t), 1); }
 	if token(s, start) == "struct" { io.store(1740100 + t, 1); }
 	if token(s, start) == "interface" { io.store(r + 5, 1); }
 	int i = advance(s, name);
@@ -141,6 +157,7 @@ fn class_decl(string s, int start) -> int {
 		let f = io.load(1048578);
 		let m = owner(f);
 		io.store(m, t);
+		let public_method = token(s, i) == "pub" || io.load(r + 5) == 1;
 		if token(s, i) == "pub" { i = advance(s, i); }
 		if token(s, i) == "virtual" || token(s, i) == "override" {
 			if io.load(1740100 + t) != 0 { io.fail(i, "struct methods cannot be virtual"); }
@@ -150,6 +167,10 @@ fn class_decl(string s, int start) -> int {
 		}
 		if token(s, i) == "mut" { io.store(m + 1, 1); i = advance(s, i); }
 		i = signature(s, i);
+		if public_method {
+			io.store(function_export(f), 1);
+			if exported && io.load(1048646) > 0 { check_exports(f); }
+		}
 		if token(s, io.load(f)) == "init" {
 			if io.load(f + 2) != 0 || throws_type(f) != 0 || io.load(r + 2) != 0 || io.load(r + 5) != 0 { io.fail(i, "invalid initializer"); }
 			io.store(r + 7, f);
@@ -157,6 +178,9 @@ fn class_decl(string s, int start) -> int {
 		}
 		let inherited = method(s, t, token(s, io.load(f)));
 		if inherited != 0 || io.load(m + 2) == 2 {
+			if inherited != 0 && exported && !public_method && io.load(function_export(inherited)) != 0 && io.load(1048646) > 0 {
+				io.fail(io.load(f), "public override required");
+			}
 			if inherited == 0 || io.load(owner(inherited)) == t || io.load(m + 2) != 2 || io.load(owner(inherited) + 2) == 0 || !same_signature(inherited, f) {
 				io.fail(io.load(f), "invalid method override");
 			}
@@ -182,6 +206,20 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 	let r = record(t);
 	if io.load(r + 5) != 0 { io.fail(start, "cannot construct an interface"); }
 	let count = io.load(r + 1);
+	if io.load(type_package(t)) != io.load(1048648) {
+		visible_type(t, start);
+		let initializer = io.load(r + 7);
+		if initializer != 0 {
+			if io.load(function_export(initializer)) == 0 { io.fail(start, "package constructor is private"); }
+		} else {
+			// Positional construction writes every field, including inherited ones.
+			int index = 0;
+			for index < count {
+				if io.load(r + 10 + index * 3) != 0 { io.fail(start, "constructor requires public fields"); }
+				index += 1;
+			}
+		}
+	}
 	let base = reserve(count + 1, start);
 	emit(184);
 	word32(t);
@@ -257,7 +295,9 @@ fn accessible_field(string s, int t, int member) -> int {
 	if slot == 0 { io.fail(member, "unknown field"); }
 	let access = io.load(slot + 2);
 	if access < 0 && io.load(1048591) != -access { io.fail(member, "private field"); }
-	if access > 0 && !conforms(s, io.load(1048591), access) { io.fail(member, "inaccessible field"); }
+	if access >= 1000 {
+		if access != 1000 + io.load(1048648) { io.fail(member, "package field is private"); }
+	} else if access > 0 && !conforms(s, io.load(1048591), access) { io.fail(member, "inaccessible field"); }
 	slot
 }
 

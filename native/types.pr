@@ -18,7 +18,7 @@ fn optional_member(string s, int p) -> int {
 	let absent = branch("0F84");
 	if token(s, i) == "(" {
 		let f = method(s, t, token(s, member));
-		if f == 0 { io.fail(member, "unknown method"); }
+		check_method(f, member);
 		if io.load(owner(f) + 1) != 0 { io.fail(member, "optional receiver is read-only"); }
 		emit(80);
 		io.store(1048592, io.load(1048592) + 1);
@@ -62,13 +62,20 @@ fn parse_type(string s, int p) -> int {
 		if pkg == 0 { io.fail(p, "unknown package qualifier"); }
 		let member = advance(s, i);
 		// The dependency's declaration may lie beyond this file's end.
-		let imported = package_enum(io.read(), token(s, member), pkg);
+		int imported = package_enum(io.read(), token(s, member), pkg);
+		if imported == 0 { imported = package_class(io.read(), token(s, member), pkg); }
 		if imported == 0 { io.fail(member, "unknown package type"); }
-		visible_enum(imported, member);
+		visible_type(imported, member);
+		if object_type(imported) && token(s, advance(s, member)) == "?" { return typed(400 + imported, advance(s, advance(s, member))); }
 		return typed(imported, advance(s, member));
 	}
 	if w == "Optional" {
 		i = expect(s, i, "<");
+		if token(s, advance(s, i)) == "." {
+			i = parse_type(s, i);
+			if !object_type(result()) { io.fail(i, "expected object type"); }
+			return typed(400 + result(), expect(s, i, ">"));
+		}
 		let element = kind(s, i);
 		if object_type(element) { return typed(400 + element, expect(s, advance(s, i), ">")); }
 		if element > 4 { io.fail(i, "expected scalar type"); }

@@ -66,7 +66,8 @@ cross-file test. Inside a package directory you can use `.` as the input.
 The standalone compiler also resolves [local imports](docs/packages.md#local-imports)
 from a module root. Run `parmanu run examples/shop` to call the public
 `billing.total` function in a nested package. It prints `42`. Run `parmanu run examples/signals` to
-match variants of an [imported enum](docs/packages.md#imported-enums).
+match variants of an [imported enum](docs/packages.md#imported-enums). Run
+`parmanu run examples/accounts` to construct an [imported class and struct](docs/packages.md#imported-classes-and-structs).
 External Git dependencies, imported classes and documentation generation
 still use the PowerShell wrapper.
 

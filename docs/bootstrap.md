@@ -24,7 +24,7 @@ For executable packages, `check DIR`, `run DIR`, `build DIR -o OUTPUT` and
 `test DIR -o OUTPUT` use the [native directory loader](../native/packages.pr).
 It sorts the files, builds a source map and reuses the symbol workspace
 after staging the source. When a root manifest is present the
-[module resolver](../native/modules.pr) resolves local functions and enum types in dependency order and
+[module resolver](../native/modules.pr) resolves local functions, enums, classes and structs in dependency order and
 records file ownership and visibility without rewriting source tokens.
 See [directory package limits](packages.md).
 The compiler's own fragments still need the ordered bootstrap concatenation

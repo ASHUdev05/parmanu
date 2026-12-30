@@ -9,7 +9,7 @@ fn field_decl(string s, int start, int t) -> int {
 		if token(s, i) == "private" { io.store(slot + 2, -t); }
 		else { io.store(slot + 2, t); }
 		i = advance(s, i);
-	}
+	} else { io.store(slot + 2, 1000 + io.load(1048648)); }
 	let k = kind(s, i);
 	if k > 4 && k != 35 { io.fail(i, "expected scalar field"); }
 	i = advance(s, i);

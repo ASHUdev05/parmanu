@@ -41,11 +41,18 @@ fn visible_enum(int t, int p) {
 	if is_enum(t) && io.load(record(t) + 127) == 0 { io.fail(p, "package enum is private"); }
 }
 
-fn check_enum_exports(int f) {
-	visible_enum(io.load(f + 2), io.load(f));
+fn visible_type(int t, int p) {
+	visible_enum(t, p);
+	if object_type(t) || object_optional(t) || borrowed_result(t) {
+		if io.load(type_export(t % 100)) == 0 { io.fail(p, "package type is private"); }
+	}
+}
+
+fn check_exports(int f) {
+	visible_type(io.load(f + 2), io.load(f));
 	int j = 0;
 	for j < io.load(f + 3) {
-		visible_enum(parameter_type(io.load(f + 6 + j * 2)), io.load(f + 5 + j * 2));
+		visible_type(parameter_type(io.load(f + 6 + j * 2)), io.load(f + 5 + j * 2));
 		j += 1;
 	}
 }

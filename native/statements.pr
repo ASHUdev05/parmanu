@@ -167,10 +167,18 @@ fn statement(string s, int p) -> int {
 			if token(s, i) == ";" { i = advance(s, i); }
 			return i;
 		}
-		let ctor = class_id(s, token(s, i));
+		int ctor = class_id(s, token(s, i));
+		int constructor = i;
+		if io.load(1048654) > 0 && token(s, advance(s, i)) == "." && local(s, i) == 0 {
+			let pkg = import_binding(s, io.load(1048647), token(s, i));
+			if pkg != 0 {
+				constructor = advance(s, advance(s, i));
+				ctor = package_class(s, token(s, constructor), pkg);
+			}
+		}
 		if ctor != 0 {
 			if wanted != 0 { check(p, ctor, wanted); }
-			i = construct(s, i, ctor, name, mutable);
+			i = construct(s, constructor, ctor, name, mutable);
 			if token(s, i) == ";" { i = advance(s, i); }
 			return i;
 		}
@@ -308,17 +316,17 @@ fn declare_file(string s, int start) {
 		let exported = token(s, i) == "pub";
 		if exported { i = advance(s, i); }
 		let decl = token(s, i);
-		if pkg != 0 && decl != "fn" && decl != "enum" { io.fail(i, "imported packages support functions and enums"); }
+		if pkg != 0 && decl != "fn" && decl != "enum" && decl != "class" && decl != "struct" { io.fail(i, "unsupported imported declaration"); }
 		if decl == "const" { i = constant_decl(s, i); }
 		else if decl == "comptime" { i = const_function(s, i); }
 		else if decl == "test" { i = test_declaration(s, i); }
 		else if decl == "enum" { i = enum_decl(s, i, exported); }
-		else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i); }
+		else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i, exported); }
 		else {
 			let f = io.load(1048578);
 			i = signature(s, i);
 			if exported {
-				if io.load(1048646) > 0 { check_enum_exports(f); }
+				if io.load(1048646) > 0 { check_exports(f); }
 				io.store(function_export(f), 1);
 			}
 		}

@@ -132,6 +132,32 @@ fn leak() { let secret = wire.Secret }')
         if (!$hidden.ExitCode -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch 'other\.pr: error at byte \d+: package enum is private \(line 3, column 31\)') {
             throw 'Missing private enum diagnostic'
         }
+        Copy-Item -LiteralPath "$root/examples/accounts" -Destination "$fixture/accounts" -Recurse
+        $output = & "$dir/parmanu.exe" run accounts
+        if ($LASTEXITCODE -or $output -cne '42') { throw 'Imported class or struct failed' }
+        [IO.File]::WriteAllText("$fixture/accounts/bank/other.pr", 'package bank
+class Hidden {}
+pub class Key { fn init() {} }
+pub struct Locked { int code }
+pub fn open() -> Locked { return Locked(5) }')
+        $cases = @{
+            'let a = bank.Account(5) let n = a.balance' = 'private field'
+            'let a = bank.Locked(5)' = 'constructor requires public fields'
+            'let a = bank.Hidden()' = 'package type is private'
+            'let a = bank.Key()' = 'package constructor is private'
+            'let a = bank.Account(5) let n = a.secret()' = 'package method is private'
+            'Optional<bank.Account> a = None let n = a?.secret()' = 'package method is private'
+            'let a = bank.open() let n = a.code' = 'package field is private'
+        }
+        foreach ($body in $cases.Keys) {
+            [IO.File]::WriteAllText("$fixture/accounts/other.pr", 'package main
+import "example.org/accounts/bank"
+fn leak() { ' + $body + ' }')
+            $hidden = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'check accounts' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+            if (!$hidden.ExitCode -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch "other\.pr: error at byte \d+: $($cases[$body]) \(line 3, column ") {
+                throw "Missing access diagnostic for $body"
+            }
+        }
         [void][IO.Directory]::CreateDirectory("$fixture/shop/数学")
         [IO.File]::WriteAllText("$fixture/shop/数学/math.pr", 'package 数学
 pub fn twice(int x) -> int { x * 2 }')

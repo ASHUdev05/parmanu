@@ -242,6 +242,29 @@ printf 'package main\nimport "example.org/signals/wire"\nfn incomplete(wire.Sign
 if run ./third check signals 2>error; then exit 1; fi
 grep -q 'other.pr: error at byte .*non-exhaustive switch' error
 echo 'Imported enum identity, privacy and exhaustiveness passed'
+cp -R "$root/examples/accounts" accounts
+run ./third build accounts -o accounts-app
+test "$(run ./accounts-app)" = '42'
+cat > accounts/bank/other.pr <<'EOF'
+package bank
+class Hidden {}
+pub class Key { fn init() {} }
+pub struct Locked { int code }
+pub fn open() -> Locked { return Locked(5) }
+EOF
+reject_account_access() {
+	printf 'package main\nimport "example.org/accounts/bank"\nfn leak() { %s }\n' "$1" > accounts/other.pr
+	if run ./third check accounts 2>error; then exit 1; fi
+	grep -q "other.pr: error at byte .*: $2 (line 3, column " error
+}
+reject_account_access 'let a = bank.Account(5) let n = a.balance' 'private field'
+reject_account_access 'let a = bank.Locked(5)' 'constructor requires public fields'
+reject_account_access 'let a = bank.Hidden()' 'package type is private'
+reject_account_access 'let a = bank.Key()' 'package constructor is private'
+reject_account_access 'let a = bank.Account(5) let n = a.secret()' 'package method is private'
+reject_account_access 'Optional<bank.Account> a = None let n = a?.secret()' 'package method is private'
+reject_account_access 'let a = bank.open() let n = a.code' 'package field is private'
+echo 'Imported class and struct access passed'
 cp "$root/examples/unit.pr" ./-unit.pr
 run ./third check -unit.pr < /dev/null
 cp ./-unit.pr ./-

@@ -1,0 +1,13 @@
+package main
+import "std/io"
+import "example.org/accounts/bank"
+
+fn total(bank.Account account, bank.Credit credit) -> int {
+	account.available() + credit.amount
+}
+
+fn main() {
+	bank.Account account = bank.Account(40)
+	let credit = bank.Credit(2)
+	io.println(total(account, credit))
+}

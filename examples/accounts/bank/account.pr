@@ -1,0 +1,12 @@
+package bank
+
+pub class Account {
+	private int balance
+	pub fn init(int amount) { self.balance = amount }
+	fn secret() -> int { self.balance }
+	pub fn available() -> int { self.secret() }
+}
+
+pub struct Credit {
+	pub int amount
+}

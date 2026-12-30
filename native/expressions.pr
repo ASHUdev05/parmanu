@@ -147,7 +147,7 @@ fn invoke(string s, int p) -> int {
 		if token(s, member) == "init" || io.load(1048606) == 1 { io.fail(member, "invalid method call during initialization"); }
 		let v = receiver(s, p);
 		let f = method(s, io.load(v + 1), token(s, member));
-		if f == 0 { io.fail(member, "unknown method"); }
+		check_method(f, member);
 		lend(v, io.load(owner(f) + 1), p);
 		emit(80);
 		return call_target(s, p, f, advance(s, member), mark, 1);
@@ -292,6 +292,8 @@ fn atom(string s, int p) -> int {
 					visible_enum(io.load(slot + 1), member);
 					return make_variant(s, slot, advance(s, member));
 				}
+				let imported_class = package_class(s, token(s, member), pkg);
+				if imported_class != 0 { return construct(s, member, imported_class, 0, 0); }
 				let f = package_function(s, token(s, member), pkg);
 				if f == 0 { io.fail(member, "unknown package function"); }
 				if io.load(function_export(f)) == 0 { io.fail(member, "package function is private"); }
