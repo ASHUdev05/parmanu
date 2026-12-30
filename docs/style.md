@@ -4,7 +4,7 @@ This guide defines how we write `.pr` files. Formatting rules are mechanical. Na
 
 ## Formatting contract
 
-Run `parmanu fmt FILE.pr` to write formatted UTF-8 to standard output. The input file stays unchanged. Run `parmanu fmt FILE.pr --check` to check a file without emitting formatted text. Exit status 0 means clean. A difference reports its first byte offset and exits with status 1. Invalid UTF-8, mismatched delimiters and unterminated literals also fail before output.
+Run `parmanu fmt FILE.pr` to write formatted UTF-8 to standard output. The input file stays unchanged. Use `parmanu fmt FILE.pr -o NEW.pr` to save the same bytes to a new file. Existing destinations are rejected. Run `parmanu fmt FILE.pr --check` to check a file without emitting formatted text. Exit status 0 means clean. A difference reports its first byte offset and exits with status 1. Invalid UTF-8, mismatched delimiters and unterminated literals also fail before output.
 
 The Windows wrapper `.\parmanu.ps1 fmt PATH` applies the formatter in place to a file or directory. Add `--check` to report differences without writing. The [formatter](../native/formatter.pr) enforces tab indentation, newline cleanup, and spacing for commas and unambiguous operators. It leaves line wrapping, declaration grouping, ambiguous operators and brace placement to the author. Directory walks omit build outputs, dependency trees, and this repository's intentionally malformed compiler fixtures.
 

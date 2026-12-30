@@ -885,6 +885,8 @@ command_file:
     mov byte ptr [r15+0x600490], 6
     cmp ecx, 3
     je open_input
+    cmp ecx, 5
+    je output_flag
     cmp ecx, 4
     jne usage
     mov rdx, [r15+0x600518]
@@ -933,11 +935,14 @@ normal_build:
     lea r8, [rip+build_word]
 command_output:
     call word_is
+output_flag:
     mov rdx, [r15+0x600518]
     lea r8, [rip+output_word]
     call word_is
     mov rdx, [r15+0x600520]
     mov [r15+0x600480], rdx
+    cmp byte ptr [r15+0x600490], 6
+    je open_input
     cmp qword ptr [r15+0x1000118], 108
     je open_input
     xor ecx, ecx
@@ -997,9 +1002,12 @@ open_destination:
     xor r8d, r8d
     xor r9d, r9d
     mov qword ptr [rsp+32], 2
-    # Cross-target ELF paths have no required extension. Never replace a source file.
+    # Formatter and ELF output paths must always be fresh.
+    cmp byte ptr [r15+0x600490], 6
+    je fresh_destination
     cmp qword ptr [r15+0x1000118], 108
     jne create_destination
+fresh_destination:
     mov qword ptr [rsp+32], 1
 create_destination:
     mov qword ptr [rsp+40], 128

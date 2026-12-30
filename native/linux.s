@@ -138,6 +138,8 @@ command_file:
     mov r8d, 6
     cmp rcx, 3
     je open_input
+    cmp rcx, 5
+    je output_flag
     cmp rcx, 4
     jne usage
     mov rsi, [r9+32]
@@ -185,6 +187,8 @@ default_target:
     lea rdi, [rip+test_word]
 command_output:
     call word_is
+output_flag:
+    mov [r15+0x600490], r8b
     mov rsi, [r9+32]
     lea rdi, [rip+output_word]
     call word_is
@@ -219,6 +223,10 @@ open_destination:
     mov rdi, [r15+0x600480]
     mov esi, 193  # O_WRONLY | O_CREAT | O_EXCL
     mov edx, 493  # 0755 before umask
+    cmp byte ptr [r15+0x600490], 6
+    jne destination_mode
+    mov edx, 384  # Formatted source is private and non-executable.
+destination_mode:
     mov eax, 2
     syscall
     test rax, rax

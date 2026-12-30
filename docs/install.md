@@ -22,7 +22,7 @@ Use fresh output paths. Windows requires a `.exe` suffix for Windows programs. W
 
 ## Formatting a file
 
-The installed compiler includes the formatter. Run `parmanu fmt hello.pr` to preview formatted text or `parmanu fmt hello.pr --check` to check the source without editing it. Both commands leave the file untouched.
+The installed compiler includes the formatter. Run `parmanu fmt hello.pr` to preview formatted text or `parmanu fmt hello.pr --check` to check the source without editing it. To save a separate UTF-8 copy, run `parmanu fmt hello.pr -o formatted.pr`. The destination must be new. All three commands leave the input untouched.
 
 ## Windows
 

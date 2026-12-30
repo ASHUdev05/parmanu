@@ -105,6 +105,8 @@ command_file:
     mov x26,#6
     cmp x3,#3
     b.eq open_input
+    cmp x3,#5
+    b.eq output_flag
     cmp x3,#4
     b.ne usage
     ldr x4,[x24,#32]
@@ -152,6 +154,7 @@ default_target:
     adr x5,test_word
 command_output:
     bl match_word
+output_flag:
     ldr x4,[x24,#32]
     adr x5,output_word
     bl match_word
@@ -214,6 +217,10 @@ flush:
     mov x1,x22
     mov x2,#193
     mov x3,#493
+    cmp x26,#6
+    b.ne destination_mode
+    mov x3,#384 // Formatted source is private and non-executable.
+destination_mode:
     mov x8,#56
     svc #0
     tbnz x0,#63,file_error

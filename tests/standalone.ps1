@@ -57,6 +57,14 @@ try {
     [void][IO.Directory]::CreateDirectory($fixture)
     Push-Location $fixture
     try {
+        $source = "fn main() {`n  let x=1`n}`n"
+        [IO.File]::WriteAllText("$fixture/input.pr", $source)
+        $stdout = & "$dir/parmanu.exe" fmt input.pr -o '新 copy.pr'
+        if ($LASTEXITCODE -or $stdout) { throw 'Formatter output command failed' }
+        [IO.File]::WriteAllText("$fixture/expected.pr", "fn main() {`n`tlet x = 1`n}`n")
+        if ((Get-FileHash '新 copy.pr').Hash -ne (Get-FileHash expected.pr).Hash) { throw 'Unexpected formatter bytes' }
+        $rejected = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'fmt expected.pr -o input.pr' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$rejected.ExitCode -or [IO.File]::ReadAllText("$fixture/input.pr") -cne $source) { throw 'Formatter replaced existing output' }
         [IO.File]::WriteAllText("$fixture/नमस्ते 🌍.txt", 'नमस्ते 🌍')
         [IO.File]::WriteAllBytes("$fixture/empty.txt", [byte[]]::new(0))
         [IO.File]::WriteAllBytes("$fixture/bad.txt", [byte[]](0xC0,0xAF))

@@ -28,7 +28,15 @@ cmp expected formatted.pr
 run ./third fmt formatted.pr --check
 run ./third fmt formatted.pr > output
 cmp formatted.pr output
+run ./third fmt 'needs formatting.pr' -o '新 copy.pr' > output
+test ! -s output
+cmp formatted.pr '新 copy.pr'
+test ! -x '新 copy.pr'
+if run ./third fmt formatted.pr -o 'needs formatting.pr' 2>error; then exit 1; fi
+printf 'fn main() {\n  let x=1\n}\n' | cmp - 'needs formatting.pr'
 printf 'fn broken() {' > broken.pr
+if run ./third fmt broken.pr -o partial.pr 2>error; then exit 1; fi
+test ! -e partial.pr
 if run ./third fmt broken.pr > output 2>error; then exit 1; fi
 test ! -s output
 grep -q 'unclosed delimiter' error
