@@ -20,7 +20,7 @@ fn main() {
 
 ## Run a program
 
-See [installing the standalone compiler](docs/install.md) to build and test a Windows x64 package or install from a verified archive.
+See [installation instructions](docs/install.md) for Windows x64 and Linux x64 or ARM64 hosts. All three compilers emit Windows x64 executables. The Linux packages are cross-compilers.
 
 From PowerShell at the repository root, bootstrap once using the included Windows seed. The seed is a compiled program. For a recovery build from source instead, see [bootstrap](docs/bootstrap.md).
 

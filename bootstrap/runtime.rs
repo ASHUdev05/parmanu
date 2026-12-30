@@ -7,9 +7,23 @@ mod rt {
         static WORDS: RefCell<Vec<i64>> = RefCell::new(vec![0; 1 << 21]);
     }
 
-    // Recovery builds always communicate over redirected binary streams.
+    // Recovery builds use binary streams. Packaged cross-compilers also accept paths.
+    #[cfg(not(parmanu_host))]
     pub fn command() -> i64 {
         0
+    }
+
+    #[cfg(parmanu_host)]
+    pub fn command() -> i64 {
+        let args: Vec<_> = std::env::args_os().skip(1).collect();
+        match args.as_slice() {
+            [] => 0,
+            [cmd] if cmd == "version" => 3,
+            [cmd, _] if cmd == "check" => 2,
+            [cmd, _, flag, _] if flag == "-o" && cmd == "build" => 1,
+            [cmd, _, flag, _] if flag == "-o" && cmd == "test" => 5,
+            _ => 4,
+        }
     }
 
     pub fn load(index: i64) -> i64 {
@@ -23,6 +37,11 @@ mod rt {
     pub fn flush(count: i64) {
         WORDS.with_borrow(|words| {
             let bytes: Vec<_> = words[..count as usize].iter().map(|&v| v as u8).collect();
+            #[cfg(parmanu_host)]
+            if let Some(path) = std::env::args_os().nth(4) {
+                std::fs::write(path, bytes).unwrap_or_else(|e| fail(0, &e.to_string()));
+                return;
+            }
             io::stdout()
                 .write_all(&bytes)
                 .unwrap_or_else(|e| fail(0, &e.to_string()));
@@ -34,6 +53,10 @@ mod rt {
     pub fn read() -> &'static str {
         static SOURCE: OnceLock<String> = OnceLock::new();
         SOURCE.get_or_init(|| {
+            #[cfg(parmanu_host)]
+            if let Some(path) = std::env::args_os().nth(2) {
+                return std::fs::read_to_string(path).unwrap_or_else(|e| fail(0, &e.to_string()));
+            }
             let mut source = String::new();
             io::stdin()
                 .read_to_string(&mut source)
