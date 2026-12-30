@@ -118,6 +118,25 @@ try {
         [IO.File]::WriteAllText("$fixture/新 package/nested/ignored.pr", 'fn broken() {')
         & "$dir/parmanu.exe" check '新 package'
         if ($LASTEXITCODE) { throw 'Native package check failed' }
+        $previousTemp = $env:TMP
+        $scratch = "$fixture/临时 files"
+        [void][IO.Directory]::CreateDirectory($scratch)
+        try {
+            $env:TMP = $scratch
+            $output = & "$dir/parmanu.exe" run '新 package'
+            if ($LASTEXITCODE -or $output -cne '42') { throw 'Directory run failed' }
+            [IO.File]::WriteAllText("$fixture/echo.pr", 'package main
+import "std/io"
+fn main() { io.print(io.read()) }')
+            $echo = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'run echo.pr' -RedirectStandardInput "$fixture/expected.pr" -RedirectStandardOutput "$fixture/echo.txt" -WindowStyle Hidden -Wait -PassThru
+            if ($echo.ExitCode -or (Get-FileHash echo.txt).Hash -ne (Get-FileHash expected.pr).Hash) { throw 'Run lost redirected input or output' }
+            Copy-Item "$root/tests/trap/assert.pr" 'assert.pr'
+            $trap = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'run assert.pr' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+            if ($trap.ExitCode -ne 1 -or (Get-Content error.txt -Raw) -notmatch 'assertion failed') { throw 'Run lost child status or diagnostics' }
+            $invalid = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'run echo.pr --target linux-x64' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+            if (!$invalid.ExitCode -or (Get-Content error.txt -Raw) -notmatch 'usage:') { throw 'Run accepted a target' }
+            if (Get-ChildItem -LiteralPath $scratch -Force) { throw 'Run left temporary files' }
+        } finally { $env:TMP = $previousTemp }
         & "$dir/parmanu.exe" build '新 package' -o answer.exe
         if ($LASTEXITCODE -or (& .\answer.exe) -cne '42') { throw 'Cross-file call failed' }
         & "$dir/parmanu.exe" test '新 package' -o answer-test.exe

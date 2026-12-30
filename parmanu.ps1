@@ -169,6 +169,11 @@ if ($Command -eq 'check') {
     if ($LASTEXITCODE) { throw "Could not check $file" }
     return
 }
+if ($Command -eq 'run' -and !$OutputPath) {
+    & $compiler run $file
+    if ($LASTEXITCODE) { throw "Program exited with status $LASTEXITCODE" }
+    return
+}
 if ($OutputTarget -ne 'windows-x64') {
     if (!$OutputPath) { throw 'Provide an output path for the cross-compiled program' }
     & $compiler build $file -o $OutputPath --target $OutputTarget

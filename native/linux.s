@@ -166,6 +166,14 @@ check_command:
     mov r8d, 2
     cmp rcx, 3
     jne command_build
+    cmp byte ptr [rsi], 114
+    jne check_source
+    lea rdi, [rip+run_word]
+    call word_is
+    mov byte ptr [r15+0x6004e0], 1
+    mov r8d, 1
+    jmp open_input
+check_source:
     lea rdi, [rip+check_word]
     call word_is
     jmp open_input
@@ -227,6 +235,7 @@ open_source_file:
 format_input:
     mov esi, 0x20800 # O_NOFOLLOW | O_NONBLOCK
 source_ready:
+    or esi, 0x80000 # O_CLOEXEC
     mov eax, 2
     syscall
     test rax, rax
@@ -486,6 +495,113 @@ format_remove:
     mov eax, 87
     syscall
     jmp file_error
+# A run creates a private executable, waits for the child, then unlinks it.
+# Use an exclusive create even though the randomly chosen name is unlikely
+# to exist. Never clean up a path unless this process created it.
+run_program:
+    mov r12, r8
+    lea r13, [r15+0x740000]
+    lea rsi, [rip+run_prefix]
+    mov rdi, r13
+    mov ecx, 17
+    rep movsb
+    mov eax, 318 # getrandom
+    mov esi, 8
+    xor edx, edx
+    syscall
+    cmp rax, 8
+    jne run_failed
+    mov rax, [rdi]
+    mov ecx, 16
+run_digits:
+    mov edx, eax
+    and edx, 15
+    add edx, 97
+    mov [rdi], dl
+    inc rdi
+    shr rax, 4
+    dec ecx
+    jnz run_digits
+    mov byte ptr [rdi], 0
+    mov rdi, r13
+    mov esi, 193
+    mov edx, 448 # 0700
+    mov eax, 2
+    syscall
+    test rax, rax
+    js run_failed
+    mov rdi, rax
+    lea rsi, [r15+0x1800000]
+    mov rdx, r12
+run_write:
+    mov eax, 1
+    syscall
+    cmp rax, -4
+    je run_write
+    test rax, rax
+    jle run_close_error
+    add rsi, rax
+    sub rdx, rax
+    jnz run_write
+    mov eax, 3
+    syscall
+    test eax, eax
+    jnz run_remove_error
+    mov eax, 57 # fork
+    syscall
+    test rax, rax
+    js run_remove_error
+    jz run_child
+    mov rdi, rax
+    sub rsp, 16
+run_wait:
+    mov rsi, rsp
+    xor edx, edx
+    xor r10d, r10d
+    mov eax, 61 # wait4
+    syscall
+    cmp rax, -4
+    je run_wait
+    test rax, rax
+    js run_remove_error
+    mov rdi, r13
+    mov eax, 87
+    syscall
+    test eax, eax
+    jnz run_failed
+    movzx edi, byte ptr [rsp]
+    and edi, 127
+    jz run_status
+    add edi, 128
+    jmp terminate
+run_status:
+    movzx edi, byte ptr [rsp+1]
+    jmp terminate
+run_child:
+    mov rdi, r13
+    push 0
+    push r13
+    mov rsi, rsp
+    mov rdx, [r15+0x600500]
+    mov rcx, [rdx]
+    lea rdx, [rdx+rcx*8+16] # envp follows argv's null terminator
+    mov eax, 59 # execve
+    syscall
+    jmp run_failed
+run_close_error:
+    mov eax, 3
+    syscall
+run_remove_error:
+    mov rdi, r13
+    mov eax, 87
+    syscall
+run_failed:
+    mov qword ptr [r15+0x600408], 2
+    lea rdx, [rip+run_error]
+    mov r8d, 19
+    call write
+    jmp exit_error
+run_prefix: .ascii "/tmp/parmanu-run-"
 open_destination:
     mov rdi, [r15+0x600480]
     mov esi, 193  # O_WRONLY | O_CREAT | O_EXCL

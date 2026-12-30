@@ -20,6 +20,24 @@ parmanu build hello.pr -o hello-arm64 --target linux-arm64
 
 Use fresh output paths. Windows requires a `.exe` suffix for Windows programs. When moving a Linux executable from Windows, set its executable bit on Linux with `chmod +x`. Run each program on a compatible system.
 
+## Running a program
+
+Run `parmanu run hello.pr` from the extracted archive or `parmanu run .`
+inside a single executable package. Only run trusted source. The program
+inherits the current working directory, environment and standard streams.
+The compiler waits for it and returns its exit status. A failed compilation
+never launches a child. Program arguments and `--target` are unsupported
+with `run`.
+
+The compiler creates an executable in the Windows temporary directory or
+in `/tmp` on Linux. That directory must allow execution. The compiler removes
+the file after the child exits. An interrupted compiler can leave a file
+named `parmanu-run-*` there. Use `build` to choose a persistent output path.
+
+When using user-mode QEMU, the host must also support launching the generated
+architecture directly for `run` to work. Otherwise build the executable and
+pass it to the emulator separately.
+
 ## Building one directory
 
 Inside a directory of `package main` files, run `parmanu check .` and
@@ -31,14 +49,16 @@ imports. Imports from other directories still require the module wrapper.
 ## Reading source from standard input
 
 For the standalone compiler, a single `-` in the source position reads UTF-8
-from standard input until EOF. This applies to `fmt`, `check`, `build` and
-`test`. The same size limit applies as for files (less than 1 MiB).
+from standard input until EOF. This applies to `fmt`, `check`, `build`, `run`
+and `test`. With `run -`, the compiler consumes stdin before the program
+starts. The same size limit applies as for files (less than 1 MiB).
 If you previously passed a file literally named `-`, use `./-` instead.
 Names such as `-example.pr` still refer to files. Output paths are unchanged.
 
 ```sh
 parmanu fmt - < main.pr
 parmanu check - < main.pr
+parmanu run - < main.pr
 parmanu build - -o hello < main.pr
 parmanu test - -o unit-tests < unit.pr
 ```

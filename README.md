@@ -20,7 +20,18 @@ fn main() {
 
 ## Run a program
 
-Install the compiler for your host once. With 0.1.0-dev.2, use `--target` to select an output platform or omit it to build for the host.
+Install the compiler for your host once. From the repository root, run
+either a source file or a directory with the standalone compiler.
+
+```sh
+parmanu run examples/hello.pr
+parmanu run examples/answer
+```
+
+Inside a single package, `parmanu run .` builds and runs it on the current
+host. The [run command](docs/install.md#running-a-program) removes its
+temporary executable after the program exits. Use `build` to keep a binary
+or select an output platform with `--target`.
 
 ```sh
 parmanu build examples/hello.pr -o hello.exe --target windows-x64
@@ -51,8 +62,8 @@ parmanu test examples/answer -o answer-tests.exe
 
 Run the first executable to print `42`, or the second to exercise the
 cross-file test. Inside a package directory you can use `.` as the input.
-For [imports from other directories](docs/packages.md), documentation or
-building and running in one step, use the PowerShell wrapper.
+For [imports from other directories](docs/packages.md) or documentation,
+use the PowerShell wrapper.
 
 ```powershell
 .\parmanu.ps1 run examples\संगणना.pr

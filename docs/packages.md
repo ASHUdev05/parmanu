@@ -2,11 +2,12 @@
 
 ## Available commands
 
-The standalone compiler accepts a directory for `check`, `build` and
+The standalone compiler accepts a directory for `check`, `run`, `build` and
 `test`. Try the [answer example](../examples/answer) from the repository root.
 
 ```sh
 parmanu check examples/answer
+parmanu run examples/answer
 parmanu build examples/answer -o answer.exe
 parmanu test examples/answer -o answer-tests.exe
 ```
@@ -24,6 +25,9 @@ vendor locks. Up to 512 files share 1,047,152 bytes of staging space,
 including the UTF-8 path and three bytes of bookkeeping per file. Build
 and test require `-o` and support `--target`. Test emits a separate executable.
 The wrapper uses this native path for directories without `parmanu.mod`.
+After resolving any module imports, `.\parmanu.ps1 run PATH` delegates
+execution to the native compiler. Supply an explicit output path to the
+wrapper if you need it to retain the executable.
 
 ### Modules and dependencies
 

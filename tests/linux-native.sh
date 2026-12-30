@@ -117,6 +117,31 @@ cp broken.pr '新 package/nested/ignored.pr'
 cp broken.pr '新 package/ignored.txt'
 ln -s ../broken.pr '新 package/link.pr'
 run ./third check '新 package'
+if run ./third run '新 package' --target linux-x64 2>error; then exit 1; fi
+grep -q 'usage:' error
+if run ./third run "$root/tests/type-error.pr" > output 2>error; then exit 1; fi
+test ! -s output
+grep -q 'type mismatch' error
+if run ./third run '新 package' > output 2>error; then
+    printf '42\n' | cmp - output
+    run ./third run - < "$root/examples/hello.pr" > output
+    printf 'Answer: 42\n' | cmp - output
+    printf 'package main\nimport "std/io"\nfn main() { io.print(io.read()) }\n' > echo.pr
+    run ./third run echo.pr < expected > output
+    cmp expected output
+    status=0
+    run ./third run "$root/tests/trap/assert.pr" 2>error || status=$?
+    test "$status" -eq 1
+    grep -q 'assertion failed' error
+    echo 'Native run, streams and child exit status passed'
+else
+    # User-mode QEMU alone cannot register a foreign ELF loader for execve.
+    test -n "${QEMU:-}"
+    "$QEMU" -strace ./third run '新 package' 2>trace && exit 1
+    grep -Eq 'execve\(.*errno=8 ' trace
+    grep -Eq 'unlinkat\(.*parmanu-run-.* = 0' trace
+    echo 'Foreign child execution unavailable. Verified exec format error and cleanup.'
+fi
 ln -s "$root/examples/hello.pr" linked-source.pr
 run ./third check linked-source.pr
 run ./third build '新 package' -o answer

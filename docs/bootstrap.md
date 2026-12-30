@@ -14,13 +14,13 @@ cd target
 Get-FileHash parmanu.exe,next.exe
 ```
 
-Native commands include `version`, `check FILE.pr`, `fmt FILE.pr [--check | -w | -o OUTPUT]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
+Native commands include `version`, `check FILE.pr`, `run FILE.pr`, `fmt FILE.pr [--check | -w | -o OUTPUT]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
 
 The standalone commands also accept [standard input](install.md#reading-source-from-standard-input)
 in place of the source path except when using `fmt -w`. A bare `-` now selects stdin. Use `./-` for
 a file of that name. The no-argument binary filter protocol is unchanged.
 
-For a single executable package, `check DIR`, `build DIR -o OUTPUT` and
+For a single executable package, `check DIR`, `run DIR`, `build DIR -o OUTPUT` and
 `test DIR -o OUTPUT` use the [native directory loader](../native/packages.pr).
 It sorts the files, builds a source map and reuses the symbol workspace
 after staging the source. See [directory package limits](packages.md).

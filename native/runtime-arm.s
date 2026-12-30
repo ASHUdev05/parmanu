@@ -133,6 +133,16 @@ check_command:
     mov x26,#2
     cmp x3,#3
     b.ne command_build
+    ldrb w6,[x4]
+    cmp w6,#114
+    b.ne check_source
+    adr x5,run_word
+    bl match_word
+    mov x26,#1
+    mov x6,#0x600000
+    str x26,[x6,#0x4e0]
+    b open_input
+check_source:
     adr x5,check_word
     bl match_word
     b open_input
@@ -193,6 +203,7 @@ open_source_file:
 format_input:
     mov x2,#0x8800 // AArch64 O_NOFOLLOW | O_NONBLOCK
 source_ready:
+    orr x2,x2,#0x80000 // O_CLOEXEC
     mov x8,#56
     svc #0
     tbnz x0,#63,file_error
@@ -464,6 +475,9 @@ pack_loop:
     strb w4,[x1,x3]
     b pack_loop
 packed:
+    mov x3,#0x600000
+    ldr x3,[x3,#0x4e0]
+    cbnz x3,run_program
     cmp x26,#8
     b.ne write
     // Create a sibling exclusively and rename only after a successful close.
@@ -544,6 +558,120 @@ format_remove:
     mov x8,#35
     svc #0
     b file_error
+// Create a private temporary executable, wait for the child, and remove it.
+run_program:
+    mov x19,x2
+    mov x21,#0x740000
+    mov x0,x21
+    adr x1,run_prefix
+    mov x2,#17
+run_prefix_copy:
+    ldrb w3,[x1],#1
+    strb w3,[x0],#1
+    subs x2,x2,#1
+    b.ne run_prefix_copy
+    mov x1,#8
+    mov x2,#0
+    mov x8,#278 // getrandom
+    svc #0
+    cmp x0,#8
+    b.ne run_failed
+    add x1,x21,#17
+    ldr x2,[x1]
+    mov x3,#16
+run_digits:
+    and w4,w2,#15
+    add w4,w4,#97
+    strb w4,[x1],#1
+    lsr x2,x2,#4
+    subs x3,x3,#1
+    b.ne run_digits
+    strb wzr,[x1]
+    mov x0,#-100
+    mov x1,x21
+    mov x2,#193 // O_WRONLY | O_CREAT | O_EXCL
+    mov x3,#448 // 0700
+    mov x8,#56
+    svc #0
+    tbnz x0,#63,run_failed
+    mov x22,x0
+    mov x1,#0x1800000
+    mov x2,x19
+run_write:
+    mov x0,x22
+    mov x8,#64
+    svc #0
+    cmn x0,#4
+    b.eq run_write
+    cmp x0,#0
+    b.le run_close_error
+    add x1,x1,x0
+    subs x2,x2,x0
+    b.ne run_write
+    mov x0,x22
+    mov x8,#57
+    svc #0
+    cbnz x0,run_remove_error
+    mov x0,#17 // clone with SIGCHLD and separate address space
+    mov x1,#0
+    mov x2,#0
+    mov x3,#0
+    mov x4,#0
+    mov x8,#220
+    svc #0
+    tbnz x0,#63,run_remove_error
+    cbz x0,run_child
+    mov x22,x0
+    sub sp,sp,#16
+run_wait:
+    mov x0,x22
+    mov x1,sp
+    mov x2,#0
+    mov x3,#0
+    mov x8,#260 // wait4
+    svc #0
+    cmn x0,#4
+    b.eq run_wait
+    tbnz x0,#63,run_remove_error
+    bl run_unlink
+    cbnz x0,run_failed
+    ldrb w0,[sp]
+    and w0,w0,#127
+    cbz w0,run_status
+    add w0,w0,#128
+    b terminate
+run_status:
+    ldrb w0,[sp,#1]
+    b terminate
+run_child:
+    stp x21,xzr,[sp,#-16]!
+    mov x0,x21
+    mov x1,sp
+    ldr x2,[x24]
+    add x2,x24,x2,lsl #3
+    add x2,x2,#16 // envp
+    mov x8,#221 // execve
+    svc #0
+    b run_failed
+run_unlink:
+    mov x0,#-100
+    mov x1,x21
+    mov x2,#0
+    mov x8,#35
+    svc #0
+    ret
+run_close_error:
+    mov x0,x22
+    mov x8,#57
+    svc #0
+run_remove_error:
+    bl run_unlink
+run_failed:
+    adr x1,run_error
+    mov x2,#19
+    b report
+run_prefix: .ascii "/tmp/parmanu-run-"
+    .balign 4
 byte_at:
     ldr x1,[x28,#16]
     ldr x2,[x28,#8]
@@ -792,6 +920,8 @@ open_error: .ascii "cannot open file\n"
 version_word: .asciz "version"
 build_word: .asciz "build"
 check_word: .asciz "check"
+run_word: .asciz "run"
+run_error: .ascii "cannot run program\n"
 fmt_word: .asciz "fmt"
 check_flag: .asciz "--check"
 write_flag: .asciz "-w"

@@ -13,6 +13,8 @@ Expand-Archive -LiteralPath $zip -DestinationPath $source
 if ((Get-FileHash "$bin/style.md").Hash -ne (Get-FileHash "$root/docs/style.md").Hash) { throw 'Installed style guide mismatch' }
 & "$bin/parmanu.exe" fmt "$bin/hello.pr" --check
 if ($LASTEXITCODE) { throw 'Installed formatter failed' }
+$sample = & "$bin/parmanu.exe" run "$bin/hello.pr"
+if ($LASTEXITCODE -or $sample -cne 'Answer: 42') { throw 'Installed run command failed' }
 & "$bin/parmanu.exe" build "$bin/compiler.pr" -o "$dir/rebuilt.exe"
 if ($LASTEXITCODE -or (Get-FileHash "$dir/rebuilt.exe").Hash -ne (Get-FileHash "$bin/parmanu.exe").Hash) {
     throw 'Installed compiler did not reproduce itself'

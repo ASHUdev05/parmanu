@@ -259,6 +259,8 @@ pack:
     jmp pack
 packed:
     lea rdx, [r15+0x1800000]
+    cmp byte ptr [r15+0x6004e0], 1
+    je run_program
     cmp byte ptr [r15+0x600490], 8
     je replace_source
     jmp write
@@ -947,6 +949,14 @@ format_check:
 check_command:
     cmp ecx, 3
     jne command_build
+    cmp word ptr [rdx], 114
+    jne check_source
+    lea r8, [rip+run_word]
+    call word_is
+    mov byte ptr [r15+0x6004e0], 1
+    mov byte ptr [r15+0x600490], 1
+    jmp open_input
+check_source:
     lea r8, [rip+check_word]
     call word_is
     mov qword ptr [r15+0x600480], 0
@@ -1297,6 +1307,132 @@ format_remove:
     lea rcx, [r15+0x740000]
     call qword ptr [r15+0x600110]
     jmp file_error
+# Host-only run. This path terminates the driver after waiting for the child.
+# CREATE_NEW prevents a stale path from being opened or deleted on collision.
+run_program:
+    and rsp, -16
+    sub rsp, 240
+    mov r12d, r8d
+    lea r13, [r15+0x740000]
+    mov ecx, 4096
+    mov rdx, r13
+    call qword ptr [r15+0x600140] # GetTempPathW
+    test eax, eax
+    jz run_failed
+    cmp eax, 4070
+    ja run_failed
+    lea r14, [r13+rax*2]
+    lea rdx, [rip+run_prefix]
+run_prefix_copy:
+    movzx eax, byte ptr [rdx]
+    test eax, eax
+    jz run_pid
+    mov [r14], ax
+    add r14, 2
+    inc rdx
+    jmp run_prefix_copy
+run_pid:
+    call qword ptr [r15+0x600148] # GetCurrentProcessId
+    mov ecx, 8
+run_digits:
+    mov edx, eax
+    and edx, 15
+    add edx, 97
+    mov [r14], dx
+    add r14, 2
+    shr eax, 4
+    dec ecx
+    jnz run_digits
+    mov rax, 0x006500780065002e # .exe
+    mov [r14], rax
+    mov word ptr [r14+8], 0
+    mov rcx, r13
+    mov edx, 0x40000000
+    xor r8d, r8d
+    xor r9d, r9d
+    mov qword ptr [rsp+32], 1
+    mov qword ptr [rsp+40], 128
+    mov qword ptr [rsp+48], 0
+    call qword ptr [r15+0x6000c8]
+    cmp rax, -1
+    je run_failed
+    mov r14, rax
+    mov rcx, rax
+    lea rdx, [r15+0x1800000]
+    mov r8d, r12d
+    lea r9, [rsp+80]
+    mov qword ptr [rsp+32], 0 # Synchronous WriteFile has no OVERLAPPED.
+    call qword ptr [r15+0x600090]
+    mov ebx, eax
+    mov rcx, r14
+    call qword ptr [r15+0x6000f8]
+    test eax, eax
+    jz run_remove_error
+    test ebx, ebx
+    jz run_remove_error
+    cmp [rsp+80], r12d
+    jne run_remove_error
+    # STARTUPINFOW and PROCESS_INFORMATION. Inherit the caller's streams.
+    lea rdi, [rsp+96]
+    xor eax, eax
+    mov ecx, 16
+    rep stosq
+    mov dword ptr [rsp+96], 104
+    mov dword ptr [rsp+156], 256 # STARTF_USESTDHANDLES
+    mov ecx, -10
+    call qword ptr [r15+0x600080]
+    mov [rsp+176], rax
+    mov rax, [r15+0x600408]
+    mov [rsp+184], rax
+    mov rax, [r15+0x600410]
+    mov [rsp+192], rax
+    mov rcx, r13
+    xor edx, edx
+    xor r8d, r8d
+    xor r9d, r9d
+    mov qword ptr [rsp+32], 1
+    mov qword ptr [rsp+40], 0
+    mov qword ptr [rsp+48], 0
+    mov qword ptr [rsp+56], 0
+    lea rax, [rsp+96]
+    mov [rsp+64], rax
+    lea rax, [rsp+208]
+    mov [rsp+72], rax
+    call qword ptr [r15+0x600150] # CreateProcessW with explicit application path
+    test eax, eax
+    jz run_remove_error
+    mov rcx, [rsp+216]
+    call qword ptr [r15+0x6000f8]
+    mov rcx, [rsp+208]
+    mov edx, -1
+    call qword ptr [r15+0x600158]
+    test eax, eax
+    jnz run_remove_error
+    mov rcx, [rsp+208]
+    lea rdx, [rsp+84]
+    call qword ptr [r15+0x600160]
+    mov ebx, eax
+    mov rcx, [rsp+208]
+    call qword ptr [r15+0x6000f8]
+    test ebx, ebx
+    jz run_remove_error
+    mov rcx, r13
+    call qword ptr [r15+0x600110]
+    test eax, eax
+    jz run_failed
+    mov ecx, [rsp+84]
+    call qword ptr [r15+0x600098]
+run_remove_error:
+    mov rcx, r13
+    call qword ptr [r15+0x600110]
+run_failed:
+    mov rax, [r15+0x600410]
+    mov [r15+0x600408], rax
+    lea rdx, [rip+run_error]
+    mov r8d, 19
+    call write
+    jmp exit_error
+run_prefix: .asciz "parmanu-run-"
 open_destination:
     push rbp
     mov rbp, rsp
@@ -1372,6 +1508,8 @@ file_error:
     call write
     jmp exit_error
 check_word: .asciz "check"
+run_word: .asciz "run"
+run_error: .ascii "cannot run program\n"
 fmt_word: .asciz "fmt"
 check_flag: .asciz "--check"
 write_flag: .asciz "-w"
