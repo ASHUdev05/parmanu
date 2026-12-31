@@ -2,8 +2,17 @@
 .balign 4
 get_request:
     ldr x3,[x14,#0x4b8]
+    cmp x3,#24
+    b.ne installer_request
+    cmp x0,#13
+    b.eq get_allowed
+    cmp x0,#11
+    b.ls get_allowed
+    b file_error
+installer_request:
     cmp x3,#21
     b.ne file_error
+get_allowed:
     mov x12,x0
     cmp x12,#11
     b.ls get_argument

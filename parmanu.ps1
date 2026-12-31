@@ -53,15 +53,6 @@ function Invoke-ParmanuCompiler([string]$CompilerPath, [string]$SourcePath, [str
     }
 }
 
-. "$PSScriptRoot/tools/documentation.ps1"
-if ($Command -eq 'doc') {
-    if (!$Source -or $Source -eq '--check') {
-        if ($Source) { $OutputPath = '--check' }
-        $Source = '.'
-    }
-    New-ParmanuDocs (Resolve-Path -LiteralPath $Source).Path $OutputPath ($OutputPath -eq '--check')
-    return
-}
 $target = Join-Path $PSScriptRoot 'target'
 [void][IO.Directory]::CreateDirectory($target)
 $compiler = "$target/parmanu.exe"
@@ -123,6 +114,16 @@ if ($Command -in @('bootstrap','rebuild','test') -or !(Test-Path $compiler) -or
     Build-Compiler
 }
 if ($Command -eq 'test' -and !$Source) { Test-Native; return }
+if ($Command -eq 'doc') {
+    if (!$Source -or $Source -eq '--check') {
+        if ($Source) { $OutputPath = '--check' }
+        $Source = '.'
+    }
+    if ($OutputPath) { & $compiler doc $Source $OutputPath }
+    else { & $compiler doc $Source }
+    if ($LASTEXITCODE) { throw 'ParmanuDoc failed' }
+    return
+}
 if ($Command -eq 'get') {
     if ($OutputPath) { & $compiler get $Source $OutputPath }
     else { & $compiler get $Source }

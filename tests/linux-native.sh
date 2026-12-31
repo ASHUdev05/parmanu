@@ -19,6 +19,16 @@ run ./second build compiler.pr -o third
 cmp parmanu second
 cmp second third
 echo 'Native Linux fixed point verified'
+run ./third doc "$root/examples/shop" --check | grep -q 'Checked 1 exported declarations'
+run ./third doc "$root/tests/doc-example.pr" --check
+run ./third doc "$root/tests/doc-example.pr" 'reference page.html'
+grep -q 'Deprecated' 'reference page.html'
+grep -q '&lt;script&gt;' 'reference page.html'
+if run ./third doc "$root/tests/doc-example.pr" 'reference page.html'; then exit 1; fi
+sed '/@return/d' "$root/tests/doc-example.pr" > bad-doc.pr
+if run ./third doc bad-doc.pr --check > diagnostic 2>&1; then exit 1; fi
+grep -q 'missing @return' diagnostic
+echo 'Native ParmanuDoc passed'
 mkdir project
 (
     cd project

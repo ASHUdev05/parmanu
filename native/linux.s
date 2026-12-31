@@ -175,6 +175,17 @@ module_ready:
     ret
 manifest_name: .asciz "parmanu.mod"
 format_command:
+    cmp byte ptr [rsi], 100
+    jne try_fmt
+    cmp byte ptr [rsi+1], 111
+    jne check_command
+    cmp rcx, 4
+    ja usage
+    lea rdi, [rip+doc_word]
+    call word_is
+    mov r8d, 24
+    jmp open_input
+try_fmt:
     cmp byte ptr [rsi], 102
     jne check_command
     lea rdi, [rip+fmt_word]
@@ -322,6 +333,10 @@ require_regular:
     jne file_error
 input_ready:
     mov eax, r8d
+    cmp eax, 24
+    jne input_mode_ready
+    mov byte ptr [r15+0x6004b8], 24
+input_mode_ready:
 command_end:
     ret
 

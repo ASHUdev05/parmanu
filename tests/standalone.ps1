@@ -8,6 +8,34 @@ $env:Path = "$env:SystemRoot/System32"
 Copy-Item -LiteralPath "$root/target/parmanu.exe","$root/target/compiler.pr" -Destination $dir -Force
 Push-Location $dir
 try {
+    $doc = "$dir/reference $([guid]::NewGuid()).html"
+    & .\parmanu.exe doc "$root/examples/shop" --check
+    if ($LASTEXITCODE) { throw 'Directory documentation check failed' }
+    $sample = "$root/tests/doc-example.pr"
+    & .\parmanu.exe doc $sample --check
+    if ($LASTEXITCODE) { throw 'Generic documentation check failed' }
+    & .\parmanu.exe doc $sample $doc
+    if ($LASTEXITCODE) { throw 'HTML generation failed' }
+    $html = [IO.File]::ReadAllText($doc)
+    if (!$html.Contains('&lt;script&gt; &amp;') -or !$html.Contains('Deprecated') -or $html.Contains('ignored')) {
+        throw 'Documentation escaping or filtering failed'
+    }
+    & .\parmanu.exe doc $sample $doc 2>$null
+    if (!$LASTEXITCODE) { throw 'Documentation overwrote an existing file' }
+    $invalid = "$doc.pr"
+    $original = [IO.File]::ReadAllText($sample)
+    foreach ($tag in '@param 値','@return','@param <T>','@throws Negative') {
+        [IO.File]::WriteAllText($invalid,$original.Replace($tag,'@missing'))
+        $message = & .\parmanu.exe doc $invalid --check 2>&1
+        if (!$LASTEXITCODE -or ($message -join ' ') -notmatch '(identity|nonnegative) (missing|expected)') {
+            throw "Missing diagnostic for $tag - $message"
+        }
+    }
+    [IO.File]::WriteAllText($invalid,$original.Replace('@deprecated','@param 値'))
+    $message = & .\parmanu.exe doc $invalid --check 2>&1
+    if (!$LASTEXITCODE -or ($message -join ' ') -notmatch 'identity expected one @param') {
+        throw "Duplicate parameter tag accepted - $message"
+    }
     & .\parmanu.exe build compiler.pr -o 'second copy.exe'
     if ($LASTEXITCODE -or (Get-FileHash 'second copy.exe').Hash -ne (Get-FileHash parmanu.exe).Hash) {
         throw 'Standalone bootstrap mismatch'

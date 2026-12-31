@@ -1,6 +1,15 @@
 # ParmanuDoc
 
-Run `.\parmanu.ps1 doc examples/shop target/shop.html` to render a local reference or `.\parmanu.ps1 doc examples/shop --check` to check exported summaries, parameters, value returns, and declared errors. The initial generator escapes HTML and preserves the comment text. Rich markup, link resolution and symbol lookup remain planned.
+The standalone compiler accepts a source file or a directory.
+
+```sh
+parmanu doc examples/shop target/shop.html
+parmanu doc examples/shop --check
+```
+
+Omitting the destination creates `parmanu-doc.html`. **Migration from the PowerShell generator** — use a fresh HTML path on every run. The native writer refuses existing files and limits output to 897,152 bytes. The wrapper forwards to the compiler and supplies `.` when the input is omitted.
+
+The scanner reads UTF-8 source without executing examples. It skips generated, vendored and hidden tool directories as described in the [formatter rules](style.md#formatting-directories). It emits escaped signatures and comments, including a badge for documented deprecations. Package headings repeat per file. Check mode stops at the first invalid public summary, function parameter, type parameter, value result or declared error tag. It does not type-check source. Rich markup, link resolution and symbol lookup remain planned.
 
 ParmanuDoc uses JavaDoc-style block comments. Place a `/** ... */` block immediately before a declaration. Indentation and conventional leading stars are stripped. The first paragraph is the summary. Additional paragraphs support Markdown, fenced examples, and inline symbol links.
 

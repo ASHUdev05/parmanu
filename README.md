@@ -88,7 +88,14 @@ parmanu get github.com/owner/library@v1.0.0
 parmanu check .
 ```
 
-Documentation generation and development tests still use the repository scripts.
+Generate [ParmanuDoc](docs/documentation.md) with the standalone compiler. Use a fresh destination.
+
+```sh
+parmanu doc examples/shop --check
+parmanu doc examples/shop shop.html
+```
+
+Development tests still use the repository scripts.
 
 ```powershell
 .\parmanu.ps1 run examples\संगणना.pr

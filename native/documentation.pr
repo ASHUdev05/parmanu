@@ -1,0 +1,245 @@
+// Documentation uses the lexer's byte offsets, without compiling or running
+// the input. Slot 1048676 counts exports. The bounded file writer uses
+// 1048672 for the byte count and 1200000 onwards for the HTML.
+fn doc_html(string s) {
+	int p = 0
+	int start = 0
+	for text.byte(s, p) >= 0 {
+		let c = text.byte(s, p)
+		if c == 38 || c == 60 || c == 62 {
+			pin_append(text.slice(s, start, p))
+			if c == 38 { pin_append("&amp;") }
+			else if c == 60 { pin_append("&lt;") }
+			else { pin_append("&gt;") }
+			start = p + 1
+		}
+		p += 1
+	}
+	pin_append(text.slice(s, start, p))
+}
+
+fn doc_comment(string s, int start, int stop) -> string {
+	int p = start
+	for p < stop {
+		if token_at(s, p, "//") {
+			for p < stop && text.byte(s, p) != 10 { p += 1 }
+		} else if token_at(s, p, "/*") {
+			let at = p
+			p += 2
+			for p < stop && !token_at(s, p, "*/") { p += 1 }
+			if p > at + 2 && token_at(s, at, "/**") && lock_space(s, p + 2) == stop {
+				return text.slice(s, at + 3, p)
+			}
+			p += 2
+		} else { p += 1 }
+	}
+	""
+}
+
+fn doc_line(string body, int start) -> int {
+	int p = start
+	for fmt_space(text.byte(body, p)) { p += 1 }
+	if text.byte(body, p) == 42 { p += 1 }
+	for fmt_space(text.byte(body, p)) { p += 1 }
+	p
+}
+
+fn doc_next(string body, int start) -> int {
+	int p = start
+	for text.byte(body, p) >= 0 && text.byte(body, p) != 10 { p += 1 }
+	if text.byte(body, p) == 10 { p += 1 }
+	p
+}
+
+fn doc_tags(string body, string tag, string name, bool generic) -> int {
+	int p = 0
+	int count = 0
+	for text.byte(body, p) >= 0 {
+		let at = doc_line(body, p)
+		let after = manifest_word(body, at)
+		if text.slice(body, at, after) == tag {
+			int a = after
+			for fmt_space(text.byte(body, a)) { a += 1 }
+			let b = manifest_word(body, a)
+			if name == "" && b > a { count += 1 }
+			else if generic {
+				if b > a + 2 && text.byte(body, a) == 60 && text.byte(body, b - 1) == 62 && text.slice(body, a + 1, b - 1) == name { count += 1 }
+			} else if text.slice(body, a, b) == name { count += 1 }
+		}
+		p = doc_next(body, p)
+	}
+	count
+}
+
+fn doc_error(string path, int line, string symbol, string problem, string name) {
+	io.println("{path}({line}) {symbol} {problem} {name}")
+	io.fail(0, "documentation check failed")
+}
+
+fn doc_check(string sig, string body, string path, int line, string symbol, bool function) -> bool {
+	int first = doc_line(body, 0)
+	for text.byte(body, first) == 10 { first = doc_line(body, first + 1) }
+	if text.byte(body, first) < 0 || text.byte(body, first) == 64 {
+		doc_error(path, line, symbol, "missing summary", "")
+	}
+	if !function { return true }
+	int p = 0
+	for text.byte(sig, p) >= 0 && token(sig, p) != "fn" { p = advance(sig, p) }
+	p = advance(sig, advance(sig, p))
+	int count = 0
+	if token(sig, p) == "<" {
+		p = advance(sig, p)
+		for text.byte(sig, p) >= 0 && token(sig, p) != ">" {
+			let name = token(sig, p)
+			if doc_tags(body, "@param", name, true) != 1 { doc_error(path, line, symbol, "expected one type @param", name) }
+			count += 1
+			for text.byte(sig, p) >= 0 && token(sig, p) != ">" && token(sig, p) != "," { p = advance(sig, p) }
+			if token(sig, p) == "," { p = advance(sig, p) }
+		}
+		p = expect(sig, p, ">")
+	}
+	p = expect(sig, p, "(")
+	for text.byte(sig, p) >= 0 && token(sig, p) != ")" {
+		int depth = 0
+		int name_at = p
+		bool value = false
+		for text.byte(sig, p) >= 0 && (depth != 0 || token(sig, p) != "," && token(sig, p) != ")") {
+			let t = token(sig, p)
+			if t == "=" { value = true }
+			if !value && word_start(sig, p) { name_at = p }
+			if t == "<" || t == "(" { depth += 1 }
+			if t == ">" || t == ")" { depth -= 1 }
+			p = advance(sig, p)
+		}
+		let name = token(sig, name_at)
+		if doc_tags(body, "@param", name, false) != 1 { doc_error(path, line, symbol, "expected one @param", name) }
+		count += 1
+		if token(sig, p) == "," { p = advance(sig, p) }
+	}
+	if doc_tags(body, "@param", "", false) != count { doc_error(path, line, symbol, "unknown @param", "") }
+	p = expect(sig, p, ")")
+	if token(sig, p) == "->" && doc_tags(body, "@return", "", false) == 0 { doc_error(path, line, symbol, "missing @return", "") }
+	for text.byte(sig, p) >= 0 && token(sig, p) != "throws" { p = advance(sig, p) }
+	if token(sig, p) == "throws" {
+		p = advance(sig, p)
+		for text.byte(sig, p) >= 0 {
+			let start = p
+			int stop = end(sig, p)
+			for text.byte(sig, p) >= 0 && token(sig, p) != "," {
+				stop = end(sig, p)
+				p = skip(sig, stop)
+			}
+			let err = text.slice(sig, start, stop)
+			if doc_tags(body, "@throws", err, false) != 1 { doc_error(path, line, symbol, "expected one @throws", err) }
+			if token(sig, p) == "," { p = advance(sig, p) }
+		}
+	}
+	true
+}
+
+fn doc_export(string s, int start, int gap, string path, int line, bool check_only) {
+	int p = advance(s, start)
+	for token(s, p) == "mut" || token(s, p) == "virtual" || token(s, p) == "override" { p = advance(s, p) }
+	let kind = token(s, p)
+	if kind == "fn" || kind == "class" || kind == "struct" || kind == "interface" || kind == "enum" {
+		p = advance(s, p)
+		let symbol = token(s, p)
+		int stop = end(s, p)
+		int depth = 0
+		for text.byte(s, p) >= 0 && token(s, p) != "{" && token(s, p) != ";" && (depth > 0 || token(s, p) != "=" && token(s, p) != "=>") {
+			if token(s, p) == "(" { depth += 1 }
+			if token(s, p) == ")" { depth -= 1 }
+			stop = end(s, p)
+			p = skip(s, stop)
+		}
+		let sig = text.slice(s, start, stop)
+		let body = doc_comment(s, gap, start)
+		if check_only { doc_check(sig, body, path, line, symbol, kind == "fn") }
+		else {
+			pin_append("<article><h3>")
+			doc_html(symbol)
+			pin_append("</h3><pre>")
+			doc_html(sig)
+			pin_append("</pre>")
+			if doc_tags(body, "@deprecated", "", false) > 0 { pin_append("<strong>Deprecated</strong>") }
+			pin_append("<pre>")
+			int i = 0
+			for text.byte(body, i) >= 0 {
+				let next = doc_next(body, i)
+				doc_html(text.slice(body, doc_line(body, i), next))
+				i = next
+			}
+			pin_append("</pre></article>")
+		}
+		io.store(1048676, io.load(1048676) + 1)
+	}
+}
+
+fn doc_source(string s, string path, bool check_only) {
+	let first = skip(s, validate_source(s))
+	let pkg = expect(s, first, "package")
+	if !word_start(s, pkg) { io.fail(pkg, "expected package name") }
+	if !check_only {
+		pin_append("<h2>Package ")
+		doc_html(token(s, pkg))
+		pin_append("</h2>")
+	}
+	int gap = end(s, pkg)
+	int p = skip(s, gap)
+	int line = 1
+	int cursor = 0
+	for text.byte(s, p) >= 0 {
+		if token(s, p) == "pub" {
+			for cursor < p {
+				if text.byte(s, cursor) == 10 { line += 1 }
+				cursor += 1
+			}
+			doc_export(s, p, gap, path, line, check_only)
+		}
+		gap = end(s, p)
+		p = skip(s, gap)
+	}
+}
+
+fn doc_directory(bool check_only) {
+	directory_request(1)
+	int kind = directory_request(2)
+	for kind != 0 {
+		let path = io.read()
+		let n = byte_length(path)
+		let start = filename_start(path, n)
+		let name = text.slice(path, start, n)
+		if kind == 1 {
+			if !format_skip(name) && !(name == "fail" && format_fixtures(path, start)) { doc_directory(check_only) }
+		} else if n - start > 3 && token_at(path, n - 3, ".pr") {
+			directory_request(3)
+			doc_source(io.read(), path, check_only)
+			directory_request(4)
+		}
+		kind = directory_request(2)
+	}
+}
+
+fn doc_run(int command, string source) {
+	directory_request(10)
+	let path = io.read()
+	directory_request(11)
+	let output = io.read()
+	let check_only = output == "--check"
+	let n = byte_length(output)
+	if !check_only && n > 0 && (n < 6 || !token_at(output, n - 5, ".html")) { io.fail(0, "expected .html destination") }
+	io.store(1048672, 0)
+	io.store(1048676, 0)
+	pin_append("<!doctype html><meta charset='utf-8'><title>ParmanuDoc</title><style>body{font:17px/1.55 system-ui;max-width:52rem;margin:3rem auto;padding:0 1rem;color:#183043}h2{color:#086450}pre{white-space:pre-wrap;background:#eef6f6;padding:1rem}strong{color:#914300}</style><h1>ParmanuDoc</h1>")
+	if command == 24 { doc_source(source, path, check_only) }
+	else { doc_directory(check_only) }
+	let count = io.load(1048676)
+	if check_only { io.println("Checked {count} exported declarations") }
+	else if output == "" {
+		if !get_path(13, "parmanu-doc.html", "") { io.fail(0, "cannot create parmanu-doc.html") }
+		io.println("Wrote parmanu-doc.html")
+	} else {
+		if !get_path(13, output, "") { io.fail(0, "cannot create documentation file") }
+		io.println("Wrote {output}")
+	}
+}

@@ -1,8 +1,17 @@
-# Host operations for the get command only. Paths are supplied as UTF-8
+# Host operations for get and doc. Paths are supplied as UTF-8
 # words at 1070000. Tabs separate arguments on Linux and rename operands.
 get_request:
+    cmp byte ptr [r15+0x6004b8], 24
+    jne installer_request
+    cmp eax, 13
+    je get_allowed
+    cmp eax, 11
+    jbe get_allowed
+    jmp file_error
+installer_request:
     cmp byte ptr [r15+0x6004b8], 21
     jne file_error
+get_allowed:
     mov r10d, eax
     cmp eax, 11
     jbe get_argument

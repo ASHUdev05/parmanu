@@ -141,6 +141,18 @@ module_ready:
     mov x0,#16
     b command_done
 format_command:
+    cmp w6,#100
+    b.ne try_fmt
+    ldrb w7,[x4,#1]
+    cmp w7,#111
+    b.ne check_command
+    cmp x3,#4
+    b.hi usage
+    adr x5,doc_word
+    bl match_word
+    mov x26,#24
+    b open_input
+try_fmt:
     cmp w6,#102
     b.ne check_command
     adr x5,fmt_word
@@ -290,6 +302,11 @@ require_regular:
     cmp w6,#1
     b.ne file_error
 input_ready:
+    cmp x26,#24
+    b.ne input_mode_ready
+    mov x14,#0x600000
+    str x26,[x14,#0x4b8]
+input_mode_ready:
     mov x0,x26
 command_done:
     done
@@ -987,6 +1004,7 @@ open_error: .ascii "cannot open file\n"
 verify_word: .asciz "verify-lock"
 digest_word: .asciz "digest"
 get_word: .asciz "get"
+doc_word: .asciz "doc"
 .include "get-arm.s"
 version_word: .asciz "version"
 build_word: .asciz "build"

@@ -1,0 +1,28 @@
+package main
+
+// pub fn ignored() {}
+/**
+ * Returns the input without interpreting <script> & other markup.
+ * @param <T> Type of the value.
+ * @param 値 Input value.
+ * @return The same value.
+ * @deprecated Use the input directly.
+ */
+pub fn identity<T>(T 値) -> T {
+	値
+}
+
+class Negative implements Error {}
+
+/**
+ * Rejects negative values.
+ * @param n Input number.
+ * @return The original value.
+ * @throws Negative The value is negative.
+ */
+pub fn nonnegative(int n) -> int throws Negative {
+	if n < 0 { throw Negative() }
+	n
+}
+
+fn main() {}

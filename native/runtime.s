@@ -949,6 +949,19 @@ command_init:
     jmp encode_argument
 manifest_name: .short 112,97,114,109,97,110,117,46,109,111,100,0
 format_command:
+    cmp word ptr [rdx], 100
+    jne try_fmt
+    cmp word ptr [rdx+2], 111
+    jne check_command
+    cmp ecx, 4
+    ja usage
+    lea r8, [rip+doc_word]
+    call word_is
+    mov rax, [r15+0x600510]
+    mov [r15+0x600560], rax
+    mov byte ptr [r15+0x600490], 24
+    jmp open_input
+try_fmt:
     cmp word ptr [rdx], 102
     jne check_command
     lea r8, [rip+fmt_word]
@@ -1103,6 +1116,10 @@ source_ready:
     mov [r15+0x600400], rax
 input_ready:
     movzx eax, byte ptr [r15+0x600490]
+    cmp eax, 24
+    jne input_mode_ready
+    mov byte ptr [r15+0x6004b8], 24
+input_mode_ready:
     test eax, eax
     jnz command_end
     mov eax, 1
@@ -1583,6 +1600,7 @@ test_word: .asciz "test"
 verify_word: .asciz "verify-lock"
 digest_word: .asciz "digest"
 get_word: .asciz "get"
+doc_word: .asciz "doc"
 version_word: .asciz "version"
 output_word: .asciz "-o"
 target_word: .asciz "--target"

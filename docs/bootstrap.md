@@ -73,7 +73,7 @@ native suite. These tests use local Git fixtures.
 
 ## Rebuild from a checkout
 
-The compiler and formatter are written in Parmanu. The runtime contains assembly for each CPU and operating system. The remaining PowerShell and shell scripts handle repository tasks such as assembling sources, testing, generating documentation and packaging. The installed compiler runs independently of those scripts.
+The compiler, formatter and ParmanuDoc are written in Parmanu. The runtime contains assembly for each CPU and operating system. The remaining PowerShell and shell scripts handle repository tasks such as assembling sources, testing and packaging. The installed compiler runs independently of those scripts.
 
 With a compatible Parmanu compiler on PATH, Linux users can rebuild directly from a checkout. Put the package header first and concatenate the remaining fragments in bytewise filename order. Use fresh output names.
 
