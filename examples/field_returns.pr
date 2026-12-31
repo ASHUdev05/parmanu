@@ -1,0 +1,54 @@
+package main
+import "std/io"
+
+struct Item(pub int n) {}
+
+class Box(pub Item item) {
+	/**
+	 * Lends the item for reading.
+	 * @return A shared view tied to the box.
+	 */
+	pub virtual fn view() -> &Item from self { self.item }
+
+	/**
+	 * Lends the item for editing.
+	 * @return An exclusive view tied to the box.
+	 */
+	pub mut fn edit() -> &mut Item from self { self.item }
+}
+
+class Parcel(pub Box box) {}
+
+class DoubleBox(pub Item item, pub Item extra) extends Box(item) {
+	/**
+	 * Selects the second item through virtual dispatch.
+	 * @return The extra item borrowed from this box.
+	 */
+	pub override fn view() -> &Item from self { self.extra }
+}
+
+fn selected(Box box) -> int {
+	let item = box.view()
+	item.n
+}
+
+fn contents(Parcel p) -> &Item from p { return p.box.item }
+fn change(inout Parcel p) -> &mut Item from p { p.box.item }
+
+fn main() {
+	let pair = DoubleBox(Item(1), Item(12))
+	assert(selected(pair) == 12)
+	box := Box(Item(2))
+	let item = box.edit()
+	item.n += 1
+	let view = box.view()
+	io.println(view.n)
+	parcel := Parcel(move box)
+	let edit = change(&parcel)
+	edit.n += 4
+	let saved = contents(parcel)
+	io.println(saved.n)
+	let released = move parcel.box
+	let again = released.view()
+	io.println(again.n)
+}

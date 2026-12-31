@@ -25,9 +25,10 @@ fn borrow_signature(string s, int f, int start) -> int {
 	}
 	int n = 0;
 	int selected = 0;
-	if receiver_type == t && (source == "" || source == "self") { selected = -1; }
+	if receiver_type == t && source == "" || receiver_type != 0 && source == "self" { selected = -1; }
 	for n < io.load(f + 3) {
-		if io.load(f + 6 + n * 2) == t + mode * 100 && (source == "" || token(s, io.load(f + 5 + n * 2)) == source) {
+		let input = io.load(f + 6 + n * 2) - mode * 100;
+		if input == t && source == "" || object_type(input) && token(s, io.load(f + 5 + n * 2)) == source {
 			if selected != 0 { io.fail(p, "ambiguous reference source, specify from"); }
 			selected = n + 1;
 		}
@@ -48,7 +49,22 @@ fn borrow_body(string s, int f, int body) {
 	if index == -1 { expected = 1101800; }
 	if v != expected { io.fail(i, "return the declared reference source directly"); }
 	load_slot(io.load(v + 2));
+	int t = io.load(v + 1);
 	i = advance(s, i);
+	// An explicit source can lend one of its inline subobjects. Only
+	// field projections preserve provenance here. Keep the complete
+	// source loan at the call site, including across virtual dispatch.
+	for token(s, i) == "." {
+		i = advance(s, i);
+		let slot = accessible_field(s, t, i);
+		let child = io.load(slot + 1);
+		if !object_type(child) { io.fail(i, "expected an owned object field"); }
+		machine("488D80");
+		word32(field_offset(t, slot));
+		t = child;
+		i = advance(s, i);
+	}
+	check(i, t, io.load(f + 2) % 100);
 	if token(s, i) == ";" { i = advance(s, i); }
 	expect(s, i, "}");
 }

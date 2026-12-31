@@ -1,0 +1,8 @@
+package main
+
+struct Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn first(Box a, Box b) -> &Item from a { b.item }
+
+fn main() {}

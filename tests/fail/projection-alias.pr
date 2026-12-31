@@ -1,0 +1,14 @@
+package main
+
+struct Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn read(Box b) -> &Item from b { b.item }
+
+fn main() {
+	b := Box(Item(2))
+	let x = read(b)
+	let y = &mut b.item
+	y.n += 1
+	assert(x.n == 3)
+}

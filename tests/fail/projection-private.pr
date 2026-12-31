@@ -1,0 +1,8 @@
+package main
+
+struct Item(pub int n) {}
+class Box(private Item item) {}
+
+fn read(Box b) -> &Item from b { b.item }
+
+fn main() {}

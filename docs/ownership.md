@@ -33,7 +33,18 @@ The native compiler supports [free functions](../examples/references.pr) and [re
 
 For an [exclusive view](../examples/exclusive.pr), write `fn edit(inout Counter c) -> &mut Counter { c }` or return `self` from a `mut fn`. An exclusive result requires a matching `inout` parameter or mutable receiver. The native compiler currently requires method and result mutability to match.
 
-Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Returning field references, checked errors on these functions and more complex return bodies remain planned.
+Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Checked errors on these functions and more complex return bodies remain planned.
+
+### Returning an owned field by reference
+
+Name the owner with `from` when the returned view points into a different type. The [field returns example](../examples/field_returns.pr) lends the same nested item for reading and editing.
+
+```parmanu
+fn contents(Parcel p) -> &Item from p { return p.box.item }
+fn change(inout Parcel p) -> &mut Item from p { p.box.item }
+```
+
+A method can use `from self`. The compiler checks each field's visibility, the declared source, the final concrete type and whether exclusive access is available. A `take` parameter cannot supply a returned view. The caller borrows the entire source until the view's last use, even if the function selected just one field. This also protects calls dispatched through an override.
 
 ### Conditional branches
 

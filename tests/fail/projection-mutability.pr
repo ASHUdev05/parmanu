@@ -1,0 +1,8 @@
+package main
+
+struct Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn edit(Box b) -> &mut Item from b { b.item }
+
+fn main() {}

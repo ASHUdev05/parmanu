@@ -1,0 +1,8 @@
+package main
+
+struct Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn leak(Box b) -> &Item from b { b.item.n }
+
+fn main() {}
