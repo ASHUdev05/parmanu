@@ -1,0 +1,17 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+fn consume(take Item x) -> int { x.n }
+
+fn test_path(int key) {
+	let item = Item(3)
+	box := Box(move item)
+	let old = move box.item
+	switch key {
+		case 1: box.item = Item(2)
+	}
+	let view = &box.item
+}
+
+fn main() { test_path(1) }

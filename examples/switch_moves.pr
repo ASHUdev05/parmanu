@@ -1,0 +1,44 @@
+package main
+import "std/io"
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+enum Mode { Left Right }
+
+fn consume(take Item x) -> int { x.n }
+
+fn pick(Mode mode) -> int {
+	let item = Item(7)
+	switch mode {
+		case Left: consume(move item)
+		case Right: consume(move item) + 1
+	}
+}
+
+fn change(int key) {
+	box := Box(Item(1))
+	let old = move box.item
+	switch key {
+		case 0: box.item = Item(2)
+		case 1..=3: box.item = Item(3)
+		default:
+			io.println(old.n)
+			return
+	}
+	let current = &box.item
+	io.println(current.n)
+}
+
+fn main() {
+	io.println(pick(Left))
+	io.println(pick(Right))
+	change(0)
+	change(2)
+	change(4)
+	let item = Item(5)
+	let flag = Some(1)
+	switch flag {
+		case Some(n): assert(consume(move item) == 5)
+		case None: assert(consume(move item) == 5)
+	}
+}

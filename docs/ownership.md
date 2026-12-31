@@ -106,6 +106,12 @@ Each ordinary `if` arm starts with the ownership state that followed evaluation 
 
 The [conditional moves example](../examples/conditional_moves.pr) moves different fields in different arms. Assigning fresh values to both potentially missing fields makes the whole object available again. A single replacement is insufficient if the other field may still be missing. Moving in a repeating loop or through unsupported control flow remains restricted.
 
+### Switch ownership
+
+Scalar, enum and optional switches check each arm from the state after the input expression. The [switch example](../examples/switch_moves.pr) consumes one item in either of two exclusive arms. It also restores a missing field on every path that reaches the next statement. A scalar switch without a default includes the possibility that no arm runs.
+
+Case labels cannot consume owners. A binding inside a `Some` pattern is a view of the payload. Moving that binding would invalidate the original optional and is rejected.
+
 ### Local field references
 
 The [field borrowing example](../examples/fields.pr) uses `let x = &mut p.x` and `let y = &mut p.y` together. Each exclusive view blocks direct access to its field and calls that read or mutate the whole object. A shared view such as `let a = &p.x` allows other readers. Both forms prevent moving the owner while the view is live. Field visibility still applies. The native compiler supports scalar and owned object fields on named objects, including `self`.

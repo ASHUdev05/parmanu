@@ -76,6 +76,7 @@ fn switch_value(string s, int start, int as_expression) -> int {
 	int fallback = 0;
 	int output = 0;
 	int all_return = 1;
+	let mark = begin_paths(start);
 	for token(s, i) != "}" {
 		if fallback != 0 { io.fail(i, "default must be last"); }
 		int miss = 0;
@@ -91,7 +92,7 @@ fn switch_value(string s, int start, int as_expression) -> int {
 			for more == 1 {
 				load_slot(input);
 				emit(80);
-				i = expression(s, i, 1);
+				i = case_label(s, i);
 				check(i, result(), t);
 				if token(s, i) == "." {
 					check(i, t, 1);
@@ -103,7 +104,7 @@ fn switch_value(string s, int start, int as_expression) -> int {
 					if inclusive { i = advance(s, i); }
 					load_slot(input);
 					emit(80);
-					i = expression(s, i, 1);
+					i = case_label(s, i);
 					check(i, result(), 1);
 					if inclusive { binary("<=", t, i); }
 					else { binary("<", t, i); }
@@ -127,6 +128,7 @@ fn switch_value(string s, int start, int as_expression) -> int {
 		} else {
 			let locals = io.load(1048579);
 			let outer = io.load(1048580);
+			let permission = enter_move_scope(mark);
 			io.store(1048580, locals);
 			io.store(1048592, io.load(1048592) + 1);
 			io.store(1048583, 0);
@@ -140,12 +142,15 @@ fn switch_value(string s, int start, int as_expression) -> int {
 			io.store(1048579, locals);
 			io.store(1048580, outer);
 			io.store(1048592, io.load(1048592) - 1);
+			io.store(1146801, permission);
 		}
+		record_path(mark, as_expression == 1 || io.load(1048583) == 0, true);
 		relative(branch("E9"), done - 1);
 		if miss != 0 { link(miss); }
 	}
 	if as_expression == 1 && fallback == 0 { io.fail(i, "switch expression requires default"); }
 	if as_expression == 0 { io.store(1048583, fallback * all_return); }
+	end_paths(mark, fallback == 0);
 	link(done);
 	if !record_result(output) { io.store(1048584, frame); }
 	typed(output, advance(s, i))

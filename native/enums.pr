@@ -126,6 +126,7 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 	int handled = 0;
 	int output = 0;
 	int all_return = 1;
+	let mark = begin_paths(p);
 	int i = expect(s, p, "{");
 	for token(s, i) != "}" {
 		let locals = io.load(1048579);
@@ -163,7 +164,10 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 			i = advance(s, i);
 			if payload != 0 {
 				i = expect(s, i, "(");
-				if token(s, i) != "_" { bind(s, i, payload, input, 0); }
+				if token(s, i) != "_" {
+					bind(s, i, payload, input, 0);
+					if object_type(payload) { io.store(1149100 + (locals - 1100100) / 4, 1); }
+				}
 				i = expect(s, advance(s, i), ")");
 			}
 		}
@@ -175,6 +179,7 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 			check(i, result(), output);
 			if token(s, i) == ";" { i = advance(s, i); }
 		} else {
+			let permission = enter_move_scope(mark);
 			io.store(1048592, io.load(1048592) + 1);
 			io.store(1048583, 0);
 			for token(s, i) != "case" && token(s, i) != "default" && token(s, i) != "}" {
@@ -185,7 +190,9 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 			drop_lists(locals);
 			release_views(locals);
 			io.store(1048592, io.load(1048592) - 1);
+			io.store(1146801, permission);
 		}
+		record_path(mark, as_expression == 1 || io.load(1048583) == 0, true);
 		io.store(1048580, outer);
 		if !record_result(output) { io.store(1048584, frame); }
 		io.store(1048579, locals);
@@ -194,6 +201,7 @@ fn pattern_switch(string s, int p, int t, int input, int as_expression) -> int {
 	}
 	if handled != count { io.fail(i, "non-exhaustive switch"); }
 	if as_expression == 0 { io.store(1048583, all_return); }
+	end_paths(mark, false);
 	io.store(1048600, level - 1);
 	link(done);
 	typed(output, advance(s, i))

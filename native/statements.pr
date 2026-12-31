@@ -36,8 +36,7 @@ fn block(string s, int p, int root) -> int {
 }
 
 fn conditional_arm(string s, int p, int mark) -> int {
-	let outer = io.load(1146801);
-	if mark >= 0 { io.store(1146801, io.load(1048592) + 1); }
+	let outer = enter_move_scope(mark);
 	let i = block(s, p, 2);
 	io.store(1146801, outer);
 	i

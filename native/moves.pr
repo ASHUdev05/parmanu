@@ -9,7 +9,7 @@ fn move_path() -> bool {
 }
 
 // The conditional stack stores pairs of local mask addresses and
-// values. Only ordinary if arms inherit permission to transfer owners.
+// values. Only scopes with a checked ownership join may transfer owners.
 fn begin_moves(int p) -> int {
 	if !move_path() { return -1; }
 	let start = io.load(1146800);
@@ -83,6 +83,7 @@ fn field_missing(int v, int slot) -> bool {
 // Moving a field is a change to ownership, even on an immutable binding.
 // Parameters, self and views never own their referent's storage.
 fn require_owner(string s, int v, int p) {
+	if io.load(1149100 + (v - 1100100) / 4) != 0 { io.fail(p, "cannot move an optional payload view"); }
 	if io.load(loan_record(v)) != 0 { io.fail(p, "cannot move a reference"); }
 	if io.load(v + 2) >= 0 || !move_path() || io.load(1048598) != 0 {
 		io.fail(p, "cannot move a borrow or move in this control-flow context");

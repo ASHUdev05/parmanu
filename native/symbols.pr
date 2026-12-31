@@ -156,6 +156,7 @@ fn bind(string s, int p, int t, int offset, int mutable) {
 	io.store(v + 2, offset);
 	io.store(v + 3, mutable);
 	io.store(moved_slot(v), 0);
+	io.store(1149100 + (v - 1100100) / 4, 0);
 	io.store(1048579, v + 4);
 }
 

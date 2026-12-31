@@ -1,0 +1,16 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+fn consume(take Item x) -> int { x.n }
+
+fn test_path(int key) {
+	let item = Item(3)
+	let maybe = Some(Item(4))
+	switch maybe {
+		case Some(x): let bad = move x
+		case None: assert(false)
+	}
+}
+
+fn main() { test_path(1) }

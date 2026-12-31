@@ -1,0 +1,70 @@
+// Branches with multiple exits keep the original local masks and a
+// parallel union of reachable exits. -2 means there is no exit yet.
+fn begin_paths(int p) -> int {
+	let start = begin_moves(p);
+	if start < 0 { return -1; }
+	let mark = io.load(1146800);
+	let stop = mark + 1 + (mark - start) / 2;
+	if stop > 10000 { io.fail(p, "too many pending ownership paths"); }
+	io.store(1160000 + mark, start);
+	int i = mark + 1;
+	for i < stop {
+		io.store(1160000 + i, -2);
+		i += 1;
+	}
+	io.store(1146800, stop);
+	mark
+}
+
+fn path_union(int old, int incoming) -> int {
+	if old == -2 { return incoming; }
+	missing_on_either(old, incoming)
+}
+
+// Switch arms restart at the entry state. A loop break records its
+// exit without modifying the state of intervening nested branches.
+fn record_path(int mark, bool reaches, bool restart) {
+	if mark >= 0 {
+		int i = io.load(1160000 + mark);
+		int out = 1160001 + mark;
+		for i < mark {
+			let slot = io.load(1160000 + i);
+			if reaches { io.store(out, path_union(io.load(out), io.load(slot))); }
+			if restart { io.store(slot, io.load(1160001 + i)); }
+			i += 2;
+			out += 1;
+		}
+	}
+}
+
+fn end_paths(int mark, bool include_entry) {
+	if mark >= 0 {
+		let start = io.load(1160000 + mark);
+		int i = start;
+		int out = 1160001 + mark;
+		for i < mark {
+			int state = io.load(out);
+			let entry = io.load(1160001 + i);
+			if include_entry || state == -2 { state = path_union(state, entry); }
+			io.store(io.load(1160000 + i), state);
+			i += 2;
+			out += 1;
+		}
+		io.store(1146800, start);
+	}
+}
+
+fn enter_move_scope(int mark) -> int {
+	let outer = io.load(1146801);
+	if mark >= 0 { io.store(1146801, io.load(1048592) + 1); }
+	outer
+}
+
+// Case labels execute in sequence and can be skipped. Do not allow a
+// consuming call there to masquerade as an unconditional transfer.
+fn case_label(string s, int p) -> int {
+	io.store(1048592, io.load(1048592) + 1);
+	let i = expression(s, p, 1);
+	io.store(1048592, io.load(1048592) - 1);
+	i
+}
