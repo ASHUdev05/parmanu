@@ -14,7 +14,7 @@ cd target
 Get-FileHash parmanu.exe,next.exe
 ```
 
-Native commands include `version`, `init MODULE`, `check FILE.pr`, `run FILE.pr`, `fmt FILE.pr [--check | -w | -o OUTPUT]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
+Native commands include `version`, `init MODULE`, `get MODULE@VERSION [LOCAL_REPO]`, `verify-lock DIR`, `digest DIR`, `check FILE.pr`, `run FILE.pr`, `fmt FILE.pr [--check | -w | -o OUTPUT]`, `build FILE.pr -o OUTPUT` and `test FILE.pr -o OUTPUT`. Build and test accept a trailing `--target TARGET`. Use fresh output paths. No arguments selects the binary filter protocol, reading source from standard input and writing the executable to standard output. Use binary streams for that protocol. PowerShell text pipelines can corrupt the bytes.
 
 The standalone commands also accept [standard input](install.md#reading-source-from-standard-input)
 in place of the source path except when using `fmt -w`. A bare `-` now selects stdin. Use `./-` for
@@ -62,9 +62,18 @@ The [ARM64 emitter](../native/arm64.pr) maps shared operations identified by the
 
 After editing assembly, commit the source and its matching generated Parmanu fragments.
 
+The [installer](../native/get.pr) delegates transport to Git. The runtime
+provides argument passing, process launch, directory operations and file
+publication in [x64](../native/get-x64.s), [Windows](../native/get-windows.s)
+and [ARM64](../native/get-arm.s) fragments. The compiler handles
+[archive extraction](../native/archive.pr) and [lock updates](../native/pins.pr).
+Test with `tests/modules.ps1` on Windows and `sh tests/git-install.sh`
+on Linux. The latter accepts the same `QEMU` and `arm64` options as the
+native suite. These tests use local Git fixtures.
+
 ## Rebuild from a checkout
 
-The compiler and formatter are written in Parmanu. The runtime contains assembly for each CPU and operating system. The remaining PowerShell and shell scripts handle repository tasks such as assembling sources, testing, resolving Git modules, generating documentation and packaging. The installed compiler runs independently of those scripts.
+The compiler and formatter are written in Parmanu. The runtime contains assembly for each CPU and operating system. The remaining PowerShell and shell scripts handle repository tasks such as assembling sources, testing, generating documentation and packaging. The installed compiler runs independently of those scripts.
 
 With a compatible Parmanu compiler on PATH, Linux users can rebuild directly from a checkout. Put the package header first and concatenate the remaining fragments in bytewise filename order. Use fresh output names.
 

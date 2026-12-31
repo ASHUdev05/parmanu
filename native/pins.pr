@@ -1,0 +1,151 @@
+// Metadata is written into fresh files inside the private staging
+// directory. The working manifest and lock stay untouched until both
+// files and the content-addressed snapshot are complete.
+fn pin_append(string s) {
+	let i = io.load(1048672)
+	let n = byte_length(s)
+	if i + n > 897152 { io.fail(0, "dependency metadata exceeds capacity") }
+	ascii(1200000 + i, s)
+	io.store(1048672, i + n)
+}
+
+fn pin_copy(int source, int n) {
+	let i = io.load(1048672)
+	if i + n > 897152 { io.fail(0, "dependency metadata exceeds capacity") }
+	package_copy(1200000 + i, source, n)
+	io.store(1048672, i + n)
+}
+
+fn pin_entry(int name, int version, int pin) {
+	pin_append("{\"module\":\"")
+	pin_copy(name + 1, io.load(name))
+	pin_append("\",\"version\":\"")
+	pin_copy(version + 1, io.load(version))
+	pin_append("\",\"commit\":\"")
+	pin_copy(pin, 40)
+	pin_append("\",\"digest\":\"")
+	pin_copy(pin + 40, 64)
+	pin_append("\"}")
+}
+
+fn stage_lock(string work, int limit, int previous) -> bool {
+	io.store(1048672, 0)
+	pin_append("[\n")
+	int slot = 0
+	for slot < limit {
+		if slot > 0 { pin_append(",\n") }
+		if slot == previous { pin_entry(1170700, 1171000, 1170500) }
+		else { pin_entry(slot + 1, slot + 2 + io.load(slot + 1), io.load(slot)) }
+		slot = requirement_next(slot)
+	}
+	if previous < 0 {
+		if limit > 0 { pin_append(",\n") }
+		pin_entry(1170700, 1171000, 1170500)
+	}
+	pin_append("\n]\n")
+	get_path(13, work, "/sum")
+}
+
+fn update_requirement(string s, string name, string version) {
+	io.store(1048672, 0)
+	bool updated = false
+	int i = 0
+	for text.byte(s, i) >= 0 {
+		int last = i
+		for text.byte(s, last) >= 0 && text.byte(s, last) != 10 && text.byte(s, last) != 13 { last += 1 }
+		let line = text.slice(s, 0, last)
+		let key = lock_space(line, i)
+		if key < last && token_at(line, key, "require") {
+			let first = lock_space(line, key + 7)
+			let stop = manifest_word(line, first)
+			if text.slice(line, first, stop) == name {
+				let rev = lock_space(line, stop)
+				pin_append(text.slice(s, 0, rev))
+				pin_append(version)
+				pin_append(text.slice(s, manifest_word(line, rev), byte_length(s)))
+				updated = true
+			}
+		}
+		i = last + 1
+	}
+	if !updated {
+		pin_append(s)
+		if text.byte(s, byte_length(s) - 1) != 10 { pin_append("\n") }
+		pin_append("require ")
+		pin_append(name)
+		pin_append(" ")
+		pin_append(version)
+		pin_append("\n")
+	}
+}
+
+fn stage_manifest(string work, string name, string version) -> bool {
+	get_walk(".", "")
+	directory_request(1)
+	int kind = directory_request(2)
+	bool ok = false
+	for kind != 0 {
+		let path = io.read()
+		let n = byte_length(path)
+		if kind == 2 && text.slice(path, filename_start(path, n), n) == "parmanu.mod" {
+			directory_request(3)
+			let contents = io.read()
+			io.store(1048672, 0)
+			pin_append(contents)
+			if get_path(13, work, "/original") {
+				update_requirement(contents, name, version)
+				ok = get_path(13, work, "/manifest")
+			}
+			directory_request(4)
+		}
+		kind = directory_request(2)
+	}
+	ok
+}
+
+fn publish_snapshot(string work) {
+	get_begin(work)
+	get_append("/snapshot")
+	get_byte(9)
+	get_append("vendor/")
+	int j = 0
+	for j < 40 {
+		get_byte(io.load(1170500 + j))
+		j += 1
+	}
+	if !get_call(14) {
+		// An existing commit can be reused only if every byte still matches.
+		io.store(1170699, 1170500)
+		dependency_tree(1170700, 0, 0)
+	}
+}
+
+fn replace_pin(string work, string part, string target) -> bool {
+	get_begin(work)
+	get_append(part)
+	get_byte(9)
+	get_append(target)
+	get_call(15)
+}
+
+fn install_snapshot(string work, string name, string version, int limit) -> bool {
+	if !extract_snapshot(work, name, version) { return false }
+	io.store(1170700, byte_length(name))
+	ascii(1170701, name)
+	io.store(1171000, byte_length(version))
+	ascii(1171001, version)
+	sha_prepare()
+	get_walk(work, "/snapshot")
+	io.store(1048661, 1170700)
+	snapshot_digest(1170540)
+	io.store(1048661, 0)
+	if !stage_lock(work, limit, find_requirement(name, limit)) { return false }
+	if !stage_manifest(work, name, version) { return false }
+	publish_snapshot(work)
+	if !replace_pin(work, "/manifest", "parmanu.mod") { return false }
+	if !replace_pin(work, "/sum", "parmanu.sum") {
+		if !replace_pin(work, "/original", "parmanu.mod") { io.fail(0, "restore original manifest from staging") }
+		return false
+	}
+	true
+}

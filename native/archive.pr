@@ -1,0 +1,153 @@
+// Read only the tar format emitted by git archive. The global PAX
+// comment identifies the peeled commit, including annotated tags.
+fn archive_size(string s, int start) -> int {
+	int value = 0
+	int i = start
+	for i < start + 12 && digit(text.byte(s, i)) {
+		if text.byte(s, i) > 55 { return -1 }
+		value = value * 8 + text.byte(s, i) - 48
+		i += 1
+	}
+	if i == start || text.byte(s, i) != 0 && text.byte(s, i) != 32 { return -1 }
+	value
+}
+
+fn archive_field(string s, int start, int length) -> string {
+	int i = start
+	for i < start + length && text.byte(s, i) > 0 { i += 1 }
+	text.slice(s, start, i)
+}
+
+// Extended path values are length-delimited. Unknown records are ignored
+// only if their declared extent lies inside this PAX header.
+fn archive_long_name(string s, int start, int length) -> string {
+	int i = start
+	for i < start + length {
+		let first = i
+		int n = 0
+		for digit(text.byte(s, i)) && n <= length {
+			n = n * 10 + text.byte(s, i) - 48
+			i += 1
+		}
+		let next = first + n
+		if next > start + length || next <= i + 1 || text.byte(s, next - 1) != 10 { return "" }
+		if token_at(s, i, " path=") && next > i + 7 { return text.slice(s, i + 6, next - 1) }
+		i = next
+	}
+	""
+}
+
+fn archive_device(string name) -> bool {
+	int i = 0
+	int key = 0
+	for text.byte(name, i) >= 0 && text.byte(name, i) != 46 {
+		int c = text.byte(name, i)
+		if c >= 97 && c <= 122 { c -= 32 }
+		if i < 3 { key = key * 256 + c }
+		i += 1
+	}
+	// Windows device names remain special with a file extension.
+	if i == 3 { return key == 4411214 || key == 5263950 || key == 4281688 || key == 5133644 }
+	i == 4 && (key == 4411213 || key == 5001300) && digit(text.byte(name, 3))
+}
+
+fn archive_path(string path, bool prefix) -> bool {
+	validate_source(path)
+	let n = byte_length(path)
+	if n == 0 || n > 1024 { return false }
+	int i = 0
+	int start = 0
+	for i <= n {
+		let c = text.byte(path, i)
+		if c == 47 || i == n {
+			let part = text.slice(path, start, i)
+			if i == start || i - start > 255 || text.byte(part, 0) == 46 || text.byte(path, i - 1) == 46 || archive_device(part) { return false }
+			get_append(part)
+			if i < n || prefix {
+				// Parent directories may already exist from another file.
+				let cursor = io.load(1048673)
+				get_call(12)
+				io.store(1048673, cursor)
+				get_byte(47)
+			}
+			start = i + 1
+		} else if !letter(c) && !digit(c) && c != 45 && c != 46 && c < 128 { return false }
+		i += 1
+	}
+	true
+}
+
+fn archive_file(string work, string prefix, string path, string contents, string name) -> bool {
+	get_begin(work)
+	get_append("/snapshot/")
+	if prefix != "" && !archive_path(prefix, true) { return false }
+	if !archive_path(path, false) { return false }
+	let n = byte_length(path)
+	let leaf = text.slice(path, filename_start(path, n), n)
+	if leaf != "parmanu.mod" && !(n > 3 && token_at(path, n - 3, ".pr")) { return false }
+	let size = byte_length(contents)
+	if size > 897152 { return false }
+	if prefix == "" && path == "parmanu.mod" {
+		let first = skip(contents, validate_source(contents))
+		if token(contents, first) != "module" { return false }
+		let p = advance(contents, first)
+		if text.slice(contents, p, manifest_word(contents, p)) != name { return false }
+		io.store(1048674, 1)
+	}
+	ascii(1200000, contents)
+	io.store(1048672, size)
+	get_call(13)
+}
+
+fn unpack_archive(string work, string s, string name, string version) -> bool {
+	let n = byte_length(s)
+	if n < 2048 || text.byte(s, 156) != 103 || !token_at(s, 512, "52 comment=") { return false }
+	let commit = text.slice(s, 523, 563)
+	if !lock_hex(commit, 40, 97) || !revision_matches(version, commit) { return false }
+	ascii(1170500, commit)
+	int i = 1024
+	string pending = ""
+	for i + 512 <= n {
+		if text.byte(s, i) == 0 { return io.load(1048674) == 1 && pending == "" }
+		let size = archive_size(s, i + 124)
+		let body = i + 512
+		if size < 0 || body + size > n { return false }
+		let kind = text.byte(s, i + 156)
+		if kind == 120 {
+			pending = archive_long_name(s, body, size)
+			if pending == "" { return false }
+		} else {
+			if kind == 48 || kind == 0 {
+				string path = pending
+				string prefix = ""
+				if path == "" {
+					path = archive_field(s, i, 100)
+					prefix = archive_field(s, i + 345, 155)
+				}
+				if !archive_file(work, prefix, path, text.slice(s, body, body + size), name) { return false }
+			} else if kind != 53 { return false }
+			pending = ""
+		}
+		i = body + (size + 511) / 512 * 512
+	}
+	false
+}
+
+fn extract_snapshot(string work, string name, string version) -> bool {
+	if !get_path(12, work, "/snapshot") { return false }
+	get_walk(work, "")
+	directory_request(1)
+	int kind = directory_request(2)
+	bool ok = false
+	for kind != 0 {
+		let path = io.read()
+		let n = byte_length(path)
+		if kind == 2 && text.slice(path, filename_start(path, n), n) == "source.tar" && io.load(1048675) < 1048576 {
+			directory_request(3)
+			ok = unpack_archive(work, io.read(), name, version)
+			directory_request(4)
+		}
+		kind = directory_request(2)
+	}
+	ok
+}

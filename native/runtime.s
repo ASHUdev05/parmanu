@@ -923,6 +923,19 @@ args_end:
     mov eax, 3
     jmp command_end
 command_file:
+    cmp word ptr [rdx], 103
+    jne command_init
+    cmp ecx, 4
+    ja usage
+    lea r8, [rip+get_word]
+    call word_is
+    mov rax, [r15+0x600510]
+    mov [r15+0x600560], rax
+    mov byte ptr [r15+0x600490], 21
+    lea rcx, [rip+get_dot]
+    jmp walk_root
+get_dot: .short 46,0
+command_init:
     cmp word ptr [rdx], 105
     jne format_command
     cmp ecx, 3
@@ -1143,6 +1156,8 @@ walk_request:
     mov [r15+0x6004c8], rax
     mov qword ptr [r15+0x6004b0], 0
     mov eax, [r15+0x1000200]
+    cmp eax, 10
+    jae get_request
     mov rdx, [r15+0x6004c0]
     cmp eax, 5
     je package_input
@@ -1234,6 +1249,12 @@ walk_entry:
     je file_error
     jmp walk_next
 walk_regular_entry:
+    # Preserve the enumerated file size for bounded archive reads.
+    mov eax, [r9+44]
+    shl rax, 32
+    mov edx, [r9+48]
+    or rax, rdx
+    mov [r15+0x1000318], rax
     lea r8, [r15+0x750000]
     mov rcx, [r9+8]
     lea rdx, [r9+60]
@@ -1561,11 +1582,13 @@ build_word: .asciz "build"
 test_word: .asciz "test"
 verify_word: .asciz "verify-lock"
 digest_word: .asciz "digest"
+get_word: .asciz "get"
 version_word: .asciz "version"
 output_word: .asciz "-o"
 target_word: .asciz "--target"
 exe_word: .asciz ".exe"
 open_error: .ascii "cannot open file\n"
+.include "get-x64.s"
 
 # Fixed-point formatting. A negative precision means six fractional
 # digits with trailing zeroes removed. Round using the default SSE mode.

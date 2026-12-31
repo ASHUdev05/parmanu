@@ -75,7 +75,18 @@ create [parmanu.mod](docs/packages.md#modules-and-dependencies). Run
 dependency metadata offline and print the validated JSON. Use
 [`parmanu digest DIR`](docs/packages.md#vendor-checksums) to compute the checksum
 of a vendored dependency directory. Native builds verify and resolve locked
-packages offline. Git installation and documentation generation still use the PowerShell wrapper.
+packages offline.
+
+Use [`parmanu get`](docs/packages.md#installing-git-dependencies) to install
+dependencies directly with Git. From the module root, replace the example
+repository and tag with a Parmanu library you trust.
+
+```sh
+parmanu get github.com/owner/library@v1.0.0
+parmanu check .
+```
+
+Documentation generation and development tests still use the repository scripts.
 
 ```powershell
 .\parmanu.ps1 run examples\संगणना.pr

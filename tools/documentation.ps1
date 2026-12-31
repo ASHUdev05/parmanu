@@ -1,3 +1,11 @@
+function Get-ParmanuDocTokens([string]$SourceText) {
+    # Keep comments and quoted contents opaque when extracting documentation.
+    $pattern = '(?s)//[^\r\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|''(?:\\.|[^''\\])*''|[\p{L}_][\p{L}\p{M}\p{N}_]*|\s+|.'
+    foreach ($part in [regex]::Matches($SourceText, $pattern)) {
+        if ($part.Value -notmatch '^(?:\s|//|/\*)') { $part }
+    }
+}
+
 function New-ParmanuDocs([string]$Path,[string]$Destination,[bool]$Check) {
     $files = if (Test-Path -LiteralPath $Path -PathType Container) {
         Get-ChildItem -LiteralPath $Path -Filter '*.pr' -File -Recurse |
@@ -9,12 +17,12 @@ function New-ParmanuDocs([string]$Path,[string]$Destination,[bool]$Check) {
     [void]$html.AppendLine('<!doctype html><meta charset="utf-8"><title>ParmanuDoc</title><style>body{font:17px/1.55 system-ui;max-width:52rem;margin:3rem auto;padding:0 1rem;color:#183043}h2{color:#086450}pre{white-space:pre-wrap;background:#eef6f6;padding:1rem}article{border-bottom:1px solid #c2d4d6}</style><h1>ParmanuDoc</h1>')
     $count = 0
     foreach ($file in $files) {
-        $unit = Read-ParmanuFile $file.FullName
-        $text = $unit.Text
-        $tokens = $unit.Tokens
-        $package = [Net.WebUtility]::HtmlEncode($unit.Package)
+        $text = [IO.File]::ReadAllText($file.FullName, [Text.UTF8Encoding]::new($false,$true))
+        $tokens = @(Get-ParmanuDocTokens $text)
+        if ($tokens.Count -lt 2 -or $tokens[0].Value -cne 'package') { throw "Missing package in $file" }
+        $package = [Net.WebUtility]::HtmlEncode($tokens[1].Value)
         [void]$html.AppendLine("<h2>Package $package</h2>")
-        for ($i = $unit.Start; $i -lt $tokens.Count; $i++) {
+        for ($i = 2; $i -lt $tokens.Count; $i++) {
             if ($tokens[$i].Value -cne 'pub') { continue }
             $start = $tokens[$i].Index
             $k = $i + 1

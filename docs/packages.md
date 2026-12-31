@@ -130,7 +130,7 @@ initializer must construct that class directly or use a positional base.
 Declare tests in the root package. Imports cannot traverse links, `..`, `vendor` or nested
 modules. Native builds also resolve explicitly locked dependencies. Run
 [`verify-lock`](#checking-a-dependency-lock) separately to validate dependency metadata.
-Use the wrapper to install Git dependencies.
+Use [the native installer](#installing-git-dependencies) to add Git dependencies.
 
 With a manifest, 512 source files share 1,027,152 bytes of staging space
 including each UTF-8 source path and four bytes of bookkeeping per file.
@@ -150,7 +150,38 @@ or slashes. Components accept Unicode identifier continuation characters
 and hyphens. The directory names `vendor` and `.git` are reserved.
 After adding a main package, run `parmanu run .`.
 
-Install a dependency explicitly with `.\parmanu.ps1 get github.com/owner/library@v1.0.0`. An optional final argument supplies a local Git repository. Git is used during installation only. Install transitive modules explicitly for now.
+### Installing Git dependencies
+
+Run these commands at the module root, substituting your library and tag.
+The second form reads a local repository, including paths with spaces.
+
+```sh
+parmanu get github.com/owner/library@v1.0.0
+parmanu get github.com/owner/library@v1.0.0 "../local library"
+```
+
+The standalone installer invokes Git on PATH directly. By default it
+clones `https://github.com/owner/library.git` using your Git configuration.
+The optional local path replaces the clone URL. Use a tag or a full Git
+SHA-1 commit ID. Keep credentials in Git's credential manager. The declared
+module must match the requested path, even for a local source. The wrapper
+form `parmanu.ps1 get` forwards the same arguments.
+
+The installer creates a private staging directory under `vendor`, makes a
+bare clone and reads the selected commit's Git tar archive of `.pr` files
+and manifests. It checks the module name, computes a checksum, and publishes
+a snapshot under the full commit ID. Existing snapshots must match before
+reuse. It stages both metadata files and restores the original manifest if
+lock replacement fails. The two replacements are separate filesystem
+operations. Run only one install per project at a time. After an interruption,
+check both files with `parmanu verify-lock .` before continuing.
+
+Run `get` again with another tag to update one dependency. Old snapshots
+are retained. Install transitive modules explicitly in the root project.
+The current installer accepts a filtered Git tar archive smaller than 1 MiB
+and individual source files up to 897,152 bytes. Use regular files with
+portable names. It rejects linked sources. For a larger library, split
+the sources into smaller modules before using the native installer.
 
 The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. Before resolving imports the compiler checks every requirement offline, including
 dependencies unused by the current package. Each module must occur exactly once
@@ -254,6 +285,6 @@ require (
 )
 ```
 
-The planned native installer uses `parmanu get github.com/example/http@v1.2.0`. Resolve tags or commit revisions directly through Git. Support private repositories using the user's Git configuration, self-hosted remotes, and local paths. No mandatory registry or proxy.
+The native installer resolves tags and commit revisions directly through Git. Grouped requirements and automatic version selection remain planned. No mandatory registry or proxy.
 
 Commit `parmanu.sum` alongside the manifest. Record the resolved transitive graph, full commit IDs, and source checksums. Ordinary locked builds verify pinned content and reject mismatches. Only explicit dependency operations change selected revisions. Cached or vendored sources enable offline builds. A first download still requires trust in the chosen repository. Version conflict resolution and the exact lockfile encoding need a specification before the package manager milestone.

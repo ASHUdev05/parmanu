@@ -54,7 +54,11 @@ Use `parmanu verify-lock .` to compare `parmanu.mod` with `parmanu.sum` offline.
 It prints the validated JSON entries. Run `parmanu digest DIR` on a
 `vendor/COMMIT` directory to compute its checksum and compare it with the
 corresponding `digest` field. Native directory builds verify and resolve locked dependencies offline.
-Use the PowerShell wrapper to install Git dependencies.
+To install a library, put Git on PATH and run
+`parmanu get github.com/owner/library@v1.0.0` with the actual repository
+and tag. Add a local repository path as the last argument to install
+from disk. Builds need only the compiler, the lock and vendored files.
+The filtered Git archive must be smaller than 1 MiB.
 
 ## Reading source from standard input
 

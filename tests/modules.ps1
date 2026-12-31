@@ -36,7 +36,7 @@ try {
     git init --quiet
     git add lib.pr parmanu.mod
     git -c user.name=Test -c user.email=test@example.invalid -c commit.gpgSign=false commit --quiet -m fixture
-    git tag v1
+    git -c user.name=Test -c user.email=test@example.invalid -c tag.gpgSign=false tag -a v1 -m release
     if ($LASTEXITCODE) { throw 'Could not create Git fixture' }
 } finally { Pop-Location }
 Push-Location "$fixture/app"
@@ -49,6 +49,16 @@ try {
     $manifest = [IO.File]::ReadAllText("$PWD/parmanu.mod")
     $json = [IO.File]::ReadAllText("$PWD/parmanu.sum")
     $pin = $json | ConvertFrom-Json
+    if ($pin.commit -cne (git -C "$fixture/library" rev-parse HEAD)) { throw 'Annotated tag was not peeled' }
+    & "$root/target/parmanu.exe" get github.com/example/math@v1 "$fixture/library"
+    if ($LASTEXITCODE) { throw 'Cannot reuse installed dependency' }
+    foreach ($bad in 'math@unknown','wrong@v1') {
+        $failed = Start-Process -FilePath "$root/target/parmanu.exe" -ArgumentList "get github.com/example/$bad ../library" -RedirectStandardError "$fixture/get-error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$failed.ExitCode) { throw "Accepted $bad" }
+    }
+    if ((Get-ChildItem -Force vendor -Filter '.get-*') -or
+        [IO.File]::ReadAllText("$PWD/parmanu.mod") -cne $manifest -or
+        [IO.File]::ReadAllText("$PWD/parmanu.sum") -cne $json) { throw 'Installation left unexpected changes' }
     Assert-LockRejected ($manifest.Replace(' v1',' v2')) $json 'Locked version mismatch'
     Assert-LockRejected $manifest '[]' 'Missing lock entry'
     Assert-LockRejected $manifest ($pin | ConvertTo-Json) 'Expected a JSON array'

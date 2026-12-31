@@ -53,7 +53,6 @@ function Invoke-ParmanuCompiler([string]$CompilerPath, [string]$SourcePath, [str
     }
 }
 
-. "$PSScriptRoot/tools/packages.ps1"
 . "$PSScriptRoot/tools/documentation.ps1"
 if ($Command -eq 'doc') {
     if (!$Source -or $Source -eq '--check') {
@@ -63,7 +62,6 @@ if ($Command -eq 'doc') {
     New-ParmanuDocs (Resolve-Path -LiteralPath $Source).Path $OutputPath ($OutputPath -eq '--check')
     return
 }
-. "$PSScriptRoot/tools/dependencies.ps1"
 $target = Join-Path $PSScriptRoot 'target'
 [void][IO.Directory]::CreateDirectory($target)
 $compiler = "$target/parmanu.exe"
@@ -126,7 +124,9 @@ if ($Command -in @('bootstrap','rebuild','test') -or !(Test-Path $compiler) -or
 }
 if ($Command -eq 'test' -and !$Source) { Test-Native; return }
 if ($Command -eq 'get') {
-    Add-ParmanuDependency $PWD.Path $Source $OutputPath $compiler
+    if ($OutputPath) { & $compiler get $Source $OutputPath }
+    else { & $compiler get $Source }
+    if ($LASTEXITCODE) { throw 'Could not install Git dependency' }
     return
 }
 if ($Command -eq 'init') {

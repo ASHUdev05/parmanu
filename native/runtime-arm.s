@@ -102,6 +102,20 @@ command:
     b command_done
 command_file:
     ldrb w6,[x4]
+    cmp w6,#103
+    b.ne command_init
+    cmp x3,#4
+    b.hi usage
+    adr x5,get_word
+    bl match_word
+    mov x4,#0x750000
+    mov w5,#46
+    strh w5,[x4]
+    mov x26,#21
+    str x26,[x14,#0x4b8]
+    mov x0,#23
+    b command_done
+command_init:
     cmp w6,#105
     b.ne format_command
     cmp x3,#3
@@ -311,6 +325,8 @@ walk_request:
     ldr x3,[x14,#0x4b0]
     str x3,[x14,#0x4c8]
     str xzr,[x14,#0x4b0]
+    cmp x0,#10
+    b.hs get_request
     cmp x0,#5
     b.eq package_input
     mov x9,#0x750000
@@ -426,6 +442,9 @@ walk_name:
     mov x8,#79
     svc #0
     cbnz x0,file_error
+    mov x4,#0x1000000
+    ldr x5,[x2,#48]
+    str x5,[x4,#0x318]
     ldr w4,[x2,#16]
     and w4,w4,#0xf000
     mov x0,#1
@@ -967,6 +986,8 @@ panic_msg: .ascii "runtime error\n"
 open_error: .ascii "cannot open file\n"
 verify_word: .asciz "verify-lock"
 digest_word: .asciz "digest"
+get_word: .asciz "get"
+.include "get-arm.s"
 version_word: .asciz "version"
 build_word: .asciz "build"
 check_word: .asciz "check"

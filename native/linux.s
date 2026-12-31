@@ -136,6 +136,17 @@ command:
     mov eax, 3
     ret
 command_file:
+    cmp byte ptr [rsi], 103
+    jne command_init
+    cmp rcx, 4
+    ja usage
+    lea rdi, [rip+get_word]
+    call word_is
+    mov word ptr [r15+0x750000], 46
+    mov byte ptr [r15+0x6004b8], 21
+    mov eax, 23
+    ret
+command_init:
     cmp byte ptr [rsi], 105
     jne format_command
     cmp rcx, 3
@@ -346,6 +357,8 @@ walk_request:
     mov [r15+0x6004c8], rax
     mov rax, [r15+0x1000200]
     mov qword ptr [r15+0x6004b0], 0
+    cmp eax, 10
+    jae get_request
     cmp eax, 5
     je package_input
     lea r9, [r15+0x750000]
@@ -449,6 +462,8 @@ walk_name:
     je file_error
     jmp walk_next
 walk_regular_entry:
+    mov rax, [rsi+48]
+    mov [r15+0x1000318], rax
     mov eax, 2
     ret
 walk_directory:
