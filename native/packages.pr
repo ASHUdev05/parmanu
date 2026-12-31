@@ -47,7 +47,7 @@ fn package_copy(int dest, int src, int count) {
 
 // Walk just the components of a requested package. Matching directory entries
 // instead of opening an import string keeps traversal inside the module.
-fn scan_package(int pkg, int part) {
+fn scan_package(int pkg, int part, int base) {
 	let slot = module_slot(pkg)
 	let leaf = part >= io.load(slot)
 	int stop = part
@@ -60,8 +60,8 @@ fn scan_package(int pkg, int part) {
 		let start = filename_start(path, n)
 		let name = text.slice(path, start, n)
 		if kind == 1 && !leaf && module_matches(name, slot, part, stop) {
-			scan_package(pkg, stop + 1)
-		} else if kind == 2 && part > io.load(module_slot(0)) + 1 && name == "parmanu.mod" {
+			scan_package(pkg, stop + 1, base)
+		} else if kind == 2 && part > base + 1 && name == "parmanu.mod" {
 			io.fail(0, "import crosses a nested module")
 		} else if kind == 2 && leaf && n - start > 3 && token_at(path, n - 3, ".pr") {
 			directory_request(3)
@@ -100,24 +100,29 @@ fn scan_package(int pkg, int part) {
 }
 
 fn collect_package() {
-	read_module(false)
+	let limit = read_module(true)
 	int header = 3
 	io.store(1048650, 1050000)
 	if io.load(1048646) != 0 {
+		load_lock(limit, false)
+		if limit > 0 { verify_snapshots(limit) }
 		io.store(1048650, 1070000)
 		header = 4
 	}
 	let root_len = io.load(module_slot(0))
-	scan_package(0, root_len)
+	scan_package(0, root_len, root_len)
 	if io.load(1048642) == 0 { io.fail(0, "directory contains no .pr files") }
 	int pkg = 1
 	for pkg < io.load(1048646) {
 		let before = io.load(1048642)
-		scan_package(pkg, root_len + 1)
+		let dep = io.load(module_slot(pkg) + 257)
+		if dep == 0 { scan_package(pkg, root_len + 1, root_len) }
+		else { dependency_tree(dep, pkg, 0) }
 		// Report a missing directory at its import in the mapped input.
 		if before == io.load(1048642) { io.store(module_slot(pkg) + 256, 1) }
 		pkg += 1
 	}
+	clear_words(0, io.load(1048663))
 	let size = io.load(1048652)
 	int head = io.load(1048651)
 

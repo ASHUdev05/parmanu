@@ -6,33 +6,6 @@ function Get-ParmanuDigest([string]$Root, [string]$CompilerPath) {
     $hash[0]
 }
 
-# Consume the bytes checked by the compiler instead of reopening the lock.
-function Get-ParmanuLockedDependencies([string]$Root, [string]$CompilerPath) {
-    $proc = [Diagnostics.Process]::new()
-    $proc.StartInfo.FileName = $CompilerPath
-    $proc.StartInfo.WorkingDirectory = $Root
-    $proc.StartInfo.Arguments = 'verify-lock .'
-    $proc.StartInfo.UseShellExecute = $false
-    $proc.StartInfo.RedirectStandardOutput = $true
-    $proc.StartInfo.RedirectStandardError = $true
-    $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false,$true)
-    try {
-        [void]$proc.Start()
-        $errors = $proc.StandardError.ReadToEndAsync()
-        $json = $proc.StandardOutput.ReadToEnd()
-        $proc.WaitForExit()
-        if ($proc.ExitCode) { throw "Lock verification failed in $Root - $($errors.Result.Trim())" }
-    } finally { $proc.Dispose() }
-    $entries = @($json | ConvertFrom-Json -ErrorAction Stop)
-    foreach ($entry in $entries) {
-        $tree = Join-Path $Root "vendor/$($entry.commit)"
-        if (!(Test-Path -LiteralPath $tree -PathType Container)) { throw "Missing vendor tree for $($entry.module)" }
-        if ((Get-ParmanuDigest $tree $CompilerPath) -cne $entry.digest) { throw "Vendor checksum mismatch for $($entry.module)" }
-        if ((Get-ParmanuManifest $tree) -cne $entry.module) { throw "Vendor module mismatch for $($entry.module)" }
-    }
-    $entries
-}
-
 function Add-ParmanuDependency([string]$Root, [string]$Spec, [string]$LocalRepo, [string]$CompilerPath) {
     [void](Get-ParmanuManifest $Root)
     if ($Spec -cnotmatch '^([A-Za-z0-9_.-]+(?:/[\p{L}\p{N}_-]+)+)@([A-Za-z0-9][A-Za-z0-9._-]*)$') {

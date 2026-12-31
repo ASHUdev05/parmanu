@@ -434,6 +434,9 @@ walk_name:
     mov x0,#2
     cmp w4,#0x8000
     b.eq command_done
+    mov x4,#0x1000000
+    ldr x4,[x4,#0x2a8]
+    cbnz x4,file_error
     ldr x4,[x14,#0x4b8]
     cmp x4,#20
     b.eq file_error

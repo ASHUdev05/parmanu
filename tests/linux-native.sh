@@ -54,6 +54,23 @@ reject_lock 'unknown or duplicate lock field (line 5, column 15)'
 printf '[]' > locks/parmanu.sum
 reject_lock 'Missing lock entry'
 echo 'Offline dependency metadata checks passed'
+mkdir locks/vendor
+net=locks/vendor/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa
+math=locks/vendor/bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
+cp "$root/tests/external/main.pr" locks
+cp -R "$root/tests/external/net" "$net"
+cp -R "$root/tests/external/math" "$math"
+net_hash=$(run ./third digest "$net")
+math_hash=$(run ./third digest "$math")
+sed "s/F\{64\}/$net_hash/;s/1\{64\}/$math_hash/" "$root/tests/locks/parmanu.sum" > locks/parmanu.sum
+run ./third build locks -o external-app
+test "$(run ./external-app)" = '42'
+run ./third test locks -o external-tests
+test "$(run ./external-tests)" = 'external method'
+printf '// changed\n' >> "$math/basic/math.pr"
+if run ./third check locks 2>error; then exit 1; fi
+grep -q 'Vendor checksum mismatch' error
+echo 'Native offline transitive imports and tamper rejection passed'
 mkdir snapshot
 test "$(run ./third digest snapshot)" = E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
 mkdir snapshot/sub

@@ -53,8 +53,8 @@ by its full module path and use its directory name to call a public function or 
 Use `parmanu verify-lock .` to compare `parmanu.mod` with `parmanu.sum` offline.
 It prints the validated JSON entries. Run `parmanu digest DIR` on a
 `vendor/COMMIT` directory to compute its checksum and compare it with the
-corresponding `digest` field. The PowerShell wrapper handles Git installation,
-automates these comparisons and builds projects with external dependencies.
+corresponding `digest` field. Native directory builds verify and resolve locked dependencies offline.
+Use the PowerShell wrapper to install Git dependencies.
 
 ## Reading source from standard input
 

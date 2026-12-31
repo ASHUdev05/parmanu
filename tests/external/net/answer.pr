@@ -1,0 +1,6 @@
+package net
+import math "example.org/数学/basic"
+
+pub class Answer(pub int input) {
+	pub fn value() -> int { math.twice(self.input) }
+}

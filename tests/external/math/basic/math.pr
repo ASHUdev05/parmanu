@@ -1,0 +1,3 @@
+package basic
+
+pub fn twice(int x) -> int { x * 2 }

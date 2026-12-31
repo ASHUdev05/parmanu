@@ -114,6 +114,22 @@ fn main() { assert(lib.answer() == 42) }')
                 throw "Invalid lock diagnostic for $message"
             }
         }
+        [void][IO.Directory]::CreateDirectory("$fixture/locks/vendor")
+        Copy-Item -LiteralPath "$root/tests/external/main.pr" -Destination "$fixture/locks"
+        $net = "$fixture/locks/vendor/$('a' * 40)"
+        $math = "$fixture/locks/vendor/$('b' * 40)"
+        Copy-Item -LiteralPath "$root/tests/external/net" -Destination $net -Recurse
+        Copy-Item -LiteralPath "$root/tests/external/math" -Destination $math -Recurse
+        $netHash = & "$dir/parmanu.exe" digest $net
+        $mathHash = & "$dir/parmanu.exe" digest $math
+        [IO.File]::WriteAllText($lockPath, $json.Replace(('F' * 64), $netHash).Replace(('1' * 64), $mathHash))
+        $answer = & "$dir/parmanu.exe" run locks
+        if ($LASTEXITCODE -or $answer -ne '42') { throw 'External transitive import failed' }
+        [IO.File]::AppendAllText("$math/basic/math.pr", '// changed')
+        $invalid = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'check locks' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+        if (!$invalid.ExitCode -or [IO.File]::ReadAllText("$fixture/error.txt") -notmatch 'Vendor checksum mismatch') {
+            throw 'Accepted modified transitive dependency'
+        }
         $source = "fn main() {`n  let x=1`n}`n"
         [IO.File]::WriteAllText("$fixture/input.pr", $source)
         $stdout = & "$dir/parmanu.exe" fmt input.pr -o '新 copy.pr'

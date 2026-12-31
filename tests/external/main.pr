@@ -1,0 +1,13 @@
+package main
+import "std/io"
+import lib "example.org/net"
+
+fn main() {
+	let result = lib.Answer(21)
+	io.println(result.value())
+}
+
+test "external method" {
+	let result = lib.Answer(21)
+	assert(result.value() == 42)
+}

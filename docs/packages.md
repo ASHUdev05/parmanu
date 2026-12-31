@@ -23,7 +23,7 @@ path, byte offset, line and Unicode scalar column.
 Without a manifest, up to 512 files share 1,047,152 bytes of staging space,
 including the UTF-8 path and three bytes of bookkeeping per file. Build
 and test require `-o` and support `--target`. Test emits a separate executable.
-The wrapper uses this native path for directories without `parmanu.mod`.
+The wrapper uses this native path for all directories.
 After resolving any module imports, `.\parmanu.ps1 run PATH` delegates
 execution to the native compiler. Supply an explicit output path to the
 wrapper if you need it to retain the executable.
@@ -31,8 +31,7 @@ wrapper if you need it to retain the executable.
 ### Local imports
 
 Pass the directory containing `parmanu.mod` to the standalone compiler.
-The PowerShell wrapper also passes local modules directly to the native
-compiler after checking dependency metadata. This preserves file-local
+The PowerShell wrapper passes modules directly to the native compiler. This preserves file-local
 aliases, original diagnostic locations and package visibility checks.
 Try the [shop module](../examples/shop) from the repository root.
 
@@ -129,9 +128,9 @@ initializer must construct that class directly or use a positional base.
 ### Module limits
 
 Declare tests in the root package. Imports cannot traverse links, `..`, `vendor` or nested
-modules. Native builds resolve local imports only. Run
+modules. Native builds also resolve explicitly locked dependencies. Run
 [`verify-lock`](#checking-a-dependency-lock) separately to validate dependency metadata.
-Use the wrapper for Git dependencies.
+Use the wrapper to install Git dependencies.
 
 With a manifest, 512 source files share 1,027,152 bytes of staging space
 including each UTF-8 source path and four bytes of bookkeeping per file.
@@ -153,10 +152,10 @@ After adding a main package, run `parmanu run .`.
 
 Install a dependency explicitly with `.\parmanu.ps1 get github.com/owner/library@v1.0.0`. An optional final argument supplies a local Git repository. Git is used during installation only. Install transitive modules explicitly for now.
 
-The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. Before resolving imports the wrapper checks every requirement offline, including
+The prototype writes one `require MODULE VERSION` line per dependency and records a JSON array of module, version, resolved commit and SHA-256 source digest in `parmanu.sum`. Checked sources live under `vendor/COMMIT`. Before resolving imports the compiler checks every requirement offline, including
 dependencies unused by the current package. Each module must occur exactly once
 in each file with the same version. A full commit requirement must match the
-resolved commit. The wrapper checks the digest and module declaration of each
+resolved commit. The compiler checks the digest and module declaration of each
 vendor snapshot once per build. Tags are not queried again during a build.
 Restore matching files from version control or run an explicit `get` for a
 changed version. Builds never repair the lockfile.
@@ -184,7 +183,7 @@ reading vendor contents. On success it prints the checked JSON array,
 or `[]` if there are no requirements and no lockfile. On failure it
 exits with an error and leaves both files alone.
 
-The wrapper uses this command before checking the vendored files. It
+Native directory builds perform the same checks before reading vendor files. The verifier
 accepts the installer format with up to 1,024 single-line requirements.
 Each JSON object has exactly four literal UTF-8 string fields in any
 order, named `module`, `version`, `commit` and `digest`. Commits use
@@ -194,7 +193,16 @@ comments, restore the installer-generated file or convert it to this
 format. Use one `require MODULE VERSION` per line instead of the planned
 group syntax below.
 
-For external dependencies the wrapper qualifies module symbols using a token pass. Qualified imports inside interpolated strings, complex shadowing and all Unicode identifiers in package names are not fully supported.
+### Offline builds
+
+Run `parmanu check .`, `build`, `run` or `test` at the project root. Local
+imports take precedence. For other paths, the longest locked module prefix
+at a directory boundary selects the snapshot. The compiler checks the
+snapshot's declared module and checksum before importing its root or
+subpackages. Keep every dependency, including transitive imports, pinned
+in the root manifest. There is no implicit version selection or network
+access. File-local aliases, visibility and cycle checks apply across modules.
+The lock metadata and largest checksum listing share a 1 MiB workspace.
 
 ## Target design
 

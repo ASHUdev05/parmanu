@@ -74,8 +74,8 @@ create [parmanu.mod](docs/packages.md#modules-and-dependencies). Run
 [`parmanu verify-lock .`](docs/packages.md#checking-a-dependency-lock) to check
 dependency metadata offline and print the validated JSON. Use
 [`parmanu digest DIR`](docs/packages.md#vendor-checksums) to compute the checksum
-of a vendored dependency directory. External Git
-dependencies and documentation generation still use the PowerShell wrapper.
+of a vendored dependency directory. Native builds verify and resolve locked
+packages offline. Git installation and documentation generation still use the PowerShell wrapper.
 
 ```powershell
 .\parmanu.ps1 run examples\संगणना.pr

@@ -1228,6 +1228,8 @@ walk_entry:
     mov byte ptr [r9+640], 0
     test dword ptr [r9+16], 0x400
     jz walk_regular_entry
+    cmp qword ptr [r15+0x10002a8], 0
+    jne file_error
     cmp byte ptr [r15+0x6004b8], 20
     je file_error
     jmp walk_next

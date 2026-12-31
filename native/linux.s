@@ -443,6 +443,8 @@ walk_name:
     je walk_directory
     cmp eax, 0x8000
     je walk_regular_entry
+    cmp qword ptr [r15+0x10002a8], 0
+    jne file_error
     cmp byte ptr [r15+0x6004b8], 20
     je file_error
     jmp walk_next

@@ -14,8 +14,7 @@ fn module_matches(string name, int slot, int start, int stop) -> bool {
 	text.byte(name, stop - start) < 0
 }
 
-fn module_child(string path) -> bool {
-	let root = module_slot(0)
+fn module_child(string path, int root) -> bool {
 	let n = io.load(root)
 	int i = 0
 	for i < n {
@@ -49,12 +48,17 @@ fn import_path_length(string path, int p) -> int {
 fn register_package(string path, int p) -> int {
 	let n = import_path_length(path, p)
 	let id = io.load(1048646)
-	if id > 0 && !module_child(path) {
+	int dependency = 0
+	if id > 0 && !module_child(path, module_slot(0)) {
+		dependency = dependency_root(path)
+	}
+	if id > 0 && dependency == 0 && !module_child(path, module_slot(0)) {
 		io.fail(p, "expected a local subpackage of this module")
 	}
 	if id >= 64 { io.fail(p, "module exceeds 64 packages") }
 	let slot = module_slot(id)
 	io.store(slot, n)
+	io.store(slot + 257, dependency)
 	ascii(slot + 1, path)
 	io.store(1048646, id + 1)
 	id

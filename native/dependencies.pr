@@ -1,0 +1,74 @@
+// Dependency records live in the output arena until staging completes.
+// A package stores the address of the length-prefixed module path. Zero
+// identifies the local project, which takes precedence over dependencies.
+fn dependency_root(string path) -> int {
+	int best = 0
+	int slot = 0
+	for slot < io.load(1048662) {
+		let name = slot + 1
+		if best == 0 || io.load(name) > io.load(best) {
+			if module_child(path, name) || module_matches(path, name, 0, io.load(name)) { best = name }
+		}
+		slot = requirement_next(slot)
+	}
+	best
+}
+
+fn clear_words(int start, int stop) {
+	int i = start
+	for i < stop {
+		io.store(i, 0)
+		i += 1
+	}
+}
+
+fn verify_snapshot(int dep) {
+	// During this walk the runtime rejects links and non-regular files.
+	io.store(1048661, dep)
+	snapshot_digest(1170400)
+	io.store(1048661, 0)
+	let expected = io.load(dep - 1) + 40
+	int j = 0
+	for j < 64 {
+		if io.load(expected + j) != io.load(1170400 + j) { io.fail(0, "Vendor checksum mismatch") }
+		j += 1
+	}
+	if io.load(1170303) == 0 { io.fail(0, "missing vendor manifest") }
+}
+
+// Descend through vendor and the exact locked commit. Never open a path
+// constructed from an import. The iterator only returns real directories.
+fn dependency_tree(int dep, int pkg, int depth) {
+	let pin = io.load(dep - 1)
+	bool found = false
+	directory_request(1)
+	int kind = directory_request(2)
+	for kind != 0 {
+		if kind == 1 {
+			let path = io.read()
+			let n = byte_length(path)
+			let name = text.slice(path, filename_start(path, n), n)
+			if depth == 0 && name == "vendor" {
+				dependency_tree(dep, pkg, 1)
+				found = true
+			} else if depth == 1 && module_matches(name, pin - 1, 0, 40) {
+				if pkg == 0 { verify_snapshot(dep) }
+				else { scan_package(pkg, io.load(dep) + 1, io.load(dep)) }
+				found = true
+			}
+		}
+		kind = directory_request(2)
+	}
+	if !found { io.fail(0, "Missing vendor tree") }
+}
+
+fn verify_snapshots(int limit) {
+	sha_prepare()
+	int slot = 0
+	for slot < limit {
+		dependency_tree(slot + 1, 0, 0)
+		slot = requirement_next(slot)
+	}
+	// Reclaim the hash workspace before using it for package source.
+	clear_words(1100000, io.load(1048664))
+}

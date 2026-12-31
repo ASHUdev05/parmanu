@@ -1,6 +1,6 @@
 // The directory reader reuses its input buffer for each file. Keep the
 // requirements in the unused output arena until the lock has been checked.
-// Each record holds a match flag followed by two length-prefixed strings.
+// Each record holds a pin pointer followed by two length-prefixed strings.
 fn requirement_next(int slot) -> int {
 	let version = slot + 2 + io.load(slot + 1)
 	version + 1 + io.load(version)
@@ -147,11 +147,16 @@ fn lock_entry(string s, int start, int limit) -> int {
 	if !lock_hex(hash, 40, 97) { io.fail(commit, "Invalid commit") }
 	if !revision_matches(revision, hash) { io.fail(commit, "Locked commit mismatch") }
 	if !lock_hex(text.slice(s, digest + 1, lock_string_end(s, digest)), 64, 65) { io.fail(digest, "Invalid digest") }
-	io.store(slot, 1)
+	let pin = io.load(1048660)
+	if pin + 104 > 1048576 { io.fail(start, "lock metadata exceeds capacity") }
+	io.store(slot, pin)
+	ascii(pin, hash)
+	ascii(pin + 40, text.slice(s, digest + 1, lock_string_end(s, digest)))
+	io.store(1048660, pin + 104)
 	next
 }
 
-fn check_lock(string s, int limit) {
+fn check_lock(string s, int limit, bool report) {
 	let start = lock_space(s, validate_source(s))
 	if text.byte(s, start) != 91 { io.fail(start, "Expected a JSON array") }
 	int i = lock_space(s, start + 1)
@@ -166,12 +171,18 @@ fn check_lock(string s, int limit) {
 		if io.load(slot) == 0 { io.fail(i, "Missing lock entry") }
 		slot = requirement_next(slot)
 	}
-	io.println(text.slice(s, start, i + 1))
+	if report { io.println(text.slice(s, start, i + 1)) }
 }
 
 fn verify_lock() {
 	let limit = read_module(true)
 	if io.load(1048646) == 0 { io.fail(0, "missing parmanu.mod") }
+	load_lock(limit, true)
+}
+
+fn load_lock(int limit, bool report) {
+	io.store(1048660, limit)
+	io.store(1048662, limit)
 	directory_request(1)
 	int kind = directory_request(2)
 	bool found = false
@@ -181,7 +192,7 @@ fn verify_lock() {
 		if text.slice(path, filename_start(path, n), n) == "parmanu.sum" {
 			if kind != 2 { io.fail(0, "expected a lock file") }
 			directory_request(3)
-			check_lock(io.read(), limit)
+			check_lock(io.read(), limit, report)
 			directory_request(4)
 			found = true
 		}
@@ -189,6 +200,6 @@ fn verify_lock() {
 	}
 	if !found {
 		if limit > 0 { io.fail(0, "Missing lock entry") }
-		io.println("[]")
+		if report { io.println("[]") }
 	}
 }

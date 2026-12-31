@@ -111,7 +111,7 @@ fn sha_digest(string s, int size, bool listing, int dest) {
 		for j < 4 {
 			value = value * 256
 			if i < size {
-				if listing { value += io.load(i) }
+				if listing { value += io.load(io.load(1048660) + i) }
 				else { value += text.byte(s, i) }
 			} else if i == size { value += 128 }
 			i += 1

@@ -46,6 +46,14 @@ fn vendor_file(string path, int prefix, int size) {
 	directory_request(3)
 	let contents = io.read()
 	sha_digest(contents, byte_length(contents), false, slot + 2)
+	if io.load(1048661) != 0 && length == 11 && token_at(path, prefix, "parmanu.mod") {
+		let p = expect(contents, skip(contents, validate_source(contents)), "module")
+		let dep = io.load(1048661)
+		if !module_matches(text.slice(contents, p, manifest_word(contents, p)), dep, 0, io.load(dep)) {
+			io.fail(p, "Vendor module mismatch")
+		}
+		io.store(1170303, 1)
+	}
 	directory_request(4)
 }
 
@@ -69,17 +77,27 @@ fn vendor_walk(int root) {
 
 fn vendor_digest() {
 	sha_prepare()
+	snapshot_digest(0)
+	io.store(64, 10)
+	io.flush(65)
+}
+
+fn snapshot_digest(int dest) {
 	io.store(1170300, 1200000)
+	io.store(1170301, 0)
+	io.store(1170302, 0)
+	io.store(1170303, 0)
 	vendor_walk(0)
 	int slot = io.load(1170302)
 	int size = 0
 	for slot != 0 {
 		let count = 66 + io.load(slot + 1)
-		package_copy(size, slot + 2, count)
+		if io.load(1048660) + size + count > 1048576 { io.fail(0, "vendor listing exceeds capacity") }
+		package_copy(io.load(1048660) + size, slot + 2, count)
 		size += count
 		slot = io.load(slot)
 	}
-	sha_digest("", size, true, 0)
-	io.store(64, 10)
-	io.flush(65)
+	sha_digest("", size, true, dest)
+	if io.load(1048660) + size > io.load(1048663) { io.store(1048663, io.load(1048660) + size) }
+	if io.load(1170300) > io.load(1048664) { io.store(1048664, io.load(1170300)) }
 }

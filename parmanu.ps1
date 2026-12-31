@@ -162,9 +162,6 @@ if ($Command -in @('bootstrap','rebuild')) {
 }
 if (!$Source) { throw 'Provide a .pr source file' }
 $file = (Resolve-Path -LiteralPath $Source).Path
-if ((Test-Path -LiteralPath $file -PathType Container) -and (Test-Path -LiteralPath (Join-Path $file 'parmanu.mod'))) {
-    $file = Resolve-ParmanuModuleSource $file "$target/module.pr" $compiler
-}
 if ($Command -eq 'test') {
     & $compiler test $file -o "$target/unit-tests.exe"
     if ($LASTEXITCODE) { throw 'Could not compile tests' }

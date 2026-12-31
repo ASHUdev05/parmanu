@@ -1,15 +1,16 @@
 $ErrorActionPreference = 'Stop'
 $root = (Resolve-Path "$PSScriptRoot/..").Path
 $driver = "$root/parmanu.ps1"
+function Assert-CheckRejected([string]$Diagnostic) {
+    $result = Start-Process -FilePath "$root/target/parmanu.exe" -ArgumentList 'check .' -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+    $message = [IO.File]::ReadAllText("$fixture/error.txt")
+    if (!$result.ExitCode -or !$message.Contains($Diagnostic)) { throw "Expected $Diagnostic, received $message" }
+}
+
 function Assert-LockRejected([string]$Manifest, [string]$Json, [string]$Diagnostic) {
     [IO.File]::WriteAllText("$PWD/parmanu.mod", $Manifest)
     [IO.File]::WriteAllText("$PWD/parmanu.sum", $Json)
-    try {
-        & $driver check .
-        throw 'Inconsistent dependency metadata was accepted'
-    } catch {
-        if (!$_.Exception.Message.Contains($Diagnostic)) { throw }
-    }
+    Assert-CheckRejected $Diagnostic
     if ([IO.File]::ReadAllText("$PWD/parmanu.mod") -cne $Manifest -or
         [IO.File]::ReadAllText("$PWD/parmanu.sum") -cne $Json) {
         throw 'Check rewrote dependency metadata'
@@ -67,7 +68,6 @@ try {
     Write-Host 'Passed offline lock validation and read-only rejection checks'
     $locked = Get-ChildItem vendor -Recurse -Filter lib.pr | Select-Object -First 1
     [IO.File]::AppendAllText($locked.FullName, '// changed')
-    try { & $driver check .; throw 'Tampering was accepted' }
-    catch { if ($_.Exception.Message -notmatch 'checksum mismatch') { throw } }
+    Assert-CheckRejected 'checksum mismatch'
     Write-Host 'Passed local Git install, offline import and checksum rejection'
 } finally { Pop-Location }
