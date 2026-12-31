@@ -159,6 +159,13 @@ check_command:
     cmp x3,#3
     b.ne command_build
     ldrb w6,[x4]
+    cmp w6,#100
+    b.ne verify_command
+    adr x5,digest_word
+    bl match_word
+    mov x26,#20
+    b open_input
+verify_command:
     cmp w6,#118
     b.ne run_command
     adr x5,verify_word
@@ -426,8 +433,11 @@ walk_name:
     b.eq command_done
     mov x0,#2
     cmp w4,#0x8000
-    b.ne walk_next
-    done
+    b.eq command_done
+    ldr x4,[x14,#0x4b8]
+    cmp x4,#20
+    b.eq file_error
+    b walk_next
 walk_leave:
     ldr x3,[x11,#8]
     sub x3,x3,#1
@@ -953,6 +963,7 @@ close_label: .ascii ")"
 panic_msg: .ascii "runtime error\n"
 open_error: .ascii "cannot open file\n"
 verify_word: .asciz "verify-lock"
+digest_word: .asciz "digest"
 version_word: .asciz "version"
 build_word: .asciz "build"
 check_word: .asciz "check"

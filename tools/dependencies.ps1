@@ -1,18 +1,9 @@
-function Get-ParmanuDigest([string]$Root) {
-    $listing = [Text.StringBuilder]::new()
-    $names = [Collections.Generic.List[string]]::new()
-    foreach ($file in Get-ChildItem -LiteralPath $Root -Recurse -Force) {
-        if ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Linked dependency entry $file" }
-        if (!$file.PSIsContainer) { $names.Add($file.FullName.Substring($Root.Length+1).Replace('\','/')) }
+function Get-ParmanuDigest([string]$Root, [string]$CompilerPath) {
+    $hash = @(& $CompilerPath digest $Root)
+    if ($LASTEXITCODE -or $hash.Count -ne 1 -or $hash[0] -cnotmatch '^[A-F0-9]{64}\z') {
+        throw "Could not compute vendor checksum for $Root"
     }
-    $names.Sort([StringComparer]::Ordinal)
-    foreach ($name in $names) {
-        $hash = (Get-FileHash -LiteralPath (Join-Path $Root $name) -Algorithm SHA256).Hash
-        [void]$listing.Append($hash).Append(' ').Append($name).Append([char]10)
-    }
-    $sha = [Security.Cryptography.SHA256]::Create()
-    try { [BitConverter]::ToString($sha.ComputeHash([Text.Encoding]::UTF8.GetBytes($listing.ToString()))).Replace('-','') }
-    finally { $sha.Dispose() }
+    $hash[0]
 }
 
 # Consume the bytes checked by the compiler instead of reopening the lock.
@@ -36,13 +27,13 @@ function Get-ParmanuLockedDependencies([string]$Root, [string]$CompilerPath) {
     foreach ($entry in $entries) {
         $tree = Join-Path $Root "vendor/$($entry.commit)"
         if (!(Test-Path -LiteralPath $tree -PathType Container)) { throw "Missing vendor tree for $($entry.module)" }
-        if ((Get-ParmanuDigest $tree) -cne $entry.digest) { throw "Vendor checksum mismatch for $($entry.module)" }
+        if ((Get-ParmanuDigest $tree $CompilerPath) -cne $entry.digest) { throw "Vendor checksum mismatch for $($entry.module)" }
         if ((Get-ParmanuManifest $tree) -cne $entry.module) { throw "Vendor module mismatch for $($entry.module)" }
     }
     $entries
 }
 
-function Add-ParmanuDependency([string]$Root, [string]$Spec, [string]$LocalRepo) {
+function Add-ParmanuDependency([string]$Root, [string]$Spec, [string]$LocalRepo, [string]$CompilerPath) {
     [void](Get-ParmanuManifest $Root)
     if ($Spec -cnotmatch '^([A-Za-z0-9_.-]+(?:/[\p{L}\p{N}_-]+)+)@([A-Za-z0-9][A-Za-z0-9._-]*)$') {
         throw 'Use a Git module path followed by @tag or @commit'
@@ -73,10 +64,10 @@ function Add-ParmanuDependency([string]$Root, [string]$Spec, [string]$LocalRepo)
             }
         } finally { $zip.Dispose() }
         if ((Get-ParmanuManifest $snapshot) -cne $moduleName) { throw 'Repository module name mismatch' }
-        $digest = Get-ParmanuDigest $snapshot
+        $digest = Get-ParmanuDigest $snapshot $CompilerPath
         $dest = Join-Path $vendor $commit
         if (Test-Path -LiteralPath $dest) {
-            if ((Get-ParmanuDigest $dest) -cne $digest) { throw 'Existing vendor tree differs' }
+            if ((Get-ParmanuDigest $dest $CompilerPath) -cne $digest) { throw 'Existing vendor tree differs' }
         } else { [IO.Directory]::Move($snapshot,$dest) }
         $lockPath = Join-Path $Root 'parmanu.sum'
         $locks = @()

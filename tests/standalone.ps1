@@ -80,6 +80,21 @@ fn main() { assert(lib.answer() == 42) }')
             $empty = & "$dir/parmanu.exe" verify-lock .
             if ($LASTEXITCODE -or $empty -cne '[]') { throw 'Empty dependency set failed' }
         } finally { Pop-Location }
+        $snapshot = [IO.Directory]::CreateDirectory("$fixture/snapshot").FullName
+        $hash = & "$dir/parmanu.exe" digest $snapshot
+        if ($LASTEXITCODE -or $hash -cne 'E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855') {
+            throw 'Unexpected empty snapshot digest'
+        }
+        [void][IO.Directory]::CreateDirectory("$snapshot/sub")
+        foreach ($n in 0,55,56,63,64,65,119,120,128) {
+            [IO.File]::WriteAllBytes("$snapshot/sub/$n", [byte[]]::new($n))
+        }
+        foreach ($name in '𐐀','豈','.hidden') { [IO.File]::WriteAllText("$snapshot/$name", 'abc') }
+        [IO.File]::WriteAllBytes("$snapshot/bin", [byte[]](0,255,128,13,10))
+        $hash = & "$dir/parmanu.exe" digest $snapshot
+        if ($LASTEXITCODE -or $hash -cne 'E3E1A589973BAA16ACD42413DDF78496C1FCEE0513C49FE9CB89F2A0AE4A83B4') {
+            throw 'Vendor digest differs from the original Windows lock format'
+        }
         Copy-Item -LiteralPath "$root/tests/locks" -Destination "$fixture/locks" -Recurse
         $lockPath = "$fixture/locks/parmanu.sum"
         $json = [IO.File]::ReadAllText($lockPath)

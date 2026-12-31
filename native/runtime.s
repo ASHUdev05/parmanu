@@ -962,6 +962,13 @@ format_check:
 check_command:
     cmp ecx, 3
     jne command_build
+    cmp word ptr [rdx], 100
+    jne verify_command
+    lea r8, [rip+digest_word]
+    call word_is
+    mov byte ptr [r15+0x600490], 20
+    jmp open_input
+verify_command:
     cmp word ptr [rdx], 118
     jne run_command
     lea r8, [rip+verify_word]
@@ -1220,7 +1227,11 @@ walk_leave:
 walk_entry:
     mov byte ptr [r9+640], 0
     test dword ptr [r9+16], 0x400
-    jnz walk_next
+    jz walk_regular_entry
+    cmp byte ptr [r15+0x6004b8], 20
+    je file_error
+    jmp walk_next
+walk_regular_entry:
     lea r8, [r15+0x750000]
     mov rcx, [r9+8]
     lea rdx, [r9+60]
@@ -1547,6 +1558,7 @@ write_flag: .asciz "-w"
 build_word: .asciz "build"
 test_word: .asciz "test"
 verify_word: .asciz "verify-lock"
+digest_word: .asciz "digest"
 version_word: .asciz "version"
 output_word: .asciz "-o"
 target_word: .asciz "--target"

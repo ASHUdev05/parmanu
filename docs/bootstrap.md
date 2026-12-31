@@ -29,6 +29,9 @@ records file ownership and visibility without rewriting source tokens.
 The wrapper uses this resolver for modules without external requirements.
 The wrapper calls [the native lock verifier](../native/locks.pr) with
 `verify-lock DIR` and consumes its validated JSON before checking vendor files.
+For each locked snapshot the wrapper runs the native [directory digest](../native/vendor.pr)
+and compares the result with the locked checksum. Its [SHA-256 implementation](../native/sha256.pr)
+uses the compiler's bootstrap arithmetic and scratch storage.
 Only modules with locked Git dependencies still use the wrapper's token pass.
 See [directory package limits](packages.md).
 The compiler's own fragments still need the ordered bootstrap concatenation

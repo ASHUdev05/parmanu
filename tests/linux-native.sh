@@ -54,6 +54,20 @@ reject_lock 'unknown or duplicate lock field (line 5, column 15)'
 printf '[]' > locks/parmanu.sum
 reject_lock 'Missing lock entry'
 echo 'Offline dependency metadata checks passed'
+mkdir snapshot
+test "$(run ./third digest snapshot)" = E3B0C44298FC1C149AFBF4C8996FB92427AE41E4649B934CA495991B7852B855
+mkdir snapshot/sub
+for n in 0 55 56 63 64 65 119 120 128; do
+    head -c "$n" /dev/zero > "snapshot/sub/$n"
+done
+# Supplementary characters sort before U+F900 in UTF-16 ordinal order.
+for name in 𐐀 豈 .hidden; do printf abc > "snapshot/$name"; done
+printf '\000\377\200\015\012' > snapshot/bin
+test "$(run ./third digest snapshot)" = E3E1A589973BAA16ACD42413DDF78496C1FCEE0513C49FE9CB89F2A0AE4A83B4
+ln -s sub snapshot/link
+if run ./third digest snapshot > verified 2>error; then exit 1; fi
+test ! -s verified
+echo 'Vendor digest, binary input, ordinal paths and link rejection passed'
 printf 'fn main() {\n  let x=1\n}\n' > 'needs formatting.pr'
 printf 'fn main() {\n\tlet x = 1\n}\n' > expected
 if run ./third fmt 'needs formatting.pr' --check > output 2>error; then exit 1; fi

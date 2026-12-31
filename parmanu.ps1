@@ -64,7 +64,6 @@ if ($Command -eq 'doc') {
     return
 }
 . "$PSScriptRoot/tools/dependencies.ps1"
-if ($Command -eq 'get') { Add-ParmanuDependency $PWD.Path $Source $OutputPath; return }
 $target = Join-Path $PSScriptRoot 'target'
 [void][IO.Directory]::CreateDirectory($target)
 $compiler = "$target/parmanu.exe"
@@ -126,6 +125,10 @@ if ($Command -in @('bootstrap','rebuild','test') -or !(Test-Path $compiler) -or
     Build-Compiler
 }
 if ($Command -eq 'test' -and !$Source) { Test-Native; return }
+if ($Command -eq 'get') {
+    Add-ParmanuDependency $PWD.Path $Source $OutputPath $compiler
+    return
+}
 if ($Command -eq 'init') {
     if (!$Source -or $OutputPath) { throw 'Expected init MODULE' }
     & $compiler init $Source

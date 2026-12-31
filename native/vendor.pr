@@ -1,0 +1,85 @@
+// Existing locks use UTF-16 ordinal order. In valid UTF-8, supplementary
+// scalars sort after the BMP. Move them before U+E000 to match surrogates.
+fn vendor_order(int c) -> int {
+	if c == 238 || c == 239 { return c + 16 }
+	c
+}
+
+fn vendor_before(int a, int b) -> bool {
+	int i = 0
+	for i < io.load(a + 1) && i < io.load(b + 1) {
+		let x = io.load(a + 67 + i)
+		let y = io.load(b + 67 + i)
+		if x != y { return vendor_order(x) < vendor_order(y) }
+		i += 1
+	}
+	io.load(a + 1) < io.load(b + 1)
+}
+
+// The index holds the next record, path length, then one listing line.
+// Copy the path before opening the file reuses the directory buffer.
+fn vendor_file(string path, int prefix, int size) {
+	let slot = io.load(1170300)
+	let length = size - prefix
+	if length < 1 || slot + 68 + length > 2097152 || io.load(1170301) >= 4096 {
+		io.fail(0, "vendor index exceeds limit")
+	}
+	io.store(1170300, slot + 68 + length)
+	io.store(1170301, io.load(1170301) + 1)
+	io.store(slot + 1, length)
+	io.store(slot + 66, 32)
+	int i = 0
+	for i < length {
+		let c = text.byte(path, prefix + i)
+		if c == 10 || c == 13 { io.fail(0, "line break in vendor path") }
+		if path_separator(c) { io.store(slot + 67 + i, 47) }
+		else { io.store(slot + 67 + i, c) }
+		i += 1
+	}
+	io.store(slot + 67 + length, 10)
+	int link_slot = 1170302
+	for io.load(link_slot) != 0 && vendor_before(io.load(link_slot), slot) {
+		link_slot = io.load(link_slot)
+	}
+	io.store(slot, io.load(link_slot))
+	io.store(link_slot, slot)
+	directory_request(3)
+	let contents = io.read()
+	sha_digest(contents, byte_length(contents), false, slot + 2)
+	directory_request(4)
+}
+
+fn vendor_walk(int root) {
+	directory_request(1)
+	int kind = directory_request(2)
+	for kind != 0 {
+		let path = io.read()
+		validate_source(path)
+		let size = byte_length(path)
+		let start = filename_start(path, size)
+		let name = text.slice(path, start, size)
+		int prefix = root
+		if root == 0 { prefix = start }
+		if kind == 1 {
+			if name != "." && name != ".." { vendor_walk(prefix) }
+		} else { vendor_file(path, prefix, size) }
+		kind = directory_request(2)
+	}
+}
+
+fn vendor_digest() {
+	sha_prepare()
+	io.store(1170300, 1200000)
+	vendor_walk(0)
+	int slot = io.load(1170302)
+	int size = 0
+	for slot != 0 {
+		let count = 66 + io.load(slot + 1)
+		package_copy(size, slot + 2, count)
+		size += count
+		slot = io.load(slot)
+	}
+	sha_digest("", size, true, 0)
+	io.store(64, 10)
+	io.flush(65)
+}

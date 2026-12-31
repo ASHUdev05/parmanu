@@ -72,7 +72,9 @@ Run `parmanu run examples/meters` to try [cross-package inheritance](docs/packag
 Run `parmanu init github.com/owner/project` in a new project directory to
 create [parmanu.mod](docs/packages.md#modules-and-dependencies). Run
 [`parmanu verify-lock .`](docs/packages.md#checking-a-dependency-lock) to check
-dependency metadata offline and print the validated JSON. External Git
+dependency metadata offline and print the validated JSON. Use
+[`parmanu digest DIR`](docs/packages.md#vendor-checksums) to compute the checksum
+of a vendored dependency directory. External Git
 dependencies and documentation generation still use the PowerShell wrapper.
 
 ```powershell

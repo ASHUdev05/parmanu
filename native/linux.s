@@ -194,6 +194,13 @@ check_command:
     mov r8d, 2
     cmp rcx, 3
     jne command_build
+    cmp byte ptr [rsi], 100
+    jne verify_command
+    lea rdi, [rip+digest_word]
+    call word_is
+    mov r8d, 20
+    jmp open_input
+verify_command:
     cmp byte ptr [rsi], 118
     jne run_command
     lea rdi, [rip+verify_word]
@@ -435,7 +442,11 @@ walk_name:
     cmp eax, 0x4000
     je walk_directory
     cmp eax, 0x8000
-    jne walk_next
+    je walk_regular_entry
+    cmp byte ptr [r15+0x6004b8], 20
+    je file_error
+    jmp walk_next
+walk_regular_entry:
     mov eax, 2
     ret
 walk_directory:

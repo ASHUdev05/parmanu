@@ -1,0 +1,135 @@
+// SHA-256 for the vendor snapshot format (FIPS 180-4, sections 4 and 6).
+// All words are nonnegative 32-bit values in the compiler's 64-bit int.
+// Scratch belongs exclusively to the digest command. The XOR table starts
+// at 1100000, followed by round constants, the schedule and the hash state.
+fn sha_words(int at, string data) {
+	int i = 0
+	for text.byte(data, i) >= 0 {
+		int value = 0
+		int j = 0
+		for j < 8 {
+			value = value * 16 + nibble(text.byte(data, i + j))
+			j += 1
+		}
+		io.store(at + i / 8, value)
+		i += 8
+	}
+}
+
+fn sha_prepare() {
+	// The bootstrap subset has no bitwise operators. Build byte XORs from
+	// smaller pairs, using addition modulo two for the low bit.
+	int x = 0
+	for x < 256 {
+		int y = 0
+		for y < 256 {
+			let high = io.load(1100000 + x / 2 * 256 + y / 2)
+			io.store(1100000 + x * 256 + y, high * 2 + (x + y) % 2)
+			y += 1
+		}
+		x += 1
+	}
+	sha_words(1170000, "428A2F9871374491B5C0FBCFE9B5DBA53956C25B59F111F1923F82A4AB1C5ED5")
+	sha_words(1170008, "D807AA9812835B01243185BE550C7DC372BE5D7480DEB1FE9BDC06A7C19BF174")
+	sha_words(1170016, "E49B69C1EFBE47860FC19DC6240CA1CC2DE92C6F4A7484AA5CB0A9DC76F988DA")
+	sha_words(1170024, "983E5152A831C66DB00327C8BF597FC7C6E00BF3D5A7914706CA635114292967")
+	sha_words(1170032, "27B70A852E1B21384D2C6DFC53380D13650A7354766A0ABB81C2C92E92722C85")
+	sha_words(1170040, "A2BFE8A1A81A664BC24B8B70C76C51A3D192E819D6990624F40E3585106AA070")
+	sha_words(1170048, "19A4C1161E376C082748774C34B0BCB5391C0CB34ED8AA4A5B9CCA4F682E6FF3")
+	sha_words(1170056, "748F82EE78A5636F84C878148CC7020890BEFFFAA4506CEBBEF9A3F7C67178F2")
+}
+
+fn sha_xor(int x, int y) -> int {
+	let a = io.load(1100000 + x % 256 * 256 + y % 256)
+	let b = io.load(1100000 + x / 256 % 256 * 256 + y / 256 % 256)
+	let c = io.load(1100000 + x / 65536 % 256 * 256 + y / 65536 % 256)
+	let d = io.load(1100000 + x / 16777216 * 256 + y / 16777216)
+	a + b * 256 + c * 65536 + d * 16777216
+}
+
+fn sha_rotate(int x, int power) -> int {
+	x / power + (x % power) * (4294967296 / power)
+}
+
+fn sha_compress() {
+	int i = 16
+	for i < 64 {
+		let x = io.load(1170100 + i - 15)
+		let y = io.load(1170100 + i - 2)
+		let s0 = sha_xor(sha_xor(sha_rotate(x, 128), sha_rotate(x, 262144)), x / 8)
+		let s1 = sha_xor(sha_xor(sha_rotate(y, 131072), sha_rotate(y, 524288)), y / 1024)
+		io.store(1170100 + i, (io.load(1170100 + i - 16) + s0 + io.load(1170100 + i - 7) + s1) % 4294967296)
+		i += 1
+	}
+	int a = io.load(1170200)
+	int b = io.load(1170201)
+	int c = io.load(1170202)
+	int d = io.load(1170203)
+	int e = io.load(1170204)
+	int f = io.load(1170205)
+	int g = io.load(1170206)
+	int h = io.load(1170207)
+	i = 0
+	for i < 64 {
+		let upper = sha_xor(sha_xor(sha_rotate(e, 64), sha_rotate(e, 2048)), sha_rotate(e, 33554432))
+		let lower = sha_xor(sha_xor(sha_rotate(a, 4), sha_rotate(a, 8192)), sha_rotate(a, 4194304))
+		// x + y = (x XOR y) + 2 * (x AND y). The majority bits
+		// are the carries from adding three independent bits.
+		let diff = sha_xor(f, g)
+		let choose = sha_xor(g, (e + diff - sha_xor(e, diff)) / 2)
+		let majority = (a + b + c - sha_xor(a, sha_xor(b, c))) / 2
+		let first = h + upper + choose + io.load(1170000 + i) + io.load(1170100 + i)
+		h = g
+		g = f
+		f = e
+		e = (d + first) % 4294967296
+		d = c
+		c = b
+		b = a
+		a = (first + lower + majority) % 4294967296
+		i += 1
+	}
+	io.store(1170200, (io.load(1170200) + a) % 4294967296)
+	io.store(1170201, (io.load(1170201) + b) % 4294967296)
+	io.store(1170202, (io.load(1170202) + c) % 4294967296)
+	io.store(1170203, (io.load(1170203) + d) % 4294967296)
+	io.store(1170204, (io.load(1170204) + e) % 4294967296)
+	io.store(1170205, (io.load(1170205) + f) % 4294967296)
+	io.store(1170206, (io.load(1170206) + g) % 4294967296)
+	io.store(1170207, (io.load(1170207) + h) % 4294967296)
+}
+
+// Hash a raw file or the canonical listing held in the output arena.
+// Both inputs are below 1 MiB, so the high length word is always zero.
+fn sha_digest(string s, int size, bool listing, int dest) {
+	sha_words(1170200, "6A09E667BB67AE853C6EF372A54FF53A510E527F9B05688C1F83D9AB5BE0CD19")
+	let padded = (size + 72) / 64 * 64
+	int i = 0
+	for i < padded {
+		int value = 0
+		int j = 0
+		for j < 4 {
+			value = value * 256
+			if i < size {
+				if listing { value += io.load(i) }
+				else { value += text.byte(s, i) }
+			} else if i == size { value += 128 }
+			i += 1
+			j += 1
+		}
+		if i == padded { value = size * 8 }
+		io.store(1170100 + (i - 4) % 64 / 4, value)
+		if i % 64 == 0 { sha_compress() }
+	}
+	i = 0
+	for i < 8 {
+		int word = io.load(1170200 + i)
+		int j = 8
+		for j > 0 {
+			j -= 1
+			io.store(dest + i * 8 + j, text.byte("0123456789ABCDEF", word % 16))
+			word = word / 16
+		}
+		i += 1
+	}
+}

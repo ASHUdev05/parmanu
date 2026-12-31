@@ -51,8 +51,10 @@ imports. When the input directory contains `parmanu.mod`, the standalone
 compiler also resolves local packages of functions, enums, classes, structs and interfaces. Import a package
 by its full module path and use its directory name to call a public function or construct a public type or enum variant.
 Use `parmanu verify-lock .` to compare `parmanu.mod` with `parmanu.sum` offline.
-It prints the validated JSON entries. Use the PowerShell wrapper for Git
-installation, vendor checksum verification and builds with external dependencies.
+It prints the validated JSON entries. Run `parmanu digest DIR` on a
+`vendor/COMMIT` directory to compute its checksum and compare it with the
+corresponding `digest` field. The PowerShell wrapper handles Git installation,
+automates these comparisons and builds projects with external dependencies.
 
 ## Reading source from standard input
 

@@ -161,6 +161,21 @@ vendor snapshot once per build. Tags are not queried again during a build.
 Restore matching files from version control or run an explicit `get` for a
 changed version. Builds never repair the lockfile.
 
+### Vendor checksums
+
+`parmanu digest DIR` computes the existing vendor checksum offline. The
+compiler hashes each regular file with SHA-256 and sorts slash-separated
+relative paths in UTF-16 ordinal order for compatibility with existing
+locks. Each listing line contains the uppercase hex hash, one space, the
+UTF-8 path and a line feed. The command prints the uppercase SHA-256 of
+that listing. It does not consult the manifest or follow links.
+
+The native implementation uses the compiler's directory and input limits.
+Keep individual files below 1 MiB and use at most 4,096 files with a
+combined path and hash index below 897,152 bytes. Use valid UTF-8 paths
+without line breaks. Larger snapshots accepted by the old wrapper must
+be reduced and pinned again before switching to this verifier.
+
 ### Checking a dependency lock
 
 Run `parmanu verify-lock .` from a module root. The command checks the
