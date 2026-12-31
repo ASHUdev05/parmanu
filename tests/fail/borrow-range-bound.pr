@@ -1,0 +1,9 @@
+package main
+import "std/io"
+
+fn main() {
+	n := 2
+	let limit = &n
+	n = 4
+	for i in 0..limit { io.println(i) }
+}

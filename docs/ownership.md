@@ -35,6 +35,10 @@ For an [exclusive view](../examples/exclusive.pr), write `fn edit(inout Counter 
 
 Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Returning field references, checked errors on these functions and more complex return bodies remain planned.
 
+### Range bounds
+
+A bound such as `limit` in `0..limit` counts as a use of the binding. In the [borrowing example](../examples/borrowing.pr), the owner can change after the loop. Moving the increment before the loop would conflict with the shared reference. The native checker treats the entire loop as one statement for outer loans.
+
 ### Local field references
 
 The [field borrowing example](../examples/fields.pr) uses `let x = &mut p.x` and `let y = &mut p.y` together. Each exclusive view blocks direct access to its field and calls that read or mutate the whole object. A shared view such as `let a = &p.x` allows other readers. Both forms prevent moving the owner while the view is live. Field visibility still applies. The native compiler supports scalar fields on named objects, including `self`.

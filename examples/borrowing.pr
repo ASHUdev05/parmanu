@@ -11,4 +11,9 @@ fn main() {
 	io.println(n)
 	n++
 	io.println(n)
+	let limit = &n
+	int count = 0
+	for i in 0..limit { count += 1 }
+	n++
+	assert(count == 9)
 }

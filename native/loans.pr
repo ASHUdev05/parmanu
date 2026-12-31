@@ -162,7 +162,9 @@ fn mentioned(string s, int start, string name) -> bool {
 		if w == "{" { depth += 1; }
 		if w == "}" { depth -= 1; }
 		if !member && w == name { return true; }
-		member = w == "." || w == "?.";
+		// The lexer returns two dots for a range. Its upper bound is
+		// an expression, so the second dot must clear member lookup.
+		member = w == "." && !member || w == "?.";
 		if text.byte(s, i) == 34 {
 			int j = i + 1;
 			let limit = end(s, i);
