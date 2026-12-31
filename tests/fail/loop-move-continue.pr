@@ -1,0 +1,13 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn main() {
+	box := Box(Item(3))
+	for i in 0..3 {
+		let taken = move box.item
+		if i == 1 { continue }
+		box.item = Item(i)
+	}
+}

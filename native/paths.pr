@@ -68,3 +68,31 @@ fn case_label(string s, int p) -> int {
 	io.store(1048592, io.load(1048592) - 1);
 	i
 }
+
+// A repeated condition, step and body were checked against the entry
+// masks. Every back edge must provide at least those initialized fields.
+fn check_back_edge(int mark, int p) {
+	if mark >= 0 {
+		int i = io.load(1160000 + mark);
+		for i < mark {
+			let entry = io.load(1160001 + i);
+			let state = io.load(io.load(1160000 + i));
+			if missing_on_either(entry, state) != entry {
+				io.fail(p, "loop may repeat with a moved value");
+			}
+			i += 2;
+		}
+	}
+}
+
+fn loop_body(string s, int p) -> int {
+	let mark = begin_paths(p);
+	let outer = enter_move_scope(mark);
+	io.store(2062000 + io.load(1048597), mark);
+	let next = block(s, p, 0);
+	if io.load(1048583) == 0 { check_back_edge(mark, p); }
+	// A loop may execute zero times. Break edges contribute separately.
+	end_paths(mark, true);
+	io.store(1146801, outer);
+	next
+}

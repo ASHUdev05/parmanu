@@ -1,0 +1,32 @@
+package main
+import "std/io"
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn consume(take Item x) -> int { x.n }
+
+fn main() {
+	box := Box(Item(0))
+	for i in 0..3 {
+		let old = move box.item
+		box.item = Item(old.n + 1)
+		if i == 1 { continue }
+		assert(consume(move old) == i)
+	}
+	for int j = 0; j < 2; j++ {
+		let old = move box.item
+		box.item = Item(old.n + 2)
+	}
+	let current = &box.item
+	io.println(current.n)
+	let done = Item(9)
+	for true {
+		for k in 0..2 {
+			let inner = Item(k)
+			assert(consume(move inner) == k)
+		}
+		io.println(consume(move done))
+		break
+	}
+}

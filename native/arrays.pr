@@ -94,7 +94,7 @@ fn counted_loop(string s, int p) -> int {
 	relative(branch("E9"), test);
 	link(body);
 	loop_open();
-	i = block(s, i, 0);
+	i = loop_body(s, i);
 	relative(branch("E9"), step);
 	loop_close(step);
 	link(exit);

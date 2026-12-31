@@ -1,0 +1,14 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn main() {
+	box := Box(Item(3))
+	for i in 0..2 {
+		for j in 0..2 {
+			let gone = move box
+			break
+		}
+	}
+}

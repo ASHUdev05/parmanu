@@ -30,7 +30,7 @@ The README program now runs. The next compiler work is a span-preserving syntax 
 
 ## Decisions still requiring engineering work
 
-The [ownership guide](ownership.md) defines the current inline field layout, reference sources and move rules for ordinary branches. Generalize these rules to loop back edges, switch arms and resources with destructors before lifting those restrictions. Specify numeric overflow, operator precedence, newline edge cases and dependency conflict resolution. Define thread-transfer constraints before concurrency. Unsupported features must produce diagnostics.
+The [ownership guide](ownership.md) defines the current inline field layout, reference sources and move rules for ordinary branches, switches and loops. Generalize these rules to resources with destructors before lifting those restrictions. Specify numeric overflow, operator precedence, newline edge cases and dependency conflict resolution. Define thread-transfer constraints before concurrency. Unsupported features must produce diagnostics.
 
 ## Performance validation
 

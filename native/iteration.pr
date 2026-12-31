@@ -56,7 +56,7 @@ fn iterate(string s, int name, int start) -> int {
 	let done = iteration_head(mode, source, index, v);
 	store_slot(item);
 	loop_open();
-	i = block(s, i, 0);
+	i = loop_body(s, i);
 	let step = pos();
 	if mode != 0 {
 		machine("48FF85");

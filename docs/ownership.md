@@ -104,13 +104,19 @@ The native subset supports direct fields on named local owners. Extract a nested
 
 Each ordinary `if` arm starts with the ownership state that followed evaluation of its condition. After the conditional, a field is available only when it is present on every path that reaches that point. A missing `else` contributes an unchanged path. A returning arm does not constrain later code. The same rule applies to consuming the entire owner.
 
-The [conditional moves example](../examples/conditional_moves.pr) moves different fields in different arms. Assigning fresh values to both potentially missing fields makes the whole object available again. A single replacement is insufficient if the other field may still be missing. Moving in a repeating loop or through unsupported control flow remains restricted.
+The [conditional moves example](../examples/conditional_moves.pr) moves different fields in different arms. Assigning fresh values to both potentially missing fields makes the whole object available again. A single replacement is insufficient if the other field may still be missing. Moves in repeated conditions and loop steps remain restricted.
 
 ### Switch ownership
 
 Scalar, enum and optional switches check each arm from the state after the input expression. The [switch example](../examples/switch_moves.pr) consumes one item in either of two exclusive arms. It also restores a missing field on every path that reaches the next statement. A scalar switch without a default includes the possibility that no arm runs.
 
 Case labels cannot consume owners. A binding inside a `Some` pattern is a view of the payload. Moving that binding would invalidate the original optional and is rejected.
+
+### Loop ownership
+
+Every path that reaches the next iteration must leave each previously initialized owner and field available. Replace a moved field before `continue` or before falling through the loop body. Locals constructed inside the loop are fresh on each pass. A `break` may consume an outer value, but code after the loop must account for that exit as well as the possibility of zero iterations.
+
+The [loop example](../examples/loop_moves.pr) covers range, counted and condition loops. Repeated tests and step expressions cannot consume an owner.
 
 ### Local field references
 

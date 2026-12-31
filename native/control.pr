@@ -26,7 +26,13 @@ fn loop_jump(string s, int p) -> int {
 	let base = 2060000 + level * 3;
 	drop_lists(io.load(base + 2));
 	int slot = base;
-	if token(s, p) == "continue" { slot += 1; }
+	let mark = io.load(2062000 + level);
+	if token(s, p) == "continue" {
+		check_back_edge(mark, p);
+		slot += 1;
+	} else { record_path(mark, true, false); }
+	// Neither jump reaches the next statement in the current arm.
+	io.store(1048583, 2);
 	relative(branch("E9"), io.load(slot) - 1);
 	let i = advance(s, p);
 	if token(s, i) == ";" { return advance(s, i); }

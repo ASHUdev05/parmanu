@@ -56,7 +56,7 @@ fn control(string s, int p) -> int {
 	machine("4885C0");
 	let otherwise = branch("0F84");
 	int mark = -1;
-	if looped { loop_open(); i = block(s, i, 0); }
+	if looped { loop_open(); i = loop_body(s, i); }
 	else {
 		mark = begin_moves(p);
 		i = conditional_arm(s, i, mark);
