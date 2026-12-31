@@ -1,0 +1,9 @@
+package main
+import "std/io"
+
+fn main() {
+	values := [1, 2]
+	let part = values[..]
+	defer io.println(part[0])
+	values[0] = 3
+}

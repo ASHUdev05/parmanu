@@ -35,6 +35,12 @@ For an [exclusive view](../examples/exclusive.pr), write `fn edit(inout Counter 
 
 Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Returning field references, checked errors on these functions and more complex return bodies remain planned.
 
+### Arrays and slices
+
+Iterating directly over an array borrows it for reading until the loop ends. Code that previously assigned to the array inside its own loop must move those writes after the loop or iterate over an integer range and index the array explicitly.
+
+The [views example](../examples/views.pr) shows how the native checker releases a slice after its last use. A live subslice keeps its parent and the original array borrowed, even when the parent is never named again. All slices currently borrow the whole array. The checker conservatively retains earlier views across deferred work until scope exit.
+
 ### Range bounds
 
 A bound such as `limit` in `0..limit` counts as a use of the binding. In the [borrowing example](../examples/borrowing.pr), the owner can change after the loop. Moving the increment before the loop would conflict with the shared reference. The native checker treats the entire loop as one statement for outer loans.

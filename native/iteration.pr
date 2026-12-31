@@ -28,7 +28,6 @@ fn iterate(string s, int name, int start) -> int {
 		t = io.load(v + 1) - 100;
 		i = advance(s, i);
 		load_slot(io.load(v + 2));
-		io.store(v + 3, io.load(v + 3) + 100);
 	} else if v != 0 && io.load(v + 1) >= 1000 {
 		mode = 1;
 		t = io.load(v + 1) % 8;
@@ -49,6 +48,8 @@ fn iterate(string s, int name, int start) -> int {
 		} else { check(start, result(), 3); }
 	}
 	store_slot(source);
+	// Both list and array iteration read from the original storage.
+	if mode == 1 || mode == 4 { io.store(v + 3, io.load(v + 3) + 100); }
 	io.store(1048580, locals);
 	bind(s, name, t, item, 0);
 	let top = pos();
@@ -65,7 +66,7 @@ fn iterate(string s, int name, int start) -> int {
 	else { relative(branch("E9"), top); }
 	loop_close(step);
 	link(done);
-	if mode == 4 { io.store(v + 3, io.load(v + 3) - 100); }
+	if mode == 1 || mode == 4 { io.store(v + 3, io.load(v + 3) - 100); }
 	io.store(1048583, 0);
 	io.store(1048580, outer);
 	io.store(1048579, locals);

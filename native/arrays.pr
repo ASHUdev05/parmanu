@@ -1,5 +1,5 @@
 // A fixed slice reuses its source's frame slots. A separate loan entry
-// pins the source for the lexical lifetime of the slice.
+// pins the source through the last use of the slice and its descendants.
 fn loan_record(int v) -> int { 1140000 + v - 1100100 }
 
 fn release_views(int first) {

@@ -15,4 +15,18 @@ fn main() {
 	io.println(data[2])
 	for j := 2; j > 0; j-- { io.print(j) }
 	io.println("")
+	let tail = data[1..]
+	let last = tail[2..]
+	let first = data[..1]
+	assert(first[0] == 1)
+	assert(last[0] == 4)
+	data[0] = 7
+	int total = 0
+	for value in data {
+		if value == 2 { continue }
+		total += value
+	}
+	assert(total == 24)
+	data[0] = 8
+	assert(data[0] == 8)
 }

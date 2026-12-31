@@ -1,0 +1,8 @@
+package main
+
+fn main() {
+	values := [1, 2]
+	for value in values {
+		values[0] = value
+	}
+}

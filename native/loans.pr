@@ -184,7 +184,9 @@ fn finish_loans(string s, int first, int next) {
 	for v > first {
 		v -= 4;
 		let t = io.load(v + 1);
-		if t == 500 || t == 501 || t >= 1000 && io.load(loan_record(v)) != 0 { pinned = 1; }
+		// Deferred code may still read earlier views. A slice instead
+		// pins just its parent via the normal shared reader count.
+		if t == 500 || t == 501 { pinned = 1; }
 		if pinned == 0 && io.load(loan_record(v)) != 0 && io.load(v + 3) < 10 && !mentioned(s, next, token(s, io.load(v))) {
 			release_view(v);
 		}
