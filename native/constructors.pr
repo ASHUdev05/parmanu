@@ -1,3 +1,16 @@
+// Each of 50 object types has up to 40 fields and an end offset.
+// Offsets count inline words after the object's discriminator.
+fn layout_slot(int t, int index) -> int { 1147000 + (t - 40) * 41 + index }
+
+fn record_words(int t) -> int {
+	1 + io.load(layout_slot(t, io.load(record(t) + 1)))
+}
+
+fn field_offset(int t, int slot) -> int {
+	let index = (slot - record(t) - 8) / 3;
+	8 + io.load(layout_slot(t, index)) * 8
+}
+
 fn field_decl(string s, int start, int t) -> int {
 	let r = record(t);
 	let n = io.load(r + 1);
@@ -11,7 +24,15 @@ fn field_decl(string s, int start, int t) -> int {
 		i = advance(s, i);
 	} else { io.store(slot + 2, 1000 + io.load(1048648)); }
 	let k = kind(s, i);
-	if k > 4 && k != 35 { io.fail(i, "expected scalar field"); }
+	int words = 1;
+	if object_type(k) {
+		if k >= t || io.load(record(k) + 5) != 0 { io.fail(i, "expected an earlier concrete field type"); }
+		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(k, i); }
+		words = record_words(k);
+	} else if k > 4 && k != 35 { io.fail(i, "expected scalar or concrete object field"); }
+	let total = io.load(layout_slot(t, n)) + words;
+	if total >= 448 { io.fail(i, "object exceeds stack frame limit"); }
+	io.store(layout_slot(t, n + 1), total);
 	i = advance(s, i);
 	identifier(s, i);
 	if field(s, t, i) != 0 { io.fail(i, "duplicate field"); }
@@ -59,8 +80,12 @@ fn init_body(string s, int f) {
 		check(member, result(), io.load(slot + 1));
 		machine("488B8D");
 		word32(io.load(1101802));
-		machine("488981");
-		word32(8 + index * 8);
+		if object_type(result()) {
+			copy_into(result(), field_offset(t, slot));
+		} else {
+			machine("488981");
+			word32(field_offset(t, slot));
+		}
 		io.store(1740000 + index, 1);
 		if token(s, i) == ";" { i = advance(s, i); }
 	}

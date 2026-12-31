@@ -26,8 +26,9 @@ fn optional_member(string s, int p) -> int {
 		io.store(1048592, io.load(1048592) - 1);
 	} else {
 		let slot = accessible_field(s, t, member);
+		if object_type(io.load(slot + 1)) { io.fail(member, "unwrap the owner before borrowing its field"); }
 		machine("488B80");
-		word32(8 + (slot - record(t) - 8) / 3 * 8);
+		word32(field_offset(t, slot));
 		io.store(1048577, io.load(slot + 1));
 	}
 	int output = result();

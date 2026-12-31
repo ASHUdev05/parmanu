@@ -1,0 +1,5 @@
+package main
+
+class Cycle(pub Cycle inner) {}
+
+fn main() {}

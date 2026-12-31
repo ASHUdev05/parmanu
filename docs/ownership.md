@@ -67,9 +67,15 @@ The [views example](../examples/views.pr) shows how the native checker releases 
 
 A bound such as `limit` in `0..limit` counts as a use of the binding. In the [borrowing example](../examples/borrowing.pr), the owner can change after the loop. Moving the increment before the loop would conflict with the shared reference. The native checker treats the entire loop as one statement for outer loans.
 
+### Owned object fields
+
+Classes and structs can store an earlier concrete class or struct from the same package. The [owned fields example](../examples/owned_fields.pr) uses nested records, a primary constructor and an explicit initializer. Pass a fresh object directly or transfer a named local with `move`. Borrow a field with `let item = &box.item` or `let item = &mut box.item`. Bind intermediate views to reach deeper fields.
+
+Each object contains the complete storage of its children. Returning a record preserves those children without retaining pointers to the callee's frame. The native frame limit includes this storage and constructor temporaries. Recursive layouts, interface fields and implicit copies of owned fields are rejected.
+
 ### Local field references
 
-The [field borrowing example](../examples/fields.pr) uses `let x = &mut p.x` and `let y = &mut p.y` together. Each exclusive view blocks direct access to its field and calls that read or mutate the whole object. A shared view such as `let a = &p.x` allows other readers. Both forms prevent moving the owner while the view is live. Field visibility still applies. The native compiler supports scalar fields on named objects, including `self`.
+The [field borrowing example](../examples/fields.pr) uses `let x = &mut p.x` and `let y = &mut p.y` together. Each exclusive view blocks direct access to its field and calls that read or mutate the whole object. A shared view such as `let a = &p.x` allows other readers. Both forms prevent moving the owner while the view is live. Field visibility still applies. The native compiler supports scalar and owned object fields on named objects, including `self`.
 
 ## Destruction and concurrency
 

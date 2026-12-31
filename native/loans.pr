@@ -101,7 +101,8 @@ fn field_ref(string s, int p, int name, int mode) -> int {
 	if mode == 1 { field_slot = -field_slot; }
 	let slot = reserve(1, name);
 	let v = io.load(1048579);
-	bind(s, name, result(), slot, mode * 2);
+	if object_type(result()) { bind(s, name, result(), slot, mode); }
+	else { bind(s, name, result(), slot, mode * 2); }
 	store_slot(slot);
 	io.store(loan_record(v), origin);
 	io.store(loan_record(v) + 1, field_slot);

@@ -1,0 +1,11 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn main() {
+	b := Box(Item(3))
+	let a = &b.item
+	let x = &mut b.item
+	assert(a.n == x.n)
+}

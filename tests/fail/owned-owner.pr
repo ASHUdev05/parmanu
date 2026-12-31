@@ -1,0 +1,10 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item) {}
+
+fn main() {
+	let x = Item(1)
+	let b = Box(move x)
+	assert(x.n == 1)
+}

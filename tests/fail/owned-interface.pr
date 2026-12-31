@@ -1,0 +1,6 @@
+package main
+
+interface Reader { fn read() -> int }
+class Box(pub Reader item) {}
+
+fn main() {}

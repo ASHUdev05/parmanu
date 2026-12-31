@@ -115,6 +115,7 @@ fn statement(string s, int p) -> int {
 		if action == "=" || action == "+=" || action == "-=" {
 			field_value(s, p, member, 1);
 			let t = result();
+			if object_type(t) { io.fail(member, "borrow the field to mutate its contents"); }
 			emit(80);
 			if action != "=" { check(p, t, 1); machine("488B0050"); }
 			i = expression(s, advance(s, assign), 1);

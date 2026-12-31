@@ -1,4 +1,4 @@
-// Concrete records have inline scalar fields. A caller reserves room
+// Concrete records contain inline scalars and nested records. A caller reserves room
 // before a call and passes the destination in R11. The callee saves it
 // because nested calls may reuse R11. RDX remains the optional tag.
 fn object_optional(int t) -> bool { t >= 440 && t <= 489 }
@@ -7,7 +7,7 @@ fn record_result(int t) -> bool { object_type(t) || object_optional(t) }
 
 fn result_storage(int t, int p) {
 	if record_result(t) {
-		let slot = reserve(1 + io.load(record(t % 100) + 1), p);
+		let slot = reserve(record_words(t % 100), p);
 		machine("4C8D9D");
 		word32(slot);
 	}
@@ -21,16 +21,20 @@ fn save_destination(int f) {
 	}
 }
 
-// Copy the discriminator and each inline scalar from RAX into RCX.
+// Copy the discriminator and each inline word from RAX into RCX.
 // Never copy a frame pointer into a result field.
 fn copy_fields(int t) {
-	let count = 1 + io.load(record(t % 100) + 1);
+	copy_into(t, 0);
+}
+
+fn copy_into(int t, int offset) {
+	let count = record_words(t % 100);
 	int j = 0;
 	for j < count {
 		machine("4C8B80");
 		word32(j * 8);
 		machine("4C8981");
-		word32(j * 8);
+		word32(offset + j * 8);
 		j += 1;
 	}
 	machine("4889C8");
@@ -54,7 +58,7 @@ fn copy_result() {
 // Fallback expressions can produce mutable bindings. Keep their storage
 // separate from the immutable payload of an existing optional.
 fn own_fallback(int t, int p) {
-	let slot = reserve(1 + io.load(record(t) + 1), p);
+	let slot = reserve(record_words(t), p);
 	machine("488D8D");
 	word32(slot);
 	copy_fields(t);

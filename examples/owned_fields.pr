@@ -1,0 +1,37 @@
+package main
+import "std/io"
+
+class Counter(pub int value) {
+	pub mut fn step() { self.value += 1 }
+}
+
+struct Pair(pub Counter left, pub Counter right, pub int tag) {}
+
+class Envelope {
+	pub Pair pair
+	pub int id
+
+	pub fn init(int n) {
+		self.pair = Pair(Counter(n), Counter(6), 2)
+		self.id = 9
+	}
+}
+
+fn make(int n) -> Envelope {
+	return Envelope(n)
+}
+
+fn main() {
+	envelope := make(4)
+	let pair = &mut envelope.pair
+	let left = &mut pair.left
+	let right = &pair.right
+	left.step()
+	io.println(left.value + right.value)
+	io.println(pair.tag)
+	io.println(envelope.id)
+	let first = Counter(20)
+	let values = Pair(move first, Counter(10), 3)
+	let stored = &values.left
+	assert(stored.value == 20)
+}

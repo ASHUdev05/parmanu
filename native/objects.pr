@@ -155,7 +155,7 @@ fn class_decl(string s, int start, bool exported) -> int {
 		int scan = i;
 		if token(s, scan) == "pub" { scan = advance(s, scan); }
 		let w = token(s, scan);
-		if w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" {
+		if w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" || class_id(s, w) != 0 {
 			if io.load(r + 5) != 0 { io.fail(scan, "interface fields are forbidden"); }
 			i = field_decl(s, i, t);
 			if token(s, i) == ";" { i = advance(s, i); }
@@ -240,7 +240,7 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 			}
 		}
 	}
-	let base = reserve(count + 1, start);
+	let base = reserve(record_words(t), start);
 	emit(184);
 	word32(t);
 	store_slot(base);
@@ -253,8 +253,14 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 	for j < count {
 		if j > 0 { i = expect(s, i, ","); }
 		i = expression(s, i, 1);
-		check(i, result(), io.load(r + 9 + j * 3));
-		store_slot(base + 8 + j * 8);
+		let slot = r + 8 + j * 3;
+		check(i, result(), io.load(slot + 1));
+		let dest = base + field_offset(t, slot);
+		if object_type(result()) {
+			machine("488D8D");
+			word32(dest);
+			copy_fields(result());
+		} else { store_slot(dest); }
 		j += 1;
 	}
 	machine("488D85");
@@ -330,10 +336,11 @@ fn field_value(string s, int p, int member, int access) -> int {
 		io.fail(member, "field read before initialization");
 	}
 	check_fields(v, slot, access, member);
+	if access == 0 && object_type(io.load(slot + 1)) { io.fail(member, "borrow the owned field explicitly"); }
 	if access != 0 {
 		machine("488D80");
 	} else { machine("488B80"); }
-	word32(8 + (slot - record(t) - 8) / 3 * 8);
+	word32(field_offset(t, slot));
 	typed(io.load(slot + 1), advance(s, member))
 }
 
