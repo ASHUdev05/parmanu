@@ -1,0 +1,14 @@
+package main
+
+class Point(pub int x, pub int y) {}
+
+fn main() {
+	p := Point(3, 4)
+	let x = &mut p.x
+	if true {
+		p.x = 7
+	} else {
+		assert(p.x == 3)
+		assert(x == 3)
+	}
+}

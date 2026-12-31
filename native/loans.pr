@@ -150,8 +150,7 @@ fn release_view(int v) {
 	}
 }
 
-// A structured statement is one unit of liveness. Never release an
-// outer loan inside a branch or loop: another path can still use it.
+// Search the remainder of one block, including nested statements.
 fn mentioned(string s, int start, string name) -> bool {
 	int depth = 0;
 	bool member = false;
@@ -178,7 +177,43 @@ fn mentioned(string s, int start, string name) -> bool {
 	false
 }
 
-fn finish_loans(string s, int first, int next) {
+// Find the continuation of an ordinary if arm without treating quoted
+// braces as delimiters. An else-if chain is conservatively kept live.
+fn after_arm(string s, int start) -> int {
+	int p = expect(s, start, "{");
+	int depth = 1;
+	for depth > 0 {
+		let w = token(s, p);
+		if w == "" { io.fail(start, "unclosed conditional block"); }
+		if w == "{" { depth += 1; }
+		if w == "}" { depth -= 1; }
+		p = advance(s, p);
+	}
+	p
+}
+
+// The last two words in each loan record save a suspended parent view.
+// Nested arms operate on disjoint ranges of locals. Reinstate the loan
+// before checking the sibling or joining the two control-flow paths.
+fn restore_arm(int first, int limit) {
+	int v = first;
+	for v < limit {
+		let record_at = loan_record(v);
+		let origin = io.load(record_at + 2);
+		if origin != 0 {
+			io.store(record_at, origin);
+			io.store(record_at + 1, io.load(record_at + 3));
+			io.store(record_at + 2, 0);
+			io.store(record_at + 3, 0);
+			if origin < 0 { io.store(0 - origin + 3, io.load(0 - origin + 3) + 10); }
+			else { io.store(origin + 3, io.load(origin + 3) + 100); }
+			io.store(1048607, io.load(1048607) + 1);
+		}
+		v += 4;
+	}
+}
+
+fn finish_loans(string s, int first, int next, int locals, int join_at) {
 	int v = io.load(1048579);
 	int pinned = 0;
 	for v > first {
@@ -187,8 +222,15 @@ fn finish_loans(string s, int first, int next) {
 		// Deferred code may still read earlier views. A slice instead
 		// pins just its parent via the normal shared reader count.
 		if t == 500 || t == 501 { pinned = 1; }
-		if pinned == 0 && io.load(loan_record(v)) != 0 && io.load(v + 3) < 10 && !mentioned(s, next, token(s, io.load(v))) {
-			release_view(v);
+		if pinned == 0 && io.load(loan_record(v)) != 0 && io.load(v + 3) < 10 {
+			let name = token(s, io.load(v));
+			if !mentioned(s, next, name) && (v >= locals || !mentioned(s, join_at, name)) {
+				if v < locals {
+					io.store(loan_record(v) + 2, io.load(loan_record(v)));
+					io.store(loan_record(v) + 3, io.load(loan_record(v) + 1));
+				}
+				release_view(v);
+			}
 		}
 	}
 }

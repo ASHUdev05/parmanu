@@ -1,0 +1,10 @@
+package main
+
+fn main() {
+	n := 2
+	let view = &n
+	for i in 0..2 {
+		if i == 0 { n++ }
+		assert(view == 2)
+	}
+}

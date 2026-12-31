@@ -1,0 +1,11 @@
+package main
+
+fn main() {
+	values := [1, 2]
+	let all = values[..]
+	if true {
+		let part = all[1..]
+		values[1] = 3
+		assert(part[0] == 2)
+	}
+}

@@ -35,6 +35,28 @@ For an [exclusive view](../examples/exclusive.pr), write `fn edit(inout Counter 
 
 Use a named receiver or positional source argument and bind the result directly with `let`. In `let x = edit(&c)`, the binding is fixed and `x.step()` can mutate the counter. Reading or writing `c` is forbidden until the last use of `x` and any views derived from it. A shared view of `x` temporarily prevents mutation through `x`. Returning field references, checked errors on these functions and more complex return bodies remain planned.
 
+### Conditional branches
+
+The native compiler checks the two arms of an ordinary `if` separately for references and slices declared in the immediately enclosing block. A write in one arm can proceed when only the sibling arm uses the reference. Within an arm, the owner becomes writable after the final read if the reference is also unused after the conditional.
+
+```parmanu
+fn choose(bool increment) -> int {
+	n := 2
+	let view = &n
+	if increment {
+		n++
+	} else {
+		assert(view == 2)
+		n += 2
+	}
+	n
+}
+```
+
+Adding `io.println(view)` after the conditional would keep the borrow live through both writes. A deferred read also keeps it live. The [branch examples](../examples/branch_loans.pr) include exclusive field access and nested slices.
+
+The analysis is conservative for chains of `else if`, early returns and views declared beyond the immediately enclosing block. It keeps outer loans live across loop iterations. Partial moves remain unsupported.
+
 ### Arrays and slices
 
 Iterating directly over an array borrows it for reading until the loop ends. Code that previously assigned to the array inside its own loop must move those writes after the loop or iterate over an integer range and index the array explicitly.

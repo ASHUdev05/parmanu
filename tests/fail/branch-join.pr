@@ -1,0 +1,8 @@
+package main
+
+fn main() {
+	n := 2
+	let view = &n
+	if true { n++ }
+	assert(view == 2)
+}

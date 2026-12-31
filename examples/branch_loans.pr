@@ -1,0 +1,50 @@
+package main
+import "std/io"
+
+class Point(pub int x, pub int y) {}
+
+fn choose(bool increment) -> int {
+	n := 2
+	let view = &n
+	if increment {
+		n++
+	} else {
+		assert(view == 2)
+		n += 2
+	}
+	n
+}
+
+fn update(bool read) -> int {
+	p := Point(3, 4)
+	let x = &mut p.x
+	if read {
+		assert(x == 3)
+		p.x = 5
+	} else {
+		p.x = 6
+	}
+	p.x
+}
+
+fn nested(bool flag) -> int {
+	values := [1, 2]
+	let all = values[..]
+	let tail = all[1..]
+	if flag {
+		if flag { assert(tail[0] == 2) }
+		values[1] = 7
+	} else {
+		values[1] = 8
+	}
+	values[1]
+}
+
+fn main() {
+	io.println(choose(true))
+	io.println(choose(false))
+	io.println(update(true))
+	io.println(update(false))
+	io.println(nested(true))
+	io.println(nested(false))
+}
