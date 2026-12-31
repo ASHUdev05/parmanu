@@ -1,0 +1,13 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item, pub int id) {
+	pub fn code() -> int { self.id }
+}
+
+fn more(take Item item) -> bool { false }
+
+fn main() {
+	b := Box(Item(1), 2)
+	for more(move b.item) {}
+}

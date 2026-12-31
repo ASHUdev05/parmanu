@@ -76,6 +76,8 @@ fn counted_loop(string s, int p) -> int {
 	io.store(1048580, locals);
 	int i = statement(s, p);
 	let test = pos();
+	// The condition and step can run repeatedly, unlike the initializer.
+	io.store(1048592, io.load(1048592) + 1);
 	i = expression(s, i, 1);
 	check(p, result(), 2);
 	machine("4885C0");
@@ -88,6 +90,7 @@ fn counted_loop(string s, int p) -> int {
 		io.fail(i, "expected loop update");
 	}
 	i = statement(s, i);
+	io.store(1048592, io.load(1048592) - 1);
 	relative(branch("E9"), test);
 	link(body);
 	loop_open();

@@ -65,11 +65,11 @@ fn own_fallback(int t, int p) {
 }
 
 fn move_owned(string s, int p) -> int {
+	let dot = advance(s, p);
+	if token(s, dot) == "." { return move_field(s, p, advance(s, dot)); }
 	let v = receiver(s, p);
-	if io.load(loan_record(v)) != 0 { io.fail(p, "cannot move a reference"); }
-	if io.load(v + 2) >= 0 || io.load(v + 3) >= 10 || io.load(1048592) != 1 || io.load(1048598) != 0 {
-		io.fail(p, "cannot move a borrow or conditional value");
-	}
+	require_owner(s, v, p);
+	if io.load(v + 3) >= 10 { io.fail(p, "cannot move a borrowed value"); }
 	io.store(v + 3, -1);
 	typed(io.load(v + 1), advance(s, p))
 }

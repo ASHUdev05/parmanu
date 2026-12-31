@@ -55,7 +55,7 @@ fn choose(bool increment) -> int {
 
 Adding `io.println(view)` after the conditional would keep the borrow live through both writes. A deferred read also keeps it live. The [branch examples](../examples/branch_loans.pr) include exclusive field access and nested slices.
 
-An arm that returns directly can mutate the owner before returning even if the fallthrough path reads the reference. In the example's `early` function, only the inner returning arm increments `n`. An inner return alone does not end the outer path. The checker remains conservative across loops, switch expressions and deferred work. Partial moves remain unsupported.
+An arm that returns directly can mutate the owner before returning even if the fallthrough path reads the reference. In the example's `early` function, only the inner returning arm increments `n`. An inner return alone does not end the outer path. The checker remains conservative across loops, switch expressions and deferred work.
 
 ### Arrays and slices
 
@@ -72,6 +72,22 @@ A bound such as `limit` in `0..limit` counts as a use of the binding. In the [bo
 Classes and structs can store an earlier concrete class or struct from the same package. The [owned fields example](../examples/owned_fields.pr) uses nested records, a primary constructor and an explicit initializer. Pass a fresh object directly or transfer a named local with `move`. Borrow a field with `let item = &box.item` or `let item = &mut box.item`. Bind intermediate views to reach deeper fields.
 
 Each object contains the complete storage of its children. Returning a record preserves those children without retaining pointers to the callee's frame. The native frame limit includes this storage and constructor temporaries. Recursive layouts, interface fields and implicit copies of owned fields are rejected.
+
+### Partial moves
+
+Use `move order.first` to transfer an owned object field into a new binding or a `take` argument. Other fields remain usable, including through existing disjoint views. A loan of the field itself or of the whole owner prevents the move. A moved field cannot be accessed again until it has been initialized with a value of the same type.
+
+```parmanu
+order := Order(Item(10), Item(20), 7)
+let saved = move order.first
+io.println(order.id)
+order.first = Item(30)
+io.println(saved.value)
+```
+
+The [complete example](../examples/partial_moves.pr) moves two fields and restores them independently. The last line above prints `10`. The replacement has independent storage. A mutable owner can restore missing fields. Whole-object operations, including method calls and passing the owner to another function, require all fields to be present.
+
+The native subset supports direct fields on named local owners in straight-line code. Extract a nested record first to move one of its children. Conditional moves and restoration, moves through borrowed views, and moves of owners captured by pending deferred work are rejected. Scalar fields copy normally. Use `&mut` to edit a live child in place.
 
 ### Local field references
 

@@ -2,6 +2,7 @@ package main
 import "std/io"
 
 class Counter(pub int value) {
+	/** Increments the counter. */
 	pub mut fn step() { self.value += 1 }
 }
 
@@ -11,6 +12,10 @@ class Envelope {
 	pub Pair pair
 	pub int id
 
+	/**
+	 * Creates a pair with a fixed right counter.
+	 * @param n Initial value of the left counter.
+	 */
 	pub fn init(int n) {
 		self.pair = Pair(Counter(n), Counter(6), 2)
 		self.id = 9

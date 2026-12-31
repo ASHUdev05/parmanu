@@ -1,0 +1,69 @@
+// Each local has one bit per top-level field (at most 40). A set bit
+// means storage exists, but the field has transferred its value.
+fn moved_slot(int v) -> int { 1146300 + (v - 1100100) / 4 }
+
+fn field_bit(int t, int slot) -> int {
+	int n = (slot - record(t) - 8) / 3;
+	int bit = 1;
+	for n > 0 { bit = bit * 2; n -= 1; }
+	bit
+}
+
+fn field_missing(int v, int slot) -> bool {
+	let bit = field_bit(io.load(v + 1), slot);
+	io.load(moved_slot(v)) / bit % 2 == 1
+}
+
+// Moving a field is a change to ownership, even on an immutable binding.
+// Parameters, self and views never own their referent's storage.
+fn require_owner(string s, int v, int p) {
+	if io.load(loan_record(v)) != 0 { io.fail(p, "cannot move a reference"); }
+	if io.load(v + 2) >= 0 || io.load(1048592) != 1 || io.load(1048598) != 0 {
+		io.fail(p, "cannot move a borrow or conditional value");
+	}
+	int j = v + 4;
+	for j < io.load(1048579) {
+		let t = io.load(j + 1);
+		if t == 500 || t == 501 {
+			if mentioned_until(s, io.load(j), token(s, io.load(v)), io.load(j + 3)) {
+				io.fail(p, "cannot move an owner used by deferred work");
+			}
+		}
+		j += 4;
+	}
+}
+
+fn move_field(string s, int p, int member) -> int {
+	let v = load_object(s, p);
+	require_owner(s, v, p);
+	let t = io.load(v + 1);
+	let slot = accessible_field(s, t, member);
+	let child = io.load(slot + 1);
+	if !object_type(child) { io.fail(member, "only owned object fields can be moved"); }
+	if field_missing(v, slot) { io.fail(member, "use of moved field"); }
+	check_fields(v, slot, 3, member);
+	io.store(moved_slot(v), io.load(moved_slot(v)) + field_bit(t, slot));
+	// Detach the moved value so reinitializing its old slot cannot
+	// change the new owner, even for nested records.
+	machine("488D80");
+	word32(field_offset(t, slot));
+	own_fallback(child, member);
+	typed(child, advance(s, member))
+}
+
+fn restore_field(string s, int p, int member, int assign) -> int {
+	let v = load_object(s, p);
+	let t = io.load(v + 1);
+	let slot = accessible_field(s, t, member);
+	if token(s, assign) != "=" || !field_missing(v, slot) { io.fail(member, "expected an uninitialized owned field"); }
+	if io.load(1048592) != 1 || io.load(1048598) != 0 { io.fail(member, "conditional field restoration is unsupported"); }
+	check_fields(v, slot, 1, member);
+	let i = expression(s, advance(s, assign), 1);
+	check(member, result(), io.load(slot + 1));
+	machine("488B8D");
+	word32(io.load(v + 2));
+	copy_into(result(), field_offset(t, slot));
+	io.store(moved_slot(v), io.load(moved_slot(v)) - field_bit(t, slot));
+	if token(s, i) == ";" { return advance(s, i); }
+	i
+}

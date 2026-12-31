@@ -50,6 +50,8 @@ fn deferred(string s, int p) -> int {
 	io.store(v + 1, 500);
 	if token(s, p) == "errdefer" { io.store(v + 1, 501); }
 	io.store(v + 2, action);
+	// Preserve the end of the deferred expression for move checks.
+	io.store(v + 3, i);
 	io.store(1048579, v + 4);
 	if token(s, i) == ";" { return advance(s, i); }
 	i

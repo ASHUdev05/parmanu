@@ -1,0 +1,11 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item, pub int id) {
+	pub fn code() -> int { self.id }
+}
+
+fn main() {
+	b := Box(Item(1), 2)
+	if true { let a = move b.item }
+}

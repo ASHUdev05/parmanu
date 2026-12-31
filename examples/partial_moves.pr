@@ -1,0 +1,34 @@
+package main
+import "std/io"
+
+class Item(pub int value) {}
+
+struct Order(pub Item first, pub Item second, pub int id) {
+	/**
+	 * Reads the order number.
+	 * @return The order identifier.
+	 */
+	pub fn number() -> int { self.id }
+}
+
+fn consume(take Item item) -> int { item.value }
+
+fn main() {
+	order := Order(Item(10), Item(20), 7)
+	let other = &order.second
+	let saved = move order.first
+	assert(other.value == 20)
+	order.id += 1
+	io.println(order.id)
+	io.println(consume(move order.second))
+	order.first = Item(30)
+	let replacement = Item(40)
+	order.second = move replacement
+	io.println(order.number())
+	io.println(saved.value)
+	let current = &order.first
+	io.println(current.value)
+	let next = move order
+	let second = &next.second
+	assert(second.value == 40)
+}

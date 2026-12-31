@@ -1,0 +1,14 @@
+package main
+
+class Item(pub int n) {}
+class Box(pub Item item, pub int id) {
+	pub fn code() -> int { self.id }
+}
+
+fn inspect(Box box) { assert(box.id == 2) }
+
+fn main() {
+	b := Box(Item(1), 2)
+	defer inspect(b)
+	let a = move b.item
+}

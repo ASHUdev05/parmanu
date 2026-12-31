@@ -41,7 +41,9 @@ fn control(string s, int p) -> int {
 	int i = advance(s, p);
 	if looped && token(s, i) == "{" { machine("B801000000"); }
 	else {
+		if looped { io.store(1048592, io.load(1048592) + 1); }
 		i = expression(s, i, 1);
+		if looped { io.store(1048592, io.load(1048592) - 1); }
 		check(p, result(), 2);
 	}
 	machine("4885C0");
@@ -113,6 +115,11 @@ fn statement(string s, int p) -> int {
 		let assign = advance(s, member);
 		let action = token(s, assign);
 		if action == "=" || action == "+=" || action == "-=" {
+			let dest = local(s, p);
+			if dest != 0 && object_type(io.load(dest + 1)) && io.load(moved_slot(dest)) != 0 {
+				let slot = accessible_field(s, io.load(dest + 1), member);
+				if object_type(io.load(slot + 1)) { return restore_field(s, p, member, assign); }
+			}
 			field_value(s, p, member, 1);
 			let t = result();
 			if object_type(t) { io.fail(member, "borrow the field to mutate its contents"); }

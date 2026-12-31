@@ -84,13 +84,14 @@ fn check_fields(int owner_slot, int slot, int write, int p) {
 				if field_slot != 0 {
 					state -= 100;
 					if field_slot < 0 && (slot == 0 || field_slot == -slot) { io.fail(p, "field is exclusively borrowed"); }
-					if write == 1 && field_slot == slot { io.fail(p, "field is shared"); }
+					if (write == 1 || write == 3) && field_slot == slot { io.fail(p, "field is shared"); }
 				}
 			}
 			v += 4;
 		}
 	}
 	if write == 1 && state != 1 { io.fail(p, "immutable or borrowed receiver"); }
+	if write == 3 && state >= 10 { io.fail(p, "cannot move a field of a borrowed object"); }
 }
 
 fn field_ref(string s, int p, int name, int mode) -> int {
@@ -153,10 +154,14 @@ fn release_view(int v) {
 
 // Search the remainder of one block, including nested statements.
 fn mentioned(string s, int start, string name) -> bool {
+	mentioned_until(s, start, name, -1)
+}
+
+fn mentioned_until(string s, int start, string name, int stop) -> bool {
 	int depth = 0;
 	bool member = false;
 	int i = start;
-	for text.byte(s, i) >= 0 {
+	for (stop < 0 || i < stop) && text.byte(s, i) >= 0 {
 		let w = token(s, i);
 		if w == "}" && depth == 0 { return false; }
 		if w == "{" { depth += 1; }
@@ -168,8 +173,9 @@ fn mentioned(string s, int start, string name) -> bool {
 		if text.byte(s, i) == 34 {
 			int j = i + 1;
 			let limit = end(s, i);
+			for j < limit && text.byte(s, j) != 123 { j += 1; }
 			for j < limit {
-				if text.byte(s, j) == 123 { return true; }
+				if token_at(s, j, name) { return true; }
 				j += 1;
 			}
 		}
