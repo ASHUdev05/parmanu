@@ -1,0 +1,7 @@
+package main
+
+import "std/text"
+
+fn main() {
+	let invalid = text.is_empty("", 0)
+}

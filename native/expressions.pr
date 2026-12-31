@@ -77,6 +77,49 @@ fn argument(string s, int p, int t) -> int {
 	i
 }
 
+// Public standard library entries for the reference generator. Compiler
+// workspace operations are internal and deliberately absent.
+/** @api text.byte_len(string value) -> int
+ * Returns the number of UTF-8 bytes, including embedded NUL bytes. A single
+ * Unicode scalar can occupy up to four bytes. Iterate with a for loop to
+ * count scalars instead.
+ */
+/** @api text.is_empty(string value) -> bool
+ * Returns true only when the value contains zero bytes. Whitespace and
+ * embedded NUL bytes count as content.
+ */
+/** @api text.byte(string value, int index) -> int
+ * Reads one unsigned UTF-8 byte at a zero-based offset. Returns -1 for
+ * negative offsets and offsets at or beyond the end.
+ */
+/** @api text.slice(string value, int start, int stop) -> string
+ * Returns the bytes from start up to but excluding stop. Both offsets must
+ * be UTF-8 scalar boundaries. Reversed, out-of-range and split-scalar
+ * ranges trap at runtime.
+ */
+/** @api io.print(value)
+ * Writes a printable value to standard output without a trailing newline.
+ */
+/** @api io.println(value)
+ * Writes a printable value and a newline to standard output.
+ */
+/** @api io.eprintln(value)
+ * Writes a printable value and a newline to standard error.
+ */
+/** @api io.read_text(string path) -> string throws FileError
+ * Reads up to 1 MiB of UTF-8 text. Successful reads share 16 MiB of
+ * storage per process, retained until exit.
+ */
+/** @api io.create_text(string path, string contents) -> int throws FileError
+ * Creates a new file and returns the byte count. Fails if the file exists.
+ */
+/** @api io.append_text(string path, string contents) -> int throws FileError
+ * Appends to an existing file and returns the number of bytes appended.
+ */
+/** @api io.overwrite_text(string path, string contents) -> int throws FileError
+ * Replaces the contents of an existing file in place and returns the number
+ * of bytes written. The update is not atomic.
+ */
 fn builtin(string s, int p) -> int {
 	let module = token(s, p);
 	let member = expect(s, advance(s, p), ".");
@@ -84,6 +127,19 @@ fn builtin(string s, int p) -> int {
 	int i = expect(s, advance(s, member), "(");
 	int t = 0;
 	if module == "text" {
+		if name == "byte_len" || name == "is_empty" {
+			i = expression(s, i, 1);
+			check(p, result(), 3);
+			// The upper 32 bits hold the view length, even for slices.
+			machine("48C1E820");
+			if name == "is_empty" {
+				machine("4885C0");
+				machine("0F94C0");
+				machine("0FB6C0");
+				return typed(2, expect(s, i, ")"));
+			}
+			return typed(1, expect(s, i, ")"));
+		}
 		i = argument(s, i, 3);
 		i = argument(s, expect(s, i, ","), 1);
 		if name == "byte" { intrinsic(48, 2); t = 1; }

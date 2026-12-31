@@ -79,6 +79,7 @@ ldrsw x12,12; add x1,x29,x12; b 8 // 488D8D
 sdiv x12,x0,x1; msub x2,x12,x1,x0; mov x0,x12 // 489948F7F9
 ldr x0,8; b 12 // 48B8
 lsr x0,x0,#1 // 48D1E8
+lsr x0,x0,#32 // 48C1E820
 negs x0,x0 // 48F7D8
 sub x0,x29,x0,lsl #3; ldrsw x12,12; add x0,x0,x12; b 8 // 48F7D8488D84C5
 ldrsw x12,20; ldr x13,[x29,x12]; adds x13,x13,#1; str x13,[x29,x12]; b 8 // 48FF85

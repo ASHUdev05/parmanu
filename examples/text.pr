@@ -1,0 +1,20 @@
+package main
+
+import "std/io"
+import "std/text"
+
+fn main() {
+	let greeting = "é🌍"
+	io.println(text.byte_len(greeting))
+	io.println(text.is_empty(greeting))
+	let globe = text.slice(greeting, 2, 6)
+	io.println(globe)
+	assert(text.byte_len(globe) == 4)
+	assert(text.is_empty(text.slice(greeting, 2, 2)))
+	assert(text.is_empty(""))
+	assert(!text.is_empty(" "))
+	assert(text.byte_len("\u{0}") == 1)
+	assert(text.byte_len("e\u{301}") == 3)
+	assert(text.byte(greeting, -1) == -1)
+	assert(text.byte(greeting, 6) == -1)
+}

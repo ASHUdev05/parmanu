@@ -78,6 +78,7 @@ fn arm_machine(string key) -> int {
 	if key == "489948F7F9" { raw_code("0C0CC19A8281019BE0030CAA"); return 0; }
 	if key == "48B8" { raw_code("4000005803000014"); return 0; }
 	if key == "48D1E8" { raw_code("00FC41D3"); return 0; }
+	if key == "48C1E820" { raw_code("00FC60D3"); return 0; }
 	if key == "48F7D8" { raw_code("E00300EB"); return 0; }
 	if key == "48F7D8488D84C5" { raw_code("A00F00CB6C00009800000C8B02000014"); return 0; }
 	if key == "48FF85" { raw_code("AC000098AD6B6CF8AD0500B1AD6B2CF802000014"); return 0; }

@@ -107,6 +107,8 @@ Development tests still use the repository scripts.
 
 ## Writing Parmanu
 
+Run [the text example](examples/text.pr) with `parmanu run examples/text.pr`. A string such as `"é🌍"` has two Unicode scalars and six UTF-8 bytes. Use `text.byte_len` for byte offsets and `text.is_empty` for empty strings. Neither operation scans the contents.
+
 For local syntax highlighting in VS Code, [install the Parmanu TextMate grammar](https://github.com/parmanu-lang/parmanu-grammar#install-locally-in-vs-code).
 
 Read [Idiomatic Parmanu](docs/style.md) for naming, literal tab indentation, error handling, and ownership conventions. See [the multilingual example](examples/संगणना.pr) for Unicode identifiers and scalar iteration.
