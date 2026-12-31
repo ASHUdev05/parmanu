@@ -40,7 +40,39 @@ fn nested(bool flag) -> int {
 	values[1]
 }
 
+fn early(bool first, bool fast) -> int {
+	n := 3
+	let view = &n
+	if first {
+		if fast {
+			n++
+			return n
+		}
+		assert(view == 3)
+	}
+	view
+}
+
+fn chain(int choice) -> int {
+	n := 5
+	let view = &n
+	if choice == 0 {
+		n++
+	} else if choice == 1 {
+		if choice > 0 { n += 2 }
+	} else {
+		assert(view == 5)
+	}
+	n
+}
+
 fn main() {
+	assert(early(true, true) == 4)
+	assert(early(true, false) == 3)
+	assert(early(false, true) == 3)
+	assert(chain(0) == 6)
+	assert(chain(1) == 7)
+	assert(chain(2) == 5)
 	io.println(choose(true))
 	io.println(choose(false))
 	io.println(update(true))

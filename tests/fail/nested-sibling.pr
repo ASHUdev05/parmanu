@@ -1,0 +1,14 @@
+package main
+
+fn test_path(bool a, bool b) {
+	n := 3
+	let view = &n
+	if a {
+		if b { n++ }
+	} else if b {
+		n++
+		assert(view == 3)
+	}
+}
+
+fn main() { test_path(true, false) }

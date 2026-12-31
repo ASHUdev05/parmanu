@@ -37,7 +37,7 @@ Use a named receiver or positional source argument and bind the result directly 
 
 ### Conditional branches
 
-The native compiler checks the two arms of an ordinary `if` separately for references and slices declared in the immediately enclosing block. A write in one arm can proceed when only the sibling arm uses the reference. Within an arm, the owner becomes writable after the final read if the reference is also unused after the conditional.
+The native compiler checks the arms of ordinary `if` and `else if` chains separately, including nested conditionals. A write in one arm can proceed when only the sibling arm uses the reference. Within an arm, the owner becomes writable after the final read if the reference is also unused on the remaining path.
 
 ```parmanu
 fn choose(bool increment) -> int {
@@ -55,7 +55,7 @@ fn choose(bool increment) -> int {
 
 Adding `io.println(view)` after the conditional would keep the borrow live through both writes. A deferred read also keeps it live. The [branch examples](../examples/branch_loans.pr) include exclusive field access and nested slices.
 
-The analysis is conservative for chains of `else if`, early returns and views declared beyond the immediately enclosing block. It keeps outer loans live across loop iterations. Partial moves remain unsupported.
+An arm that returns directly can mutate the owner before returning even if the fallthrough path reads the reference. In the example's `early` function, only the inner returning arm increments `n`. An inner return alone does not end the outer path. The checker remains conservative across loops, switch expressions and deferred work. Partial moves remain unsupported.
 
 ### Arrays and slices
 

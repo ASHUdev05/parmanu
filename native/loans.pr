@@ -177,14 +177,32 @@ fn mentioned(string s, int start, string name) -> bool {
 	false
 }
 
-// Find the continuation of an ordinary if arm without treating quoted
-// braces as delimiters. An else-if chain is conservatively kept live.
-fn after_arm(string s, int start) -> int {
+// One frame per block depth in the unused space between the loan table
+// and call arguments. A zero first-local pointer marks a scope barrier.
+fn arm_frame() -> int {
+	let depth = io.load(1048592);
+	if depth > 1024 { io.fail(0, "conditional nesting limit"); }
+	1142100 + depth * 4
+}
+
+fn suspended_at(int v) -> int { 1141600 + (v - 1100100) / 4 }
+
+// A top-level return is only a candidate until the statement parser
+// confirms it. A nested or quoted return cannot end the enclosing path.
+fn after_arm(string s, int start, int frame) -> int {
 	int p = expect(s, start, "{");
 	int depth = 1;
+	bool member = false;
 	for depth > 0 {
 		let w = token(s, p);
 		if w == "" { io.fail(start, "unclosed conditional block"); }
+		if frame != 0 && depth == 1 && w == "return" && !member {
+			let next = token(s, advance(s, p));
+			if next != "=" && next != ":=" && next != "." && next != ")" && next != "," {
+				io.store(frame + 3, p);
+			}
+		}
+		member = w == "." || w == "?.";
 		if w == "{" { depth += 1; }
 		if w == "}" { depth -= 1; }
 		p = advance(s, p);
@@ -192,15 +210,51 @@ fn after_arm(string s, int start) -> int {
 	p
 }
 
-// The last two words in each loan record save a suspended parent view.
-// Nested arms operate on disjoint ranges of locals. Reinstate the loan
-// before checking the sibling or joining the two control-flow paths.
-fn restore_arm(int first, int limit) {
+fn enter_arm(string s, int p, int outer, int locals) -> int {
+	let frame = arm_frame();
+	int first = outer;
+	if io.load(frame - 4) != 0 { first = io.load(frame - 4); }
+	io.store(frame, first);
+	io.store(frame + 1, locals);
+	io.store(frame + 3, 0);
+	int join_at = after_arm(s, p, frame);
+	for token(s, join_at) == "else" {
+		int body = advance(s, join_at);
+		if token(s, body) == "if" {
+			for token(s, body) != "{" && token(s, body) != "" && token(s, body) != "switch" {
+				body = advance(s, body);
+			}
+		}
+		if token(s, body) == "{" { join_at = after_arm(s, body, 0); }
+		else {
+			io.store(frame + 2, join_at);
+			return first;
+		}
+	}
+	io.store(frame + 2, join_at);
+	first
+}
+
+// Follow joins only as far as the block that declared this view.
+fn live_after_arm(string s, int v, string name) -> bool {
+	int frame = arm_frame();
+	for io.load(frame) != 0 && v < io.load(frame + 1) {
+		if io.load(frame + 3) != 0 { return false; }
+		if mentioned(s, io.load(frame + 2), name) { return true; }
+		frame -= 4;
+	}
+	false
+}
+
+// Restore only views suspended in this arm. An enclosing arm may have
+// suspended a different view of the same owner.
+fn restore_arm(int first, int limit, int frame) {
 	int v = first;
 	for v < limit {
 		let record_at = loan_record(v);
 		let origin = io.load(record_at + 2);
-		if origin != 0 {
+		if origin != 0 && io.load(suspended_at(v)) == frame {
+			io.store(suspended_at(v), 0);
 			io.store(record_at, origin);
 			io.store(record_at + 1, io.load(record_at + 3));
 			io.store(record_at + 2, 0);
@@ -213,7 +267,7 @@ fn restore_arm(int first, int limit) {
 	}
 }
 
-fn finish_loans(string s, int first, int next, int locals, int join_at) {
+fn finish_loans(string s, int first, int next, int locals) {
 	int v = io.load(1048579);
 	int pinned = 0;
 	for v > first {
@@ -224,8 +278,9 @@ fn finish_loans(string s, int first, int next, int locals, int join_at) {
 		if t == 500 || t == 501 { pinned = 1; }
 		if pinned == 0 && io.load(loan_record(v)) != 0 && io.load(v + 3) < 10 {
 			let name = token(s, io.load(v));
-			if !mentioned(s, next, name) && (v >= locals || !mentioned(s, join_at, name)) {
+			if !mentioned(s, next, name) && (v >= locals || !live_after_arm(s, v, name)) {
 				if v < locals {
+					io.store(suspended_at(v), arm_frame());
 					io.store(loan_record(v) + 2, io.load(loan_record(v)));
 					io.store(loan_record(v) + 3, io.load(loan_record(v) + 1));
 				}

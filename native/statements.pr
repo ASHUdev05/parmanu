@@ -7,27 +7,27 @@ fn block(string s, int p, int root) -> int {
 	if root != 1 { io.store(1048580, locals); }
 	int i = expect(s, p, "{");
 	int first = locals;
-	int join_at = 0;
+	let frame = arm_frame();
+	io.store(frame, 0);
+	io.store(frame + 3, 0);
 	if root == 2 && io.load(1048607) > 0 {
-		first = outer;
-		join_at = after_arm(s, p);
-		if token(s, join_at) == "else" && token(s, advance(s, join_at)) == "{" {
-			join_at = after_arm(s, advance(s, join_at));
-		}
-		finish_loans(s, first, i, locals, join_at);
+		first = enter_arm(s, p, outer, locals);
+		finish_loans(s, first, i, locals);
 	}
 	io.store(1048583, 0);
 	for token(s, i) != "}" {
 		io.store(1048583, 0);
 		i = statement(s, i);
-		if io.load(1048607) > 0 { finish_loans(s, first, i, locals, join_at); }
+		if io.load(1048607) > 0 { finish_loans(s, first, i, locals); }
 	}
+	if io.load(frame + 3) > 0 { io.fail(io.load(frame + 3), "expected a return statement"); }
 	if root == 1 && io.load(1048582) != 0 && io.load(1048583) == 0 {
 		io.fail(i, "missing return value");
 	}
 	drop_lists(locals);
 	release_views(locals);
-	if first < locals { restore_arm(first, locals); }
+	if first < locals { restore_arm(first, locals, frame); }
+	io.store(frame, 0);
 	io.store(1048592, io.load(1048592) - 1);
 	io.store(1048584, stack);
 	io.store(1048579, locals);
@@ -249,6 +249,7 @@ fn statement(string s, int p) -> int {
 			if io.load(1048593) != 0 { machine("4531D2"); }
 			drop_lists(1100100);
 			machine("C9C3");
+			if io.load(arm_frame() + 3) == p { io.store(arm_frame() + 3, -p); }
 			io.store(1048583, 1);
 		}
 	}
