@@ -1,0 +1,69 @@
+package main
+import "std/io"
+
+class Item(pub int n) {}
+
+class Pair(pub Item left, pub Item right) {
+	/**
+	 * Reads both owned fields.
+	 * @return The sum of the two values.
+	 */
+	pub fn sum() -> int {
+		let a = &self.left
+		let b = &self.right
+		a.n + b.n
+	}
+}
+
+fn take_pair(take Pair p) -> int { p.sum() }
+
+fn replace(int choice) -> int {
+	p := Pair(Item(1), Item(2))
+	if choice == 0 {
+		let old = move p.left
+		p.left = Item(old.n + 3)
+	} else if choice == 1 {
+		let old = move p.right
+		p.right = Item(old.n + 5)
+	} else {
+		return take_pair(move p)
+	}
+	p.sum()
+}
+
+fn select(bool a, bool b) -> int {
+	let p = Pair(Item(4), Item(9))
+	if a {
+		if b {
+			let left = move p.left
+			return left.n
+		}
+	} else {
+		let right = move p.right
+		return right.n
+	}
+	take_pair(move p)
+}
+
+fn reset(bool first) -> int {
+	p := Pair(Item(1), Item(2))
+	if first {
+		let left = move p.left
+	} else {
+		let right = move p.right
+	}
+	p.left = Item(6)
+	p.right = Item(7)
+	p.sum()
+}
+
+fn main() {
+	io.println(replace(0))
+	io.println(replace(1))
+	io.println(replace(2))
+	assert(select(true, true) == 4)
+	assert(select(true, false) == 13)
+	assert(select(false, true) == 9)
+	assert(reset(true) == 13)
+	assert(reset(false) == 13)
+}

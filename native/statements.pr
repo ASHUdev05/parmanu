@@ -35,6 +35,14 @@ fn block(string s, int p, int root) -> int {
 	advance(s, i)
 }
 
+fn conditional_arm(string s, int p, int mark) -> int {
+	let outer = io.load(1146801);
+	if mark >= 0 { io.store(1146801, io.load(1048592) + 1); }
+	let i = block(s, p, 2);
+	io.store(1146801, outer);
+	i
+}
+
 fn control(string s, int p) -> int {
 	let start = pos();
 	let looped = token(s, p) == "for";
@@ -48,8 +56,13 @@ fn control(string s, int p) -> int {
 	}
 	machine("4885C0");
 	let otherwise = branch("0F84");
+	int mark = -1;
 	if looped { loop_open(); i = block(s, i, 0); }
-	else { i = block(s, i, 2); }
+	else {
+		mark = begin_moves(p);
+		i = conditional_arm(s, i, mark);
+		switch_moves(mark);
+	}
 	let returned = io.load(1048583);
 	if looped { relative(branch("E9"), start); loop_close(start); }
 	if !looped && token(s, i) == "else" {
@@ -57,10 +70,12 @@ fn control(string s, int p) -> int {
 		link(otherwise);
 		i = advance(s, i);
 		if token(s, i) == "if" { i = control(s, i); }
-		else { i = block(s, i, 2); }
+		else { i = conditional_arm(s, i, mark); }
+		join_moves(mark, returned, io.load(1048583));
 		link(done);
 		if returned == 0 { io.store(1048583, 0); }
 	} else {
+		if !looped { join_moves(mark, returned, 0); }
 		link(otherwise);
 		io.store(1048583, 0);
 	}

@@ -70,6 +70,6 @@ fn move_owned(string s, int p) -> int {
 	let v = receiver(s, p);
 	require_owner(s, v, p);
 	if io.load(v + 3) >= 10 { io.fail(p, "cannot move a borrowed value"); }
-	io.store(v + 3, -1);
+	io.store(moved_slot(v), -1);
 	typed(io.load(v + 1), advance(s, p))
 }

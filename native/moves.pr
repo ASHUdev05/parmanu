@@ -1,6 +1,72 @@
 // Each local has one bit per top-level field (at most 40). A set bit
-// means storage exists, but the field has transferred its value.
+// means the field can be missing. A negative mask means the whole
+// object may have moved. Never infer availability from mutability.
 fn moved_slot(int v) -> int { 1146300 + (v - 1100100) / 4 }
+
+fn move_path() -> bool {
+	let depth = io.load(1048592);
+	depth == 1 || depth == io.load(1146801) && depth > 1
+}
+
+// The conditional stack stores pairs of local mask addresses and
+// values. Only ordinary if arms inherit permission to transfer owners.
+fn begin_moves(int p) -> int {
+	if !move_path() { return -1; }
+	let start = io.load(1146800);
+	int next = start;
+	int v = 1100100;
+	for v < io.load(1048579) {
+		if object_type(io.load(v + 1)) && io.load(v + 2) < 0 {
+			if next >= 10000 { io.fail(p, "too many pending conditional owners"); }
+			let slot = moved_slot(v);
+			io.store(1160000 + next, slot);
+			io.store(1160001 + next, io.load(slot));
+			next += 2;
+		}
+		v += 4;
+	}
+	io.store(1146800, next);
+	start
+}
+
+// Save the first arm's exit masks and start the sibling with the
+// original masks, including when the sibling is an implicit fallthrough.
+fn switch_moves(int start) {
+	int i = start;
+	for i >= 0 && i < io.load(1146800) {
+		let slot = io.load(1160000 + i);
+		let exit_mask = io.load(slot);
+		io.store(slot, io.load(1160001 + i));
+		io.store(1160001 + i, exit_mask);
+		i += 2;
+	}
+}
+
+fn missing_on_either(int left, int right) -> int {
+	if left < 0 || right < 0 { return -1; }
+	if left == right { return left; }
+	int mask = 0;
+	int bit = 1;
+	for bit <= left || bit <= right {
+		if left / bit % 2 == 1 || right / bit % 2 == 1 { mask += bit; }
+		bit = bit * 2;
+	}
+	mask
+}
+
+fn join_moves(int start, int left_return, int right_return) {
+	int i = start;
+	for i >= 0 && i < io.load(1146800) {
+		let slot = io.load(1160000 + i);
+		let left = io.load(1160001 + i);
+		if left_return == 0 {
+			if right_return != 0 { io.store(slot, left); }
+			else { io.store(slot, missing_on_either(left, io.load(slot))); }
+		}
+		i += 2;
+	}
+	if start >= 0 { io.store(1146800, start); }
+}
 
 fn field_bit(int t, int slot) -> int {
 	int n = (slot - record(t) - 8) / 3;
@@ -18,8 +84,8 @@ fn field_missing(int v, int slot) -> bool {
 // Parameters, self and views never own their referent's storage.
 fn require_owner(string s, int v, int p) {
 	if io.load(loan_record(v)) != 0 { io.fail(p, "cannot move a reference"); }
-	if io.load(v + 2) >= 0 || io.load(1048592) != 1 || io.load(1048598) != 0 {
-		io.fail(p, "cannot move a borrow or conditional value");
+	if io.load(v + 2) >= 0 || !move_path() || io.load(1048598) != 0 {
+		io.fail(p, "cannot move a borrow or move in this control-flow context");
 	}
 	int j = v + 4;
 	for j < io.load(1048579) {
@@ -56,7 +122,7 @@ fn restore_field(string s, int p, int member, int assign) -> int {
 	let t = io.load(v + 1);
 	let slot = accessible_field(s, t, member);
 	if token(s, assign) != "=" || !field_missing(v, slot) { io.fail(member, "expected an uninitialized owned field"); }
-	if io.load(1048592) != 1 || io.load(1048598) != 0 { io.fail(member, "conditional field restoration is unsupported"); }
+	if !move_path() || io.load(1048598) != 0 { io.fail(member, "cannot restore a field in this control-flow context"); }
 	check_fields(v, slot, 1, member);
 	let i = expression(s, advance(s, assign), 1);
 	check(member, result(), io.load(slot + 1));

@@ -1,0 +1,14 @@
+package main
+
+class Item(pub int n) {}
+class Pair(pub Item left, pub Item right, pub int id) {}
+
+fn test_path(bool a, bool b) {
+	p := Pair(Item(1), Item(2), 2)
+	if a {
+		let all = move p
+		let copy = move p
+	}
+}
+
+fn main() { test_path(true, false) }

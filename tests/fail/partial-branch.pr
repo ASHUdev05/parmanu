@@ -8,4 +8,5 @@ class Box(pub Item item, pub int id) {
 fn main() {
 	b := Box(Item(1), 2)
 	if true { let a = move b.item }
+	assert(b.code() == 2)
 }

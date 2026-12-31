@@ -313,7 +313,7 @@ fn receiver(string s, int p) -> int {
 fn load_object(string s, int p) -> int {
 	let v = local(s, p);
 	if v == 0 || !object_type(io.load(v + 1)) { io.fail(p, "expected object"); }
-	if io.load(v + 3) == -1 { io.fail(p, "use after move"); }
+	if io.load(moved_slot(v)) < 0 { io.fail(p, "use after move"); }
 	if io.load(v + 3) >= 10 && io.load(v + 3) < 100 { io.fail(p, "exclusive loan in progress"); }
 	load_slot(io.load(v + 2));
 	v

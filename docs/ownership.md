@@ -98,7 +98,13 @@ io.println(saved.value)
 
 The [complete example](../examples/partial_moves.pr) moves two fields and restores them independently. The last line above prints `10`. The replacement has independent storage. A mutable owner can restore missing fields. Whole-object operations, including method calls and passing the owner to another function, require all fields to be present.
 
-The native subset supports direct fields on named local owners in straight-line code. Extract a nested record first to move one of its children. Conditional moves and restoration, moves through borrowed views, and moves of owners captured by pending deferred work are rejected. Scalar fields copy normally. Use `&mut` to edit a live child in place.
+The native subset supports direct fields on named local owners. Extract a nested record first to move one of its children. Moves through borrowed views and moves of owners used by pending deferred work are rejected. Scalar fields copy normally. Use `&mut` to edit a live child in place.
+
+### Conditional moves
+
+Each ordinary `if` arm starts with the ownership state that followed evaluation of its condition. After the conditional, a field is available only when it is present on every path that reaches that point. A missing `else` contributes an unchanged path. A returning arm does not constrain later code. The same rule applies to consuming the entire owner.
+
+The [conditional moves example](../examples/conditional_moves.pr) moves different fields in different arms. Assigning fresh values to both potentially missing fields makes the whole object available again. A single replacement is insufficient if the other field may still be missing. Moving in a repeating loop or through unsupported control flow remains restricted.
 
 ### Local field references
 

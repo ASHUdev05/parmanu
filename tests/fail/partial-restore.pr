@@ -9,4 +9,5 @@ fn main() {
 	b := Box(Item(1), 2)
 	let a = move b.item
 	if true { b.item = Item(2) }
+	assert(b.code() == 2)
 }
