@@ -1,0 +1,194 @@
+// The directory reader reuses its input buffer for each file. Keep the
+// requirements in the unused output arena until the lock has been checked.
+// Each record holds a match flag followed by two length-prefixed strings.
+fn requirement_next(int slot) -> int {
+	let version = slot + 2 + io.load(slot + 1)
+	version + 1 + io.load(version)
+}
+
+fn find_requirement(string name, int limit) -> int {
+	int slot = 0
+	for slot < limit {
+		if module_matches(name, slot + 1, 0, io.load(slot + 1)) { return slot }
+		slot = requirement_next(slot)
+	}
+	-1
+}
+
+fn lock_space(string s, int start) -> int {
+	int i = start
+	for text.byte(s, i) == 32 || text.byte(s, i) == 9 || text.byte(s, i) == 10 || text.byte(s, i) == 13 { i += 1 }
+	i
+}
+
+fn manifest_word(string s, int start) -> int {
+	int i = start
+	for text.byte(s, i) > 32 { i += 1 }
+	i
+}
+
+fn requirements(string s, int start) -> int {
+	int i = start
+	int limit = 0
+	int count = 0
+	for text.byte(s, i) >= 0 {
+		int stop = i
+		for text.byte(s, stop) >= 0 && text.byte(s, stop) != 10 && text.byte(s, stop) != 13 { stop += 1 }
+		let line = text.slice(s, 0, stop)
+		let key = lock_space(line, i)
+		if key < stop && token(line, key) == "require" {
+			let name = lock_space(line, key + 7)
+			let last = manifest_word(line, name)
+			let revision = lock_space(line, last)
+			let finish = manifest_word(line, revision)
+			if name == key + 7 || name == last || revision == finish || lock_space(line, finish) != stop {
+				io.fail(key, "Expected require MODULE VERSION")
+			}
+			int j = revision
+			for j < finish {
+				let c = text.byte(s, j)
+				if !digit(c) && !(letter(c) && c != 95) && !(j > revision && (c == 95 || c == 46 || c == 45)) {
+					io.fail(j, "Expected require MODULE VERSION")
+				}
+				j += 1
+			}
+			let path = text.slice(s, name, last)
+			import_path_length(path, name)
+			if count >= 1024 { io.fail(key, "too many dependencies") }
+			if find_requirement(path, limit) >= 0 { io.fail(name, "Duplicate requirement") }
+			// Three header words cost less than the discarded "require " prefix.
+			io.store(limit, 0)
+			io.store(limit + 1, last - name)
+			ascii(limit + 2, path)
+			let version = limit + 2 + last - name
+			io.store(version, finish - revision)
+			ascii(version + 1, text.slice(s, revision, finish))
+			limit = requirement_next(limit)
+			count += 1
+		} else if key < stop && !token_at(line, key, "//") && token(line, key) != "parmanu" {
+			io.fail(key, "unsupported manifest directive")
+		}
+		i = stop + 1
+	}
+	limit
+}
+
+// The installer emits literal UTF-8 strings. Escapes and control bytes
+// are not valid in its module, version, commit or digest fields.
+fn lock_string_end(string s, int start) -> int {
+	if text.byte(s, start) != 34 { io.fail(start, "expected lock string") }
+	int i = start + 1
+	for text.byte(s, i) != 34 {
+		if text.byte(s, i) < 32 || text.byte(s, i) == 92 { io.fail(i, "invalid lock string") }
+		i += 1
+	}
+	i
+}
+
+fn lock_expect(string s, int start, int c) -> int {
+	if text.byte(s, start) != c { io.fail(start, "invalid lock syntax") }
+	lock_space(s, start + 1)
+}
+
+fn lock_hex(string s, int size, int first) -> bool {
+	if byte_length(s) != size { return false }
+	int i = 0
+	for i < size {
+		let c = text.byte(s, i)
+		if !digit(c) && (c < first || c > first + 5) { return false }
+		i += 1
+	}
+	true
+}
+
+fn revision_matches(string version, string commit) -> bool {
+	// Only full commit IDs can be compared offline. Other versions are tags.
+	if byte_length(version) != 40 { return true }
+	int i = 0
+	bool matches = true
+	for i < 40 {
+		int c = text.byte(version, i)
+		if c >= 65 && c <= 70 { c += 32 }
+		if !digit(c) && (c < 97 || c > 102) { return true }
+		if c != text.byte(commit, i) { matches = false }
+		i += 1
+	}
+	matches
+}
+
+fn lock_entry(string s, int start, int limit) -> int {
+	int i = lock_expect(s, start, 123)
+	int name = -1
+	int version = -1
+	int commit = -1
+	int digest = -1
+	int count = 0
+	for count < 4 {
+		if count > 0 { i = lock_expect(s, i, 44) }
+		let stop = lock_string_end(s, i)
+		let key = text.slice(s, i + 1, stop)
+		i = lock_expect(s, lock_space(s, stop + 1), 58)
+		if key == "module" && name < 0 { name = i }
+		else if key == "version" && version < 0 { version = i }
+		else if key == "commit" && commit < 0 { commit = i }
+		else if key == "digest" && digest < 0 { digest = i }
+		else { io.fail(i, "unknown or duplicate lock field") }
+		i = lock_space(s, lock_string_end(s, i) + 1)
+		count += 1
+	}
+	let next = lock_expect(s, i, 125)
+	let slot = find_requirement(text.slice(s, name + 1, lock_string_end(s, name)), limit)
+	if slot < 0 { io.fail(name, "Unexpected lock entry") }
+	if io.load(slot) != 0 { io.fail(name, "Duplicate lock entry") }
+	let expected = slot + 2 + io.load(slot + 1)
+	let revision = text.slice(s, version + 1, lock_string_end(s, version))
+	if !module_matches(revision, expected, 0, io.load(expected)) { io.fail(version, "Locked version mismatch") }
+	let hash = text.slice(s, commit + 1, lock_string_end(s, commit))
+	if !lock_hex(hash, 40, 97) { io.fail(commit, "Invalid commit") }
+	if !revision_matches(revision, hash) { io.fail(commit, "Locked commit mismatch") }
+	if !lock_hex(text.slice(s, digest + 1, lock_string_end(s, digest)), 64, 65) { io.fail(digest, "Invalid digest") }
+	io.store(slot, 1)
+	next
+}
+
+fn check_lock(string s, int limit) {
+	let start = lock_space(s, validate_source(s))
+	if text.byte(s, start) != 91 { io.fail(start, "Expected a JSON array") }
+	int i = lock_space(s, start + 1)
+	if text.byte(s, i) != 93 {
+		i = lock_entry(s, i, limit)
+		for text.byte(s, i) == 44 { i = lock_entry(s, lock_space(s, i + 1), limit) }
+	}
+	let stop = lock_expect(s, i, 93)
+	if text.byte(s, stop) >= 0 { io.fail(stop, "trailing lock data") }
+	int slot = 0
+	for slot < limit {
+		if io.load(slot) == 0 { io.fail(i, "Missing lock entry") }
+		slot = requirement_next(slot)
+	}
+	io.println(text.slice(s, start, i + 1))
+}
+
+fn verify_lock() {
+	let limit = read_module(true)
+	if io.load(1048646) == 0 { io.fail(0, "missing parmanu.mod") }
+	directory_request(1)
+	int kind = directory_request(2)
+	bool found = false
+	for kind != 0 {
+		let path = io.read()
+		let n = byte_length(path)
+		if text.slice(path, filename_start(path, n), n) == "parmanu.sum" {
+			if kind != 2 { io.fail(0, "expected a lock file") }
+			directory_request(3)
+			check_lock(io.read(), limit)
+			directory_request(4)
+			found = true
+		}
+		kind = directory_request(2)
+	}
+	if !found {
+		if limit > 0 { io.fail(0, "Missing lock entry") }
+		io.println("[]")
+	}
+}

@@ -100,7 +100,7 @@ fn scan_package(int pkg, int part) {
 }
 
 fn collect_package() {
-	read_module()
+	read_module(false)
 	int header = 3
 	io.store(1048650, 1050000)
 	if io.load(1048646) != 0 {

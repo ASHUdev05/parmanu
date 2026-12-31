@@ -298,7 +298,9 @@ fn main() {
 	select_target();
 	if command == 3 { print_version(); }
 	else if command == 16 { init_module(); }
-	else if command == 4 { io.fail(0, "usage: parmanu build INPUT -o OUTPUT [--target TARGET] | run INPUT | check INPUT | fmt INPUT [--check | -w | -o OUTPUT] | test INPUT -o TEST [--target TARGET] | init MODULE | version (INPUT is a file, directory or - for stdin)"); }
+	else if command == 17 { io.fail(0, "verify-lock requires a directory"); }
+	else if command == 19 { verify_lock(); }
+	else if command == 4 { io.fail(0, "usage: parmanu build INPUT -o OUTPUT [--target TARGET] | run INPUT | check INPUT | fmt INPUT [--check | -w | -o OUTPUT] | test INPUT -o TEST [--target TARGET] | init MODULE | verify-lock DIR | version (INPUT is a file, directory or - for stdin)"); }
 	else if command == 6 || command == 7 || command == 8 { format_source(command); }
 	else if command == 9 || command == 10 { format_directory(command); }
 	else if command == 11 || command == 12 || command == 15 {

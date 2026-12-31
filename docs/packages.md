@@ -129,8 +129,8 @@ initializer must construct that class directly or use a positional base.
 ### Module limits
 
 Declare tests in the root package. Imports cannot traverse links, `..`, `vendor` or nested
-modules. The native compiler uses the module name for resolution and does
-not fetch dependencies or process version requirements and vendor locks.
+modules. Native builds resolve local imports only. Run
+[`verify-lock`](#checking-a-dependency-lock) separately to validate dependency metadata.
 Use the wrapper for Git dependencies.
 
 With a manifest, 512 source files share 1,027,152 bytes of staging space
@@ -160,6 +160,24 @@ resolved commit. The wrapper checks the digest and module declaration of each
 vendor snapshot once per build. Tags are not queried again during a build.
 Restore matching files from version control or run an explicit `get` for a
 changed version. Builds never repair the lockfile.
+
+### Checking a dependency lock
+
+Run `parmanu verify-lock .` from a module root. The command checks the
+manifest and lock metadata offline without compiling the project or
+reading vendor contents. On success it prints the checked JSON array,
+or `[]` if there are no requirements and no lockfile. On failure it
+exits with an error and leaves both files alone.
+
+The wrapper uses this command before checking the vendored files. It
+accepts the installer format with up to 1,024 single-line requirements.
+Each JSON object has exactly four literal UTF-8 string fields in any
+order, named `module`, `version`, `commit` and `digest`. Commits use
+40 lowercase hexadecimal digits and digests use 64 uppercase digits.
+If you hand-edited an older lock with JSON escapes, extra fields or
+comments, restore the installer-generated file or convert it to this
+format. Use one `require MODULE VERSION` per line instead of the planned
+group syntax below.
 
 For external dependencies the wrapper qualifies module symbols using a token pass. Qualified imports inside interpolated strings, complex shadowing and all Unicode identifiers in package names are not fully supported.
 

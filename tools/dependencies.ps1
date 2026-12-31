@@ -15,48 +15,24 @@ function Get-ParmanuDigest([string]$Root) {
     finally { $sha.Dispose() }
 }
 
-# Resolve the complete set before loading any package. A stale lock must not
-# select a different version just because its vendor tree still exists.
-function Get-ParmanuLockedDependencies([string]$Root) {
-    $required = [Collections.Generic.Dictionary[string,string]]::new([StringComparer]::Ordinal)
-    foreach ($line in [IO.File]::ReadAllLines("$Root/parmanu.mod")) {
-        if ($line -cnotmatch '^\s*require\b') { continue }
-        if ($line -cnotmatch '^\s*require\s+(\S+)\s+([A-Za-z0-9][A-Za-z0-9._-]*)\s*$') {
-            throw "Expected require MODULE VERSION in parmanu.mod"
-        }
-        $name = $Matches[1]
-        if ($required.ContainsKey($name)) { throw "Duplicate requirement for $name" }
-        $required.Add($name, $Matches[2])
-    }
-
-    $entries = @()
-    $path = Join-Path $Root 'parmanu.sum'
-    if (Test-Path -LiteralPath $path -PathType Leaf) {
-        $json = [IO.File]::ReadAllText($path).Trim()
-        if (!$json.StartsWith('[')) { throw 'Expected a JSON array in parmanu.sum' }
-        $entries = @($json | ConvertFrom-Json -ErrorAction Stop)
-    }
-    $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
-    foreach ($entry in $entries) {
-        $name = $entry.module
-        if ($name -isnot [string] -or !$required.ContainsKey($name)) { throw "Unexpected lock entry for $name" }
-        if (!$seen.Add($name)) { throw "Duplicate lock entry for $name" }
-        if ($entry.version -isnot [string] -or $entry.version -cne $required[$name]) {
-            throw "Locked version mismatch for $name"
-        }
-        if ($entry.commit -isnot [string] -or $entry.commit -cnotmatch '^[a-f0-9]{40}\z') {
-            throw "Invalid commit for $name"
-        }
-        if ($entry.version -cmatch '^[a-fA-F0-9]{40}\z' -and $entry.version -ine $entry.commit) {
-            throw "Locked commit mismatch for $name"
-        }
-        if ($entry.digest -isnot [string] -or $entry.digest -cnotmatch '^[A-F0-9]{64}\z') {
-            throw "Invalid digest for $name"
-        }
-    }
-    foreach ($name in $required.Keys) {
-        if (!$seen.Contains($name)) { throw "Missing lock entry for $name" }
-    }
+# Consume the bytes checked by the compiler instead of reopening the lock.
+function Get-ParmanuLockedDependencies([string]$Root, [string]$CompilerPath) {
+    $proc = [Diagnostics.Process]::new()
+    $proc.StartInfo.FileName = $CompilerPath
+    $proc.StartInfo.WorkingDirectory = $Root
+    $proc.StartInfo.Arguments = 'verify-lock .'
+    $proc.StartInfo.UseShellExecute = $false
+    $proc.StartInfo.RedirectStandardOutput = $true
+    $proc.StartInfo.RedirectStandardError = $true
+    $proc.StartInfo.StandardOutputEncoding = [Text.UTF8Encoding]::new($false,$true)
+    try {
+        [void]$proc.Start()
+        $errors = $proc.StandardError.ReadToEndAsync()
+        $json = $proc.StandardOutput.ReadToEnd()
+        $proc.WaitForExit()
+        if ($proc.ExitCode) { throw "Lock verification failed in $Root - $($errors.Result.Trim())" }
+    } finally { $proc.Dispose() }
+    $entries = @($json | ConvertFrom-Json -ErrorAction Stop)
     foreach ($entry in $entries) {
         $tree = Join-Path $Root "vendor/$($entry.commit)"
         if (!(Test-Path -LiteralPath $tree -PathType Container)) { throw "Missing vendor tree for $($entry.module)" }

@@ -1,0 +1,14 @@
+[
+  {
+    "version": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+    "module": "example.org/net",
+    "digest": "FFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFFF",
+    "commit": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+  },
+  {
+    "module": "example.org/数学",
+    "version": "v1.2.3-beta",
+    "commit": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+    "digest": "1111111111111111111111111111111111111111111111111111111111111111"
+  }
+]

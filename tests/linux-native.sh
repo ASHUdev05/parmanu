@@ -1,5 +1,6 @@
 #!/bin/sh
 set -eu
+root=$PWD
 dir=$(mktemp -d)
 . ./tools/linux-arch.sh
 install -m 755 "target/linux-$arch/parmanu" "$dir/parmanu"
@@ -34,8 +35,25 @@ mkdir project
     printf 'package lib\npub fn answer() -> int { 42 }\n' > lib/value.pr
     printf 'package main\nimport "github.com/example/संगणना/lib"\nfn main() { assert(lib.answer() == 42) }\n' > main.pr
     run ../third check .
+    test "$(run ../third verify-lock .)" = '[]'
 )
 echo 'Native module creation, Unicode imports and overwrite protection passed'
+cp -R "$root/tests/locks" locks
+run ./third verify-lock locks > verified
+cmp verified locks/parmanu.sum
+reject_lock() {
+    if run ./third verify-lock locks > verified 2>error; then exit 1; fi
+    test ! -s verified
+    grep -Fq 'parmanu.sum: error at byte' error
+    grep -Fq "$1" error
+}
+sed 's/v1.2.3-beta/other/' "$root/tests/locks/parmanu.sum" > locks/parmanu.sum
+reject_lock 'Locked version mismatch (line 10, column 16)'
+sed 's/"digest"/"module"/' "$root/tests/locks/parmanu.sum" > locks/parmanu.sum
+reject_lock 'unknown or duplicate lock field (line 5, column 15)'
+printf '[]' > locks/parmanu.sum
+reject_lock 'Missing lock entry'
+echo 'Offline dependency metadata checks passed'
 printf 'fn main() {\n  let x=1\n}\n' > 'needs formatting.pr'
 printf 'fn main() {\n\tlet x = 1\n}\n' > expected
 if run ./third fmt 'needs formatting.pr' --check > output 2>error; then exit 1; fi
@@ -127,7 +145,6 @@ done
 run ./third fmt batch -w > output
 test "$(wc -l < output)" -eq 320
 run ./third fmt batch --check
-root=$OLDPWD
 mkdir -p '新 package/nested' empty-package
 cp "$root/examples/answer/math.pr" '新 package/math.pr'
 cp "$root/examples/answer/main.pr" '新 package/main.pr'

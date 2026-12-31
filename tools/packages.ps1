@@ -117,9 +117,9 @@ function Resolve-ParmanuPackage([string]$Key, [hashtable]$Graph) {
     return $exports
 }
 
-function Resolve-ParmanuModuleSource([string]$Root, [string]$File) {
+function Resolve-ParmanuModuleSource([string]$Root, [string]$File, [string]$CompilerPath) {
     # Validate both files before choosing a resolver, even for an empty lock.
-    $locks = @(Get-ParmanuLockedDependencies $Root)
+    $locks = @(Get-ParmanuLockedDependencies $Root $CompilerPath)
     if (!$locks.Count) { return $Root }
     $graph = @{
         Root=$Root; Module=(Get-ParmanuManifest $Root); Serial=0

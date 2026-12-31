@@ -25,7 +25,7 @@ fn module_child(string path) -> bool {
 	text.byte(path, n) == 47
 }
 
-fn register_package(string path, int p) -> int {
+fn import_path_length(string path, int p) -> int {
 	let n = byte_length(path)
 	if n == 0 || n > 255 { io.fail(p, "expected an import path of 1 to 255 bytes") }
 	int i = 0
@@ -43,6 +43,11 @@ fn register_package(string path, int p) -> int {
 		}
 		i += 1
 	}
+	n
+}
+
+fn register_package(string path, int p) -> int {
+	let n = import_path_length(path, p)
 	let id = io.load(1048646)
 	if id > 0 && !module_child(path) {
 		io.fail(p, "expected a local subpackage of this module")
@@ -87,7 +92,8 @@ fn init_module() {
 	io.flush(end + 3 + byte_length(version))
 }
 
-fn read_module() {
+fn read_module(bool verify) -> int {
+	int limit = 0
 	directory_request(1)
 	int kind = directory_request(2)
 	for kind != 0 {
@@ -100,10 +106,12 @@ fn read_module() {
 			int stop = p
 			for text.byte(source, stop) > 32 { stop += 1 }
 			register_package(text.slice(source, p, stop), p)
+			if verify { limit = requirements(source, stop) }
 			directory_request(4)
 		}
 		kind = directory_request(2)
 	}
+	limit
 }
 
 fn imported_id(string path, int p, bool discover) -> int {

@@ -70,7 +70,9 @@ match variants of an [imported enum](docs/packages.md#imported-enums). Run
 `parmanu run examples/accounts` to call an [imported interface](docs/packages.md#imported-interfaces) on a class and a struct.
 Run `parmanu run examples/meters` to try [cross-package inheritance](docs/packages.md#imported-base-classes).
 Run `parmanu init github.com/owner/project` in a new project directory to
-create [parmanu.mod](docs/packages.md#modules-and-dependencies). External Git
+create [parmanu.mod](docs/packages.md#modules-and-dependencies). Run
+[`parmanu verify-lock .`](docs/packages.md#checking-a-dependency-lock) to check
+dependency metadata offline and print the validated JSON. External Git
 dependencies and documentation generation still use the PowerShell wrapper.
 
 ```powershell

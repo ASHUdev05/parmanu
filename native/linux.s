@@ -194,6 +194,13 @@ check_command:
     mov r8d, 2
     cmp rcx, 3
     jne command_build
+    cmp byte ptr [rsi], 118
+    jne run_command
+    lea rdi, [rip+verify_word]
+    call word_is
+    mov r8d, 17
+    jmp open_input
+run_command:
     cmp byte ptr [rsi], 114
     jne check_source
     lea rdi, [rip+run_word]

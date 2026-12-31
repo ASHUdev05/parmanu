@@ -159,6 +159,13 @@ check_command:
     cmp x3,#3
     b.ne command_build
     ldrb w6,[x4]
+    cmp w6,#118
+    b.ne run_command
+    adr x5,verify_word
+    bl match_word
+    mov x26,#17
+    b open_input
+run_command:
     cmp w6,#114
     b.ne check_source
     adr x5,run_word
@@ -945,6 +952,7 @@ column_label: .ascii ", column "
 close_label: .ascii ")"
 panic_msg: .ascii "runtime error\n"
 open_error: .ascii "cannot open file\n"
+verify_word: .asciz "verify-lock"
 version_word: .asciz "version"
 build_word: .asciz "build"
 check_word: .asciz "check"

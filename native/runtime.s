@@ -962,6 +962,13 @@ format_check:
 check_command:
     cmp ecx, 3
     jne command_build
+    cmp word ptr [rdx], 118
+    jne run_command
+    lea r8, [rip+verify_word]
+    call word_is
+    mov byte ptr [r15+0x600490], 17
+    jmp open_input
+run_command:
     cmp word ptr [rdx], 114
     jne check_source
     lea r8, [rip+run_word]
@@ -1539,6 +1546,7 @@ check_flag: .asciz "--check"
 write_flag: .asciz "-w"
 build_word: .asciz "build"
 test_word: .asciz "test"
+verify_word: .asciz "verify-lock"
 version_word: .asciz "version"
 output_word: .asciz "-o"
 target_word: .asciz "--target"

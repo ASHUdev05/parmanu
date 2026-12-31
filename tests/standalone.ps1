@@ -77,7 +77,28 @@ import "github.com/example/संगणना/lib"
 fn main() { assert(lib.answer() == 42) }')
             & "$dir/parmanu.exe" check .
             if ($LASTEXITCODE) { throw 'New module import failed' }
+            $empty = & "$dir/parmanu.exe" verify-lock .
+            if ($LASTEXITCODE -or $empty -cne '[]') { throw 'Empty dependency set failed' }
         } finally { Pop-Location }
+        Copy-Item -LiteralPath "$root/tests/locks" -Destination "$fixture/locks" -Recurse
+        $lockPath = "$fixture/locks/parmanu.sum"
+        $json = [IO.File]::ReadAllText($lockPath)
+        $checked = & "$dir/parmanu.exe" verify-lock locks
+        if ($LASTEXITCODE -or ($checked -join "`n") -cne $json.TrimEnd()) { throw 'Unexpected verified lock output' }
+        $cases = @{
+            'Locked version mismatch (line 10, column 16)' = $json.Replace('v1.2.3-beta','other')
+            'unknown or duplicate lock field (line 5, column 15)' = $json.Replace('"digest"','"module"')
+            'trailing lock data' = $json + 'x'
+            'Missing lock entry' = '[]'
+        }
+        foreach ($message in $cases.Keys) {
+            [IO.File]::WriteAllText($lockPath, $cases[$message])
+            $bad = Start-Process -FilePath "$dir/parmanu.exe" -ArgumentList 'verify-lock locks' -RedirectStandardOutput "$fixture/verified.txt" -RedirectStandardError "$fixture/error.txt" -WindowStyle Hidden -Wait -PassThru
+            $errorText = [IO.File]::ReadAllText("$fixture/error.txt")
+            if (!$bad.ExitCode -or !$errorText.Contains('parmanu.sum: error at byte') -or !$errorText.Contains($message) -or (Get-Item "$fixture/verified.txt").Length) {
+                throw "Invalid lock diagnostic for $message"
+            }
+        }
         $source = "fn main() {`n  let x=1`n}`n"
         [IO.File]::WriteAllText("$fixture/input.pr", $source)
         $stdout = & "$dir/parmanu.exe" fmt input.pr -o '新 copy.pr'
