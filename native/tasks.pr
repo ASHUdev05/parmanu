@@ -10,7 +10,7 @@ fn task_scope(string s, int p) -> int {
 	after
 }
 
-// Keep the worker call-free until transitive effects can be checked.
+// Permit only built-in channel operations until transitive effects can be checked.
 fn check_worker(string s, int f, int p) {
 	if f == 0 || io.load(f + 37) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 {
 		io.fail(p, "expected a worker with no result or checked errors");
@@ -19,9 +19,14 @@ fn check_worker(string s, int f, int p) {
 	let stop = after_arm(s, body, 0);
 	int i = body;
 	for i < stop {
+		let next = worker_channel(s, f, i);
+		if next != i {
+			i = next;
+			continue;
+		}
 		let w = token(s, i);
 		if w == "(" || w == "spawn" || w == "io" || w == "text" || w == "defer" || w == "errdefer" || text.byte(s, i) == 34 {
-			io.fail(i, "scoped workers require call-free scalar computation");
+			io.fail(i, "only channel operations may be called in a scoped worker");
 		}
 		i = advance(s, i);
 	}
@@ -53,6 +58,7 @@ fn task_argument(string s, int p, int spec, int marker, int dest) -> int {
 		own_fallback(t, source);
 		return next;
 	}
+	if spec == 36 { return channel_argument(s, p); }
 	if object_type(spec) {
 		check_task_record(spec, p);
 		if token(s, p) != "share" { io.fail(p, "expected share and an Arc owner"); }

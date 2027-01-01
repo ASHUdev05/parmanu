@@ -57,6 +57,8 @@ main_slot:
     jmp join_task
 .org 208
     jmp fail
+.org 216
+    jmp channel_try
 .org 224
     jmp trap
 .org 232
@@ -1806,3 +1808,28 @@ whole_digits:
 double_done:
     mov rdx, r10
     jmp write
+
+# Channel state is empty (0), full (1) or reserved (2).
+# The successful caller owns the payload until the final release store.
+channel_try:
+    mov r8, [rsp+24]
+    mov rax, [rsp+8]
+    mov ecx, 2
+    lock cmpxchg [r8], rcx
+    jne channel_busy
+    test eax, eax
+    jnz channel_receive
+    mov rcx, [rsp+16]
+    mov [r8+8], rcx
+    mov qword ptr [r8], 1
+    mov eax, 1
+    ret
+channel_receive:
+    mov rax, [r8+8]
+    mov qword ptr [r8], 0
+    mov edx, 1
+    ret
+channel_busy:
+    xor eax, eax
+    xor edx, edx
+    ret

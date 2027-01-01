@@ -1,0 +1,6 @@
+true
+false
+42
+empty
+true
+0

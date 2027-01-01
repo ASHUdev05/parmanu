@@ -1,0 +1,24 @@
+package main
+import "std/io"
+
+fn send(Channel<int> out, int value, inout bool sent) {
+	sent = out.try_send(value)
+}
+
+fn read(Channel<int> input) {
+	if let value = input.try_receive() {
+		io.println(value)
+	} else { io.println("empty") }
+}
+
+fn main() {
+	let inbox = Channel<int>()
+	bool sent = false
+	scope { spawn send(inbox, 42, &sent) }
+	io.println(sent)
+	io.println(inbox.try_send(5))
+	read(inbox)
+	read(inbox)
+	io.println(inbox.try_send(0))
+	read(inbox)
+}

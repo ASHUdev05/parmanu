@@ -59,6 +59,8 @@ main_slot:
     b join_task
 .org 208
     b fail
+.org 216
+    b channel_try
 .org 224
     b trap
 .org 232
@@ -1404,3 +1406,32 @@ first_byte:
     strb w3,[x1,#-1]!
     sub x2,x27,x1
     b write
+
+.align 2
+// Retry a lost exclusive reservation, never wait for an unavailable slot.
+channel_try:
+    ldr x9,[x28,#24]
+    ldr x11,[x28,#8]
+channel_reserve:
+    ldaxr x12,[x9]
+    cmp x12,x11
+    b.ne channel_busy
+    mov x12,#2
+    stxr w13,x12,[x9]
+    cbnz w13,channel_reserve
+    cbnz x11,channel_receive
+    ldr x12,[x28,#16]
+    str x12,[x9,#8]
+    mov x0,#1
+    stlr x0,[x9]
+    done
+channel_receive:
+    ldr x0,[x9,#8]
+    stlr xzr,[x9]
+    mov x2,#1
+    done
+channel_busy:
+    clrex
+    mov x0,#0
+    mov x2,#0
+    done

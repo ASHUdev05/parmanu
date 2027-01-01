@@ -184,7 +184,7 @@ A worker is a same-package, non-generic procedure with a block body. The [task a
 
 Each exclusive loan begins when its argument is evaluated. The parent cannot read, write or lend that local until the join. A view with a later use prevents spawning. Parameters, fields, references, objects and shared owners cannot be borrowed exclusively by a task.
 
-Keep worker bodies to local scalar computation and control flow. The initial checker rejects calls, parentheses, string literals, I/O, deferred work and nested spawns. Workers cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution, cancellation or thread pool.
+Workers can use local scalar computation, control flow and operations on channel parameters. The checker rejects other calls, grouping parentheses, string literals, I/O, deferred work and nested spawns. Workers cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution or cancellation.
 
 ### Sharing with workers
 
@@ -197,3 +197,9 @@ The [shared worker example](../examples/task_shared.pr) shows two concurrent rea
 A worker can consume an object through a `take Job` parameter. Write `spawn compute(move job, &result)` to transfer a local or `move batch.first` to transfer an owned field. A moved field can be initialized again while the worker uses its independent storage. See the [worker move example](../examples/task_move.pr).
 
 The concrete type must match exactly, contain only transferable scalar fields and require no cleanup. Existing restrictions on partial moves, live borrows, repeated loop paths and deferred uses apply across the `scope` boundary. A move remains effective after the join.
+
+### Integer channels
+
+Use `let inbox = Channel<int>()` to create one empty slot in the current stack frame. Pass its name to a `Channel<int>` parameter in a normal call or a scoped worker. Handles cannot be copied into another binding, returned, moved or passed by `inout`. All tasks using the channel join before the slot expires.
+
+The [channel example](../examples/channels.pr) sends a value from a worker. `inbox.try_send(value)` returns true if it stores the integer. `inbox.try_receive()` returns `Optional<int>` and removes a received integer. Zero is a valid message. Neither operation waits for another task. An empty receive, a full send or a busy slot reports absence or failure. The slot uses atomic reservation and release, with no fairness guarantee or implicit close.
