@@ -188,9 +188,9 @@ Workers can use local scalar computation, control flow, verified helpers and ope
 
 ### Worker helper calls
 
-The [helper example](../examples/task_helpers.pr) calls a chain of arithmetic functions before sending a result. A helper must be a same-package, non-generic function with a block body. Each parameter is a scalar input or scalar `inout` loan, and the result is a scalar or absent. The allowed scalars are `int`, `bool`, `char` and `f64`.
+The [helper example](../examples/task_helpers.pr) calls a chain of arithmetic functions before sending a result. A helper must be a non-generic function with a block body. Each parameter is a scalar input or scalar `inout` loan, and the result is a scalar or absent. The allowed scalars are `int`, `bool`, `char` and `f64`.
 
-The compiler checks each reachable body, including branches that might never run. It rejects recursive call cycles, qualified calls other than channel operations, string literals, I/O, deferred work other than channel shutdown, nested spawns and checked errors. Grouping parentheses are supported after `=`, `(`, `,` and the arithmetic operators `+`, `-`, `*`, `/`.
+The compiler checks each reachable body, including branches that might never run. It rejects recursive call cycles, qualified calls other than channel operations and imported package functions, string literals, I/O, deferred work other than channel shutdown, nested spawns and checked errors. Grouping parentheses are supported after `=`, `(`, `,` and the arithmetic operators `+`, `-`, `*`, `/`.
 
 ### Sharing with workers
 

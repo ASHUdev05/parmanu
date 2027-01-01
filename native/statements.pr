@@ -296,6 +296,7 @@ fn statement(string s, int p) -> int {
 }
 
 fn compile_function(string s, int f) {
+	io.store(1876701, f);
 	select_function_file(f);
 	io.store(f + 4, pos());
 	io.store(1048588, io.load(f + 38));
@@ -419,6 +420,7 @@ fn compile_source(int command) {
 		if io.load(f + 37) != -1 && io.load(record(io.load(owner(f))) + 5) == 0 { compile_function(s, f); }
 		f += 40;
 	}
+	verify_workers(s);
 	if command != 5 && throws_type(entry) == 0 { relative(529, io.load(entry + 4)); }
 	else if command != 5 {
 		link(529);

@@ -32,7 +32,7 @@ if ((& "$fixture/answer.exe") -ne '42') { throw 'Native directory build failed' 
 Push-Location "$fixture/library"
 try {
     & $driver init github.com/example/math
-    [IO.File]::WriteAllLines("$PWD/lib.pr",@('package math','pub fn twice(int n) -> int { n * 2 }'))
+    [IO.File]::WriteAllLines("$PWD/lib.pr",@('package math','import "std/io"','fn double(int n) -> int { n * 2 }','pub fn twice(int n) -> int { double(n) }','fn log(int n) { io.println(n) }','pub fn trace(int n) { log(n) }'))
     git init --quiet
     git add lib.pr parmanu.mod
     git -c user.name=Test -c user.email=test@example.invalid -c commit.gpgSign=false commit --quiet -m fixture
@@ -43,6 +43,11 @@ Push-Location "$fixture/app"
 try {
     & $driver init github.com/example/app
     & $driver get github.com/example/math@v1 "$fixture/library"
+    $imports = @('package main','import "std/io"','import "github.com/example/math"')
+    [IO.File]::WriteAllLines("$PWD/main.pr", $imports + @('fn work() { math.trace(21) }','fn main() { spawn work() }'))
+    Assert-CheckRejected 'operation unavailable in a scoped worker'
+    [IO.File]::WriteAllLines("$PWD/main.pr", $imports + @('fn double(int n) -> int { io.println(n) n }','fn work(inout int result) { result = math.twice(21) }','fn main() { int result = 0 scope { spawn work(&result) } io.println(result) }'))
+    if ((& $driver run .) -ne '42') { throw 'Imported worker helper failed' }
     [IO.File]::WriteAllLines("$PWD/main.pr",@('package main','import "std/io"','import "github.com/example/math"','fn main() { io.println(math.twice(21)) }'))
     & $driver build . "$fixture/app.exe"
     if ((& "$fixture/app.exe") -ne '42') { throw 'Unexpected result' }

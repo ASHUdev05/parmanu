@@ -14,11 +14,33 @@ fn task_scope(string s, int p) -> int {
 // 0 for unseen, 1 for the active path and 2 for a verified body.
 fn worker_state(int f) -> int { 1874000 + (f - 1050000) / 40 }
 
-fn check_helper(string s, int p) {
-	let name = token(s, p);
-	let f = lookup(s, name);
-	if f == 0 || class_id(s, name) != 0 || io.load(f + 37) != 0 || throws_type(f) != 0 {
-		io.fail(p, "expected a same-package non-throwing scalar helper");
+// Keep the actual binding so a local shadowing an import cannot
+// disguise a method call as an approved package function.
+fn imported_calls(int f) -> int { 1876800 + (f - 1050000) / 40 }
+
+fn remember_import(int member, int target) {
+	let head = imported_calls(io.load(1876701));
+	let slot = 1880000 + io.load(1876700) * 3;
+	if slot + 3 > 1950000 { io.fail(member, "too many imported calls"); }
+	io.store(1876700, io.load(1876700) + 1);
+	io.store(slot, io.load(head));
+	io.store(slot + 1, member);
+	io.store(slot + 2, target);
+	io.store(head, slot);
+}
+
+fn imported_helper(int f, int member) -> int {
+	int slot = io.load(imported_calls(f));
+	for slot != 0 {
+		if io.load(slot + 1) == member { return io.load(slot + 2); }
+		slot = io.load(slot);
+	}
+	0
+}
+
+fn check_helper(string s, int p, int f) {
+	if f == 0 || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(p, "expected a non-throwing scalar helper");
 	}
 	if io.load(f + 2) != 0 && !task_scalar(io.load(f + 2)) {
 		io.fail(p, "worker helper must return a scalar or no value");
@@ -39,6 +61,9 @@ fn check_worker_body(string s, int f, int p) {
 	if io.load(state) == 2 { return; }
 	if io.load(state) == 1 { io.fail(p, "recursive worker call"); }
 	io.store(state, 1);
+	let file = io.load(1048647);
+	let pkg = io.load(1048648);
+	select_function_file(f);
 	let body = io.load(f + 1);
 	if token(s, body) != "{" { io.fail(p, "worker functions need a block body"); }
 	let stop = after_arm(s, body, 0);
@@ -73,7 +98,17 @@ fn check_worker_body(string s, int f, int p) {
 				continue;
 			}
 			if token(s, next) == "(" {
-				check_helper(s, i);
+				if class_id(s, w) != 0 { io.fail(i, "unsupported worker constructor"); }
+				check_helper(s, i, lookup(s, w));
+				previous = "(";
+				i = advance(s, next);
+				continue;
+			}
+		}
+		if previous == "." && token(s, next) == "(" {
+			let target = imported_helper(f, i);
+			if target != 0 {
+				check_helper(s, i, target);
 				previous = "(";
 				i = advance(s, next);
 				continue;
@@ -85,6 +120,8 @@ fn check_worker_body(string s, int f, int p) {
 		previous = w;
 		i = next;
 	}
+	io.store(1048647, file);
+	io.store(1048648, pkg);
 	io.store(state, 2);
 }
 
@@ -92,7 +129,17 @@ fn check_worker(string s, int f, int p) {
 	if f == 0 || io.load(f + 37) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 {
 		io.fail(p, "expected a worker with no result or checked errors");
 	}
-	check_worker_body(s, f, p);
+	io.store(1875400 + (f - 1050000) / 40, p + 1);
+}
+
+// Imported helpers may be compiled after their callers.
+fn verify_workers(string s) {
+	int f = 1050000;
+	for f < io.load(1048578) {
+		let site = io.load(1875400 + (f - 1050000) / 40);
+		if site != 0 { check_worker_body(s, f, site - 1); }
+		f += 40;
+	}
 }
 
 // Exact concrete types prevent a derived record from hiding a field
