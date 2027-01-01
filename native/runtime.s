@@ -1809,18 +1809,26 @@ double_done:
     mov rdx, r10
     jmp write
 
-# Header: reservation, count, read position, capacity. Aligned stores
-# release the reservation on x64. A busy caller must never clear it.
+# Header: lock and waiter count, count with closed bit, head, capacity.
+# Operations 0/1 try, 2/3 wait, 4 closes. Odd operations receive.
 channel_try:
+    xor r11d, r11d
+channel_reserve:
     mov r8, [rsp+24]
     mov ecx, 1
-    xchg [r8], rcx
-    test rcx, rcx
+    xchg [r8], ecx
+    test ecx, ecx
     jnz channel_busy
-    mov r9, [r8+8]
+    sub [r8+4], r11d
+    mov r9d, [r8+8]
     mov rcx, [r8+16]
-    cmp qword ptr [rsp+8], 0
-    jne channel_receive
+    mov eax, [rsp+8]
+    cmp eax, 4
+    je channel_close
+    test al, 1
+    jnz channel_receive
+    test r9d, r9d
+    js channel_unavailable
     cmp r9, [r8+24]
     jae channel_unavailable
     add rcx, r9
@@ -1830,12 +1838,11 @@ channel_try:
 channel_send:
     mov rax, [rsp+16]
     mov [r8+rcx*8+32], rax
-    inc qword ptr [r8+8]
+    inc dword ptr [r8+8]
     mov eax, 1
-    mov qword ptr [r8], 0
-    ret
+    jmp channel_changed
 channel_receive:
-    test r9, r9
+    test r9d, 0x7fffffff
     jz channel_unavailable
     mov rax, [r8+rcx*8+32]
     inc rcx
@@ -1844,13 +1851,86 @@ channel_receive:
     xor ecx, ecx
 channel_advance:
     mov [r8+16], rcx
-    dec qword ptr [r8+8]
+    dec dword ptr [r8+8]
     mov edx, 1
-    mov qword ptr [r8], 0
+    jmp channel_changed
+channel_close:
+    or dword ptr [r8+8], 0x80000000
+channel_changed:
+    cmp dword ptr [r8+4], 0
+    mov dword ptr [r8], 0
+    je channel_done
+    push rax
+    push rdx
+.ifdef LINUX
+    lea rdi, [r8+8]
+    mov esi, 1
+    mov edx, 0x7fffffff
+    mov eax, 202
+    syscall
+    test rax, rax
+    js trap
+.else
+    lea rcx, [r8+8]
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 32
+    call qword ptr [r15+0x600048]
+    leave
+.endif
+    pop rdx
+    pop rax
+channel_done:
     ret
-channel_unavailable:
-    mov qword ptr [r8], 0
 channel_busy:
+    cmp dword ptr [rsp+8], 2
+    jb channel_miss
+    pause
+    jmp channel_reserve
+channel_unavailable:
+    test r9d, r9d
+    js channel_release
+    cmp eax, 2
+    jb channel_release
+    # Register under the lock. The OS checks the observed count before
+    # parking so a change between unlock and sleep cannot be missed.
+    inc dword ptr [r8+4]
+    mov dword ptr [r8], 0
+.ifdef LINUX
+    lea rdi, [r8+8]
+    xor esi, esi
+    mov edx, r9d
+    xor r10d, r10d
+    mov eax, 202
+    syscall
+    test rax, rax
+    jns channel_retry
+    cmp eax, -11
+    je channel_retry
+    cmp eax, -4
+    jne trap
+.else
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 48
+    mov [rsp+32], r9d
+    lea rcx, [r8+8]
+    lea rdx, [rsp+32]
+    mov r8d, 4
+    mov r9d, -1
+    call qword ptr [r15+0x600040]
+    leave
+    test eax, eax
+    jz trap
+.endif
+channel_retry:
+    mov r11d, 1
+    jmp channel_reserve
+channel_release:
+    mov dword ptr [r8], 0
+channel_miss:
     xor eax, eax
     xor edx, edx
     ret

@@ -20,6 +20,8 @@ parmanu build hello.pr -o hello-arm64 --target linux-arm64
 
 Use fresh output paths. Windows requires a `.exe` suffix for Windows programs. When moving a Linux executable from Windows, set its executable bit on Linux with `chmod +x`. Run each program on a compatible system.
 
+Programs using blocking channel operations on Windows require Windows 8 or newer for address-based waits. Rebuild the compiler and affected programs together. Programs using only nonblocking operations retain the previous Windows import requirements.
+
 ## Running a program
 
 Run `parmanu run hello.pr` from the extracted archive or `parmanu run .`

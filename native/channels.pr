@@ -66,23 +66,34 @@ fn channel_argument(string s, int p, int spec) -> int {
 	advance(s, p)
 }
 
+fn channel_operation(string w, int p) -> int {
+	if w == "try_send" { return 0; }
+	if w == "try_receive" { return 1; }
+	if w == "send" { return 2; }
+	if w == "receive" { return 3; }
+	if w == "close" { return 4; }
+	io.fail(p, "unknown channel operation");
+	0
+}
+
 fn channel_member(string s, int v, int member) -> int {
-	let w = token(s, member);
-	if w != "try_send" && w != "try_receive" { io.fail(member, "unknown channel operation"); }
+	let op = channel_operation(token(s, member), member);
+	if op == 2 || op == 3 { io.store(1875300, 1); }
 	int i = expect(s, advance(s, member), "(");
 	load_slot(io.load(v + 2));
 	emit(80);
 	let item = channel_item(io.load(v + 1));
 	int output = 2;
-	if w == "try_send" {
+	if op == 0 || op == 2 {
 		i = argument(s, i, item);
-		machine("31C0");
 	} else {
 		machine("31C0");
 		emit(80);
-		machine("B801000000");
-		output = 5 + item;
+		if op == 4 { output = 0; }
+		else { output = 5 + item; }
 	}
+	emit(184);
+	word32(op);
 	emit(80);
 	intrinsic(216, 3);
 	typed(output, expect(s, i, ")"))
@@ -95,8 +106,7 @@ fn worker_channel(string s, int f, int p) -> int {
 	for n < io.load(f + 3) {
 		if is_channel(io.load(f + 6 + n * 2)) && token(s, io.load(f + 5 + n * 2)) == token(s, p) {
 			let member = expect(s, advance(s, p), ".");
-			let w = token(s, member);
-			if w != "try_send" && w != "try_receive" { io.fail(member, "expected channel operation"); }
+			channel_operation(token(s, member), member);
 			return expect(s, advance(s, member), "(");
 		}
 		n += 1;

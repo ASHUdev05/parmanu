@@ -1,0 +1,8 @@
+package main
+
+fn drain(Channel<int> q) { q.receive() }
+
+fn main() {
+	let q = Channel<int>()
+	let int n = q.receive()
+}

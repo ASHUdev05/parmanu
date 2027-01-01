@@ -1408,20 +1408,27 @@ first_byte:
     b write
 
 .align 2
-// Reserve the queue before examining its count or payload.
+// Same four-word header and operation codes as the x64 runtime.
 channel_try:
+    mov w15,#0
     ldr x9,[x28,#24]
 channel_reserve:
-    ldaxr x12,[x9]
-    cbnz x12,channel_busy
-    mov x12,#1
-    stxr w13,x12,[x9]
+    ldaxr w12,[x9]
+    cbnz w12,channel_busy
+    mov w12,#1
+    stxr w13,w12,[x9]
     cbnz w13,channel_reserve
-    ldp x11,x12,[x9,#8]
+    ldr w12,[x9,#4]
+    sub w12,w12,w15
+    str w12,[x9,#4]
+    ldr w11,[x9,#8]
+    ldr x12,[x9,#16]
     ldr x13,[x9,#24]
     add x14,x9,#32
     ldr x0,[x28,#8]
-    cbnz x0,channel_receive
+    cmp x0,#4
+    b.eq channel_close
+    tbnz x0,#0,channel_receive
     cmp x11,x13
     b.hs channel_unavailable
     add x12,x12,x11
@@ -1429,26 +1436,73 @@ channel_reserve:
     csel x12,x0,x12,hs
     ldr x0,[x28,#16]
     str x0,[x14,x12,lsl #3]
-    add x11,x11,#1
-    str x11,[x9,#8]
+    add w11,w11,#1
     mov x0,#1
-    stlr xzr,[x9]
-    done
+    b channel_changed
 channel_receive:
-    cbz x11,channel_unavailable
+    tst w11,#0x7fffffff
+    b.eq channel_unavailable
     ldr x0,[x14,x12,lsl #3]
     add x12,x12,#1
     cmp x12,x13
     csel x12,xzr,x12,eq
-    sub x11,x11,#1
-    stp x11,x12,[x9,#8]
+    sub w11,w11,#1
+    str x12,[x9,#16]
     mov x2,#1
-    stlr xzr,[x9]
+    b channel_changed
+channel_close:
+    orr w11,w11,#0x80000000
+channel_changed:
+    str w11,[x9,#8]
+    ldr w12,[x9,#4]
+    stlr wzr,[x9]
+    cbz w12,channel_done
+    mov x12,x0
+    mov x13,x2
+    add x0,x9,#8
+    mov x1,#1
+    mov w2,#0x7fffffff
+    mov x8,#98
+    svc #0
+    tbnz x0,#63,channel_error
+    mov x0,x12
+    mov x2,x13
+channel_done:
     done
-channel_unavailable:
-    stlr xzr,[x9]
 channel_busy:
     clrex
+    ldr x0,[x28,#8]
+    cmp x0,#2
+    b.lo channel_miss
+    yield
+    b channel_reserve
+channel_unavailable:
+    tbnz w11,#31,channel_release
+    cmp x0,#2
+    b.lo channel_release
+    ldr w12,[x9,#4]
+    add w12,w12,#1
+    str w12,[x9,#4]
+    stlr wzr,[x9]
+    add x0,x9,#8
+    mov x1,#0
+    mov w2,w11
+    mov x3,#0
+    mov x8,#98
+    svc #0
+    cbz x0,channel_retry
+    cmn x0,#11
+    b.eq channel_retry
+    cmn x0,#4
+    b.ne channel_error
+channel_retry:
+    mov w15,#1
+    b channel_reserve
+channel_error:
+    b trap
+channel_release:
+    stlr wzr,[x9]
+channel_miss:
     mov x0,#0
     mov x2,#0
     done

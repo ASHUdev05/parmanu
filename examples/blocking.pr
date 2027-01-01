@@ -1,0 +1,47 @@
+package main
+import "std/io"
+
+fn produce(Channel<int> queue) {
+	for i in 0..100 { queue.send(i) }
+	queue.close()
+}
+
+fn consume(Channel<int> queue, inout int sum) {
+	for {
+		if let value = queue.receive() {
+			sum += value
+		} else { break }
+	}
+}
+
+fn blocked_send(Channel<int> queue, inout bool sent) {
+	sent = queue.send(2)
+}
+
+fn main() {
+	let queue = Channel<int>(3)
+	int sum = 0
+	scope {
+		spawn consume(queue, &sum)
+		spawn produce(queue)
+	}
+	io.println(sum)
+	io.println(queue.send(5))
+	let flags = Channel<bool>()
+	flags.send(false)
+	flags.close()
+	flags.close()
+	if let flag = flags.receive() { io.println(flag) }
+	if let flag = flags.receive() { io.println(flag) }
+	else { io.println("closed") }
+
+	let full = Channel<int>()
+	full.send(1)
+	bool sent = true
+	scope {
+		spawn blocked_send(full, &sent)
+		defer full.close()
+	}
+	io.println(sent)
+	if let first = full.receive() { io.println(first) }
+}

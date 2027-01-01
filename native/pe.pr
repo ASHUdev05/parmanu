@@ -26,7 +26,9 @@ fn finish_pe() {
 	let h = 88;
 	put(h, 523, 2);
 	put(h + 4, data - 512, 4);
-	put(h + 8, 1024, 4);
+	int raw_size = 1024;
+	if io.load(1875300) != 0 { raw_size = 1536; }
+	put(h + 8, raw_size, 4);
 	put(h + 16, 4096, 4);
 	put(h + 20, 4096, 4);
 	put(h + 24, 4194304, 8);
@@ -58,7 +60,7 @@ fn finish_pe() {
 	ascii(368, ".data");
 	put(376, data_memory, 4);
 	put(380, 2097152, 4);
-	put(384, 1024, 4);
+	put(384, raw_size, 4);
 	put(388, data, 4);
 	put(404, 3221225536, 4);
 	put(data + 12, 2097568, 4);
@@ -99,8 +101,22 @@ fn finish_pe() {
 	api(data, 31, "SetFileAttributesW");
 	api(data, 32, "GetEnvironmentVariableW");
 	api(data, 33, "SearchPathW");
-	// The import descriptors end at 40 and the address table starts at 128.
-	io.store(1048641, 48);
+	// Reserve space for a second descriptor and its address table.
+	io.store(1048641, 88);
 	api(data, 34, "CreateThread");
-	io.flush(data + 1024);
+	if io.load(1875300) != 0 {
+		// Keep the address-wait API set optional for older programs.
+		// Import names occupy 0x580..0x5cb, below the decimal scratch area.
+		put(h + 124, 60, 4);
+		put(h + 208, 2097216, 4);
+		put(h + 212, 352, 4);
+		put(data + 32, 2097152 + 1408, 4);
+		put(data + 36, 2097152 + 64, 4);
+		put(data + 64, 2097152 + 1448, 4);
+		put(data + 72, 2097152 + 1464, 4);
+		ascii(data + 1408, "api-ms-win-core-synch-l1-2-0.dll");
+		ascii(data + 1450, "WaitOnAddress");
+		ascii(data + 1466, "WakeByAddressAll");
+	}
+	io.flush(data + raw_size);
 }

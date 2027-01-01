@@ -214,11 +214,19 @@ Use `let inbox = Channel<int>()` to create an empty queue of capacity one in the
 
 ### Buffered channels
 
-Pass a positive integer literal to choose the capacity, for example `Channel<int>(3)`. Successfully sent messages arrive in FIFO order. Sending to a full queue or receiving from an empty queue returns immediately. Concurrent callers can retry if another operation holds the queue. The [buffered example](../examples/buffered.pr) reuses a slot after the queue fills.
+Pass a positive integer literal to choose the capacity, for example `Channel<int>(3)`. Successfully sent messages arrive in FIFO order. The `try_` operations return immediately on a full send or empty receive. Concurrent callers can retry if another operation holds the queue. The [buffered example](../examples/buffered.pr) reuses a slot after the queue fills.
 
 The new layout uses four header words plus one word per message and one handle word. Existing `Channel<int>()` programs retain capacity one but use three more frame words per channel. If a function reaches the native frame limit, reduce capacity or split the work across functions. Rebuild the entire program with one compiler version.
 
-The [channel example](../examples/channels.pr) sends a value from a worker. `inbox.try_send(value)` returns true if it stores the integer. `inbox.try_receive()` returns `Optional<int>` and removes a received integer. Zero is a valid message. Neither operation waits for another task. An empty receive, a full send or a busy queue reports absence or failure. The queue uses atomic reservation and release, with no fairness guarantee or implicit close.
+The [channel example](../examples/channels.pr) sends a value from a worker. `inbox.try_send(value)` returns true if it stores the integer. `inbox.try_receive()` returns `Optional<int>` and removes a received integer. Zero is a valid message. Neither operation waits for another task. An empty receive, a full send or a busy queue reports absence or failure. The queue uses atomic reservation and release, with no fairness guarantee.
+
+### Blocking operations and closure
+
+Use `queue.send(value)` to wait for space and `queue.receive()` to wait for a value. A successful send returns true. A receive returns `Optional<T>`. When the queue cannot make progress, the OS parks the calling thread. Other threads can continue to use the queue.
+
+Calling `queue.close()` more than once is safe. Closure wakes waiters and prevents further sends. Both send operations return false on a closed queue. Receivers can drain buffered values in FIFO order. Once the closed queue is empty, both receive operations return `None`.
+
+The [blocking example](../examples/blocking.pr) shows how to register `defer queue.close()` after spawning workers. Cleanup runs in reverse order, so the channel closes before the parent joins them. Without a producer or a close, a blocking receive may wait forever. A blocked sender likewise needs a reader or a close.
 
 ### Channel payload types
 
