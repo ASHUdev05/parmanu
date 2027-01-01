@@ -1,9 +1,20 @@
-// Type 36 is a scoped channel handle. The queue stays in
-// the declaring frame until every worker borrowing it has joined.
+// Channel handles refer to a queue in the declaring frame. Only
+// single-word payloads with no borrowed storage cross this boundary.
+fn is_channel(int t) -> bool { t >= 36 && t <= 38 }
+
+fn channel_item(int t) -> int {
+	if t == 38 { return 4; }
+	t - 35
+}
+
 fn channel_type(string s, int p) -> int {
 	let item = expect(s, advance(s, p), "<");
-	let close = expect(s, item, "int");
-	typed(36, expect(s, close, ">"))
+	let w = token(s, item);
+	int t = 36;
+	if w == "bool" { t = 37; }
+	else if w == "char" { t = 38; }
+	else if w != "int" { io.fail(item, "expected int, bool or char channel payload"); }
+	typed(t, expect(s, advance(s, item), ">"))
 }
 
 fn channel_capacity(string s, int p) -> int {
@@ -23,6 +34,7 @@ fn channel_capacity(string s, int p) -> int {
 
 fn channel_init(string s, int p, int name) -> int {
 	let open = channel_type(s, p);
+	let t = result();
 	int i = expect(s, open, "(");
 	int capacity = 1;
 	if token(s, i) != ")" {
@@ -42,13 +54,14 @@ fn channel_init(string s, int p, int name) -> int {
 	machine("488D85");
 	word32(data);
 	store_slot(handle);
-	bind(s, name, 36, handle, 0);
+	bind(s, name, t, handle, 0);
 	end
 }
 
-fn channel_argument(string s, int p) -> int {
+fn channel_argument(string s, int p, int spec) -> int {
 	let v = local(s, p);
-	if v == 0 || io.load(v + 1) != 36 { io.fail(p, "expected a named Channel<int>"); }
+	if v == 0 || !is_channel(io.load(v + 1)) { io.fail(p, "expected a named channel"); }
+	if io.load(v + 1) != spec { io.fail(p, "channel payload type mismatch"); }
 	load_slot(io.load(v + 2));
 	advance(s, p)
 }
@@ -59,15 +72,16 @@ fn channel_member(string s, int v, int member) -> int {
 	int i = expect(s, advance(s, member), "(");
 	load_slot(io.load(v + 2));
 	emit(80);
+	let item = channel_item(io.load(v + 1));
 	int output = 2;
 	if w == "try_send" {
-		i = argument(s, i, 1);
+		i = argument(s, i, item);
 		machine("31C0");
 	} else {
 		machine("31C0");
 		emit(80);
 		machine("B801000000");
-		output = 6;
+		output = 5 + item;
 	}
 	emit(80);
 	intrinsic(216, 3);
@@ -79,7 +93,7 @@ fn channel_member(string s, int v, int member) -> int {
 fn worker_channel(string s, int f, int p) -> int {
 	int n = 0;
 	for n < io.load(f + 3) {
-		if io.load(f + 6 + n * 2) == 36 && token(s, io.load(f + 5 + n * 2)) == token(s, p) {
+		if is_channel(io.load(f + 6 + n * 2)) && token(s, io.load(f + 5 + n * 2)) == token(s, p) {
 			let member = expect(s, advance(s, p), ".");
 			let w = token(s, member);
 			if w != "try_send" && w != "try_receive" { io.fail(member, "expected channel operation"); }

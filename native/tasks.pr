@@ -58,7 +58,7 @@ fn task_argument(string s, int p, int spec, int marker, int dest) -> int {
 		own_fallback(t, source);
 		return next;
 	}
-	if spec == 36 { return channel_argument(s, p); }
+	if is_channel(spec) { return channel_argument(s, p, spec); }
 	if object_type(spec) {
 		check_task_record(spec, p);
 		if token(s, p) != "share" { io.fail(p, "expected share and an Arc owner"); }

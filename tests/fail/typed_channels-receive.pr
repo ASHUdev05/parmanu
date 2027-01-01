@@ -1,0 +1,8 @@
+package main
+
+fn consume(Channel<bool> flags) { let f = flags.try_receive() }
+
+fn main() {
+	let q = Channel<bool>()
+	let Optional<int> value = q.try_receive()
+}

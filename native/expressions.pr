@@ -247,8 +247,8 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 					}
 					i = temporary_arg(s, i, param);
 				} else { i = object_arg(s, i, spec); }
-			} else if spec == 36 {
-				i = channel_argument(s, i);
+			} else if is_channel(spec) {
+				i = channel_argument(s, i, spec);
 				emit(80);
 			} else if param == 90 {
 				if spec / 100 == 1 { io.fail(i, "specify type for inout argument"); }
@@ -373,7 +373,7 @@ fn atom(string s, int p) -> int {
 			}
 			io.fail(p, "unknown package qualifier or receiver");
 		}
-		if source != 0 && io.load(source + 1) == 36 { return channel_member(s, source, member); }
+		if source != 0 && is_channel(io.load(source + 1)) { return channel_member(s, source, member); }
 		if source != 0 && dictionary(io.load(source + 1)) { return dictionary_member(s, p, source, member); }
 		if source != 0 && is_list(io.load(source + 1)) { return list_member(s, p, source, member); }
 		if source != 0 && (io.load(source + 1) >= 1000 || io.load(source + 1) == 3) {

@@ -210,6 +210,10 @@ The new layout uses four header words plus one word per message and one handle w
 
 The [channel example](../examples/channels.pr) sends a value from a worker. `inbox.try_send(value)` returns true if it stores the integer. `inbox.try_receive()` returns `Optional<int>` and removes a received integer. Zero is a valid message. Neither operation waits for another task. An empty receive, a full send or a busy queue reports absence or failure. The queue uses atomic reservation and release, with no fairness guarantee or implicit close.
 
+### Channel payload types
+
+Choose `Channel<int>`, `Channel<bool>` or `Channel<char>`. A send requires the exact element type, and receiving from `Channel<T>` produces `Optional<T>`. Capacity is independent of the element type. An ordinary function or scoped worker must declare the same channel type as the caller. The [typed channels example](../examples/typed_channels.pr) transfers Unicode scalar values and distinguishes a received `false` from an empty queue.
+
 ### A fixed worker pool
 
 The [worker pool example](../examples/worker_pool.pr) starts three native workers once per batch. They compete for messages from one channel and accumulate separate counts and sums. The parent reads their totals after all three joins. No thread is created per message.

@@ -4,4 +4,5 @@ fn consume(Channel<int> q) { let value = q.try_receive() }
 
 fn main() {
 	let q = Channel<bool>()
+	consume(q)
 }

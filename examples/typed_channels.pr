@@ -1,0 +1,20 @@
+package main
+import "std/io"
+
+fn publish(Channel<bool> flags, Channel<char> letters) {
+	flags.try_send(false)
+	letters.try_send('λ')
+	letters.try_send('🪐')
+}
+
+fn main() {
+	let flags = Channel<bool>()
+	let letters = Channel<char>(2)
+	scope { spawn publish(flags, letters) }
+	if let flag = flags.try_receive() { io.println(flag) }
+	for i in 0..3 {
+		if let letter = letters.try_receive() {
+			io.println(letter)
+		} else { io.println("empty") }
+	}
+}
