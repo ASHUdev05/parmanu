@@ -1,0 +1,28 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println("drop {self.id}") }
+}
+
+class Watch(pub Weak<Arc<Item>> item) {}
+class Holder(pub Arc<Item> item) {}
+
+fn expired() -> Watch {
+	let h = Holder(Arc<Item>(Item(1)))
+	return Watch(Weak<Arc<Item>>(share h.item))
+}
+
+fn main() {
+	let watch = expired()
+	if let value = &watch.item { io.println(value.id) }
+	else { io.println("expired") }
+	let owner = Arc<Item>(Item(2))
+	let weak = Weak<Arc<Item>>(share owner)
+	let live = Watch(Weak<Arc<Item>>(share owner))
+	if let value = &weak { io.println(value.id) }
+	if let found = &live.item {
+		let alias = Arc<Item>(share found)
+		io.println(alias.id)
+	}
+}

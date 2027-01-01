@@ -24,6 +24,7 @@ fn field_decl(string s, int start, int t) -> int {
 		i = advance(s, i);
 	} else { io.store(slot + 2, 1000 + io.load(1048648)); }
 	int k = 0;
+	int after = 0;
 	if token(s, i) == "Optional" {
 		i = box_type(s, expect(s, advance(s, i), "<"));
 		k = result();
@@ -32,14 +33,13 @@ fn field_decl(string s, int start, int t) -> int {
 		io.store(drop_routine(t), 1);
 	} else if (token(s, i) == "Rc" || token(s, i) == "Weak" || token(s, i) == "Arc") && token(s, advance(s, i)) == "<" {
 		let name = expect(s, advance(s, i), "<");
-		let payload = kind(s, name);
-		if !object_type(payload) || io.load(record(payload) + 5) != 0 { io.fail(name, "expected concrete shared payload"); }
+		after = heap_type(s, i);
+		let payload = result() % 100;
 		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(payload, name); }
 		k = payload + 900;
 		if token(s, i) == "Arc" { k = payload + 1000; }
 		if token(s, i) == "Weak" { k = payload + 500; }
-		i = advance(s, name);
-		if token(s, i) != ">" { io.fail(i, "expected closing >"); }
+		if atomic_weak(result()) { k = result(); }
 		io.store(drop_routine(t), 1);
 	} else { k = kind(s, i); }
 	int words = 1;
@@ -52,7 +52,8 @@ fn field_decl(string s, int start, int t) -> int {
 	let total = io.load(layout_slot(t, n)) + words;
 	if total >= 448 { io.fail(i, "object exceeds stack frame limit"); }
 	io.store(layout_slot(t, n + 1), total);
-	i = advance(s, i);
+	if after != 0 { i = after; }
+	else { i = advance(s, i); }
 	identifier(s, i);
 	if field(s, t, i) != 0 { io.fail(i, "duplicate field"); }
 	io.store(slot, i);

@@ -162,12 +162,16 @@ An `Rc<Item>` field holds one strong reference. Initialize it with `Rc<Item>(Ite
 
 Use `let weak = Weak<Item>(share owner)` with an existing `Rc<Item>` local or field. A weak reference keeps the allocation available for checking the count, without extending the payload's lifetime. When the last strong owner leaves scope, the payload is destroyed. The last weak reference releases the remaining storage.
 
-Use `if let value = &weak` or `if let value = &watch.item` to acquire a read-only strong owner for the successful arm. An expired reference takes the absent branch. The [weak reference example](../examples/weak.pr) covers both outcomes. Only single-threaded Rc owners support this upgrade.
+Use `if let value = &weak` or `if let value = &watch.item` to acquire a read-only strong owner for the successful arm. An expired reference takes the absent branch. The [weak reference example](../examples/weak.pr) covers both outcomes.
 
 ### Atomic shared ownership
 
-Use `let owner = Arc<Item>(Item(7))` and `let alias = Arc<Item>(share owner)` for read-only ownership with an atomic strong count. The [atomic ownership example](../examples/atomic.pr) also constructs a field and acquires an alias from it. An Arc can share only with another Arc of the same concrete type. Weak upgrades are limited to Rc.
+Use `let owner = Arc<Item>(Item(7))` and `let alias = Arc<Item>(share owner)` for read-only ownership with an atomic strong count. The [atomic ownership example](../examples/atomic.pr) also constructs a field and acquires an alias from it. An Arc can share only with another Arc of the same concrete type.
 
-The final decrement destroys the payload and frees the allocation. The compiler emits locked operations on x64 and an acquire/release exclusive loop on ARM64. Atomic counts alone do not make a payload safe to transfer between threads. Native threads and transfer checks are still planned.
+The final strong decrement destroys the payload. The allocation remains until the last weak reference is released. The compiler emits locked operations on x64 and an acquire/release exclusive loop on ARM64. Atomic counts alone do not make a payload safe to transfer between threads. Native threads and transfer checks are still planned.
+
+### Atomic weak references
+
+Use `let weak = Weak<Arc<Item>>(share owner)` with an Arc local or field. In `if let item = &weak`, the compiler acquires a strong Arc only if the count is still positive. An upgrade that loses a race with the last release takes the absent branch. The [atomic weak example](../examples/atomic_weak.pr) shows upgrades from locals and fields. The nested type distinguishes atomic owners from `Weak<Item>`, which still requires an Rc.
 
 Scoped tasks join before borrowed data expires, including on checked-error exits. Detached work requires independently valid captures. The compiler must reject unsafe transfers and unsynchronized conflicting access. Native threads precede an optional task scheduler. Reserve `unsafe` for explicitly audited low-level operations.

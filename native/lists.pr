@@ -95,7 +95,7 @@ fn cleanup(int first, int error_path) {
 				release_atomic(k - 1000, io.load(v + 2), 0);
 			} else if weak_field(k) {
 				load_slot(io.load(v + 2));
-				release_weak(k - 500, io.load(v + 2), 0);
+				release_weak(k, io.load(v + 2), 0);
 			} else if shared_field(k) {
 				load_slot(io.load(v + 2));
 				release_shared(k - 900, io.load(v + 2), 0);

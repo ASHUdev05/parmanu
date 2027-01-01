@@ -137,8 +137,17 @@ fn unwrap_block(string s, int name) -> int {
 		if weak_field(result()) {
 			saved = reserve(1, name);
 			store_slot(saved);
-			machine("488B80");
-			word32(record_words(result() - 500) * 8);
+			if atomic_weak(result()) {
+				// Increment only a nonzero count. A failed CAS retries
+				// with the observed count, so zero cannot be revived.
+				machine("488D80");
+				word32(record_words(result() % 100) * 8);
+				machine("4889C1488B014885C0740E488D5001F0480FB11175F048FFC0");
+				overflow();
+			} else {
+				machine("488B80");
+				word32(record_words(result() - 500) * 8);
+			}
 		}
 		machine("4885C0");
 	} else {
@@ -156,10 +165,13 @@ fn unwrap_block(string s, int name) -> int {
 	if saved != 0 {
 		// Rc is single-threaded. No code can release the last owner
 		// between checking the strong count and retaining this alias.
-		load_slot(saved);
-		change_count(t - 500, true, false);
-		bind(s, name, t - 500, saved, 0);
-		io.store(drop_local(locals), -2);
+		if !atomic_weak(t) {
+			load_slot(saved);
+			change_count(t - 500, true, false);
+		}
+		bind(s, name, t % 100, saved, 0);
+		if atomic_weak(t) { io.store(drop_local(locals), -3); }
+		else { io.store(drop_local(locals), -2); }
 	} else if borrowed { bind_borrow(s, name, t + 100); }
 	else {
 		let slot = reserve(1, name);

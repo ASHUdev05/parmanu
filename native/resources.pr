@@ -116,7 +116,7 @@ fn emit_drop(int t) {
 			load_slot(16);
 			machine("488B80");
 			word32(field_offset(t, slot));
-			release_weak(child - 500, 16, field_offset(t, slot));
+			release_weak(child, 16, field_offset(t, slot));
 		} else if shared_field(child) {
 			load_slot(16);
 			machine("488B80");

@@ -1,0 +1,10 @@
+package main
+
+class Item(pub int id) {}
+class Watch(pub Weak<Arc<Item>> item) {}
+
+fn main() {
+	let x = Arc<Item>(Item(1))
+	let w = Weak<Arc<Item>>(share x)
+	if let item = &w { let bad = Rc<Item>(share item) }
+}

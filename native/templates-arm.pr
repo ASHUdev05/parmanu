@@ -113,6 +113,7 @@ fn arm_machine(string key) -> int {
 	if key == "FFC0" { raw_code("00040091"); return 0; }
 	if key == "F048FF00" { raw_code("0CFC5FC88C0500B10CFC0DC8ADFFFF35"); return 0; }
 	if key == "F048FF08" { raw_code("0CFC5FC88C0500F10CFC0DC8ADFFFF35"); return 0; }
+	if key == "4889C1488B014885C0740E488D5001F0480FB11175F048FFC0" { raw_code("0CFC5FC89F0100F1A00000548C0500B10CFC0DC86DFFFF35020000145F3F03D5E0030CAA"); return 0; }
 	io.fail(0, "unknown ARM64 template");
 	0
 }
