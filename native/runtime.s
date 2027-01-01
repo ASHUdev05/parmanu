@@ -1066,6 +1066,10 @@ output_flag:
     je open_input
     cmp qword ptr [r15+0x1000118], 108
     je open_input
+    # windows-x64-obj has a suffix at index 11. The compiler validates
+    # the full name before writing any output.
+    cmp qword ptr [r15+0x1000170], 45
+    je open_input
     xor ecx, ecx
 extension_scan:
     cmp word ptr [rdx+rcx*2], 0

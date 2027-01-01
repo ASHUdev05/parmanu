@@ -96,6 +96,28 @@ fn area(Shape shape) -> f64 {
 
 `for` is the only loop keyword. Ranges use `0..10` for an exclusive end and `0..=10` for an inclusive end. Switch supports values, comma-separated alternatives, ranges, variant patterns, and `default`. Cases never fall through. Expression switches and enum switches must be exhaustive.
 
+### Calling Parmanu from C
+
+Use an object target with one `.pr` file containing `package main` and one or more public functions. No entry point is required. The [C export example](../examples/ffi/math.pr) includes this function.
+
+```parmanu
+pub fn parmanu_mix(int a, int b, int c, int d) -> int {
+	(a * b - c) / d
+}
+```
+
+The matching C declaration uses `int64_t` from `<stdint.h>` for every argument and the result. For example, on Linux x64 run these commands from the repository root with the development compiler on your path.
+
+```sh
+parmanu build examples/ffi/math.pr -o math.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
+./caller
+```
+
+The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
+
+Use ASCII export names, zero to four required `int` parameters and one `int` result. Write a single expression of up to 128 tokens using parameters, decimal integer literals, parentheses and `+`, `-`, `*`, `/`, `%`. Overflow and division by zero trap in the calling process. Imports, function calls, checked errors, generics, pointers and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+
 ### Scoped tasks
 
 A `spawn worker(&value)` statement lends a mutable integer to a native worker until the end of the enclosing block. Workers accept multiple positional scalar inputs and `inout` loans. A `Channel<T>` parameter shares a scoped FIFO queue with a default capacity of one. The native payload types are `int`, `bool` and `char`. Channels support [blocking operations and closure](ownership.md#blocking-operations-and-closure). Use `for value in queue` to drain messages until closure or cancellation. A `scope { ... }` statement introduces an explicit join point. See [scoped native tasks](ownership.md#scoped-native-tasks) for worker restrictions and cleanup rules.

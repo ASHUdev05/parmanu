@@ -1,0 +1,104 @@
+// All offsets in the object headers are file offsets. Function values
+// are relative to .text. Local arithmetic branches need no relocation.
+fn object_section(int at, int name, int kind_id, int offset, int size, int alignment) {
+	put(at, name, 4);
+	put(at + 4, kind_id, 4);
+	put(at + 24, offset, 8);
+	put(at + 32, size, 8);
+	put(at + 48, alignment, 8);
+}
+
+fn elf_object(int size, int symbols, int strings) {
+	put(0, 127, 1);
+	ascii(1, "ELF");
+	put(4, 2, 1);
+	put(5, 1, 1);
+	put(6, 1, 1);
+	put(16, 1, 2);
+	put(18, elf_arch(), 2);
+	put(20, 1, 4);
+	put(40, 64, 8);
+	put(52, 64, 2);
+	put(58, 64, 2);
+	put(60, 5, 2);
+	put(62, 3, 2);
+	// Section zero and symbol zero stay empty. Both name tables
+	// share one string section. Request a non-executable stack.
+	object_section(128, 1, 1, 736, size, 16);
+	put(136, 6, 8);
+	object_section(192, 7, 2, symbols, strings - symbols, 8);
+	put(232, 3, 4);
+	put(236, 1, 4);
+	put(248, 24, 8);
+	object_section(256, 15, 3, strings, pos() - strings, 1);
+	object_section(320, 23, 1, 736, 0, 1);
+	ascii(strings + 1, ".text");
+	ascii(strings + 7, ".symtab");
+	ascii(strings + 15, ".strtab");
+	ascii(strings + 23, ".note.GNU-stack");
+}
+
+fn coff_object(int size, int symbols, int count, int strings) {
+	put(0, 34404, 2);
+	put(2, 1, 2);
+	put(8, symbols, 4);
+	put(12, count, 4);
+	ascii(20, ".text");
+	put(36, size, 4);
+	put(40, 736, 4);
+	// Code, 16-byte alignment, executable and readable.
+	put(56, 1615855648, 4);
+	put(strings, pos() - strings, 4);
+}
+
+fn finish_object(string s, int count) {
+	let size = pos() - 736;
+	for pos() % 8 != 0 { raw_byte(0); }
+	let symbols = pos();
+	let coff = io.load(1048610) == 0;
+	int strings = symbols + 24 * (count + 1);
+	int names = strings + 39;
+	if coff {
+		strings = symbols + 18 * count;
+		names = strings + 4;
+	}
+	if names > 1046528 { io.fail(0, "object symbol table too large"); }
+	io.store(1048576, names);
+	int n = 0;
+	for n < count {
+		let f = 1050000 + n * 40;
+		let name = io.load(f);
+		let length = end(s, name) - name;
+		let offset = io.load(f + 4);
+		if coff {
+			let at = symbols + n * 18;
+			if length <= 8 { ascii(at, token(s, name)); }
+			else { put(at + 4, pos() - strings, 4); }
+			put(at + 8, offset, 4);
+			put(at + 12, 1, 2);
+			put(at + 14, 32, 2);
+			put(at + 16, 2, 1);
+		} else {
+			let at = symbols + (n + 1) * 24;
+			int limit = size;
+			if n + 1 < count { limit = io.load(f + 44); }
+			put(at, pos() - strings, 4);
+			put(at + 4, 18, 1);
+			put(at + 6, 1, 2);
+			put(at + 8, offset, 8);
+			put(at + 16, limit - offset, 8);
+		}
+		if !coff || length > 8 {
+			int j = 0;
+			for j < length {
+				raw_byte(text.byte(s, name + j));
+				j += 1;
+			}
+			raw_byte(0);
+		}
+		n += 1;
+	}
+	if coff { coff_object(size, symbols, count, strings); }
+	else { elf_object(size, symbols, strings); }
+	io.flush(pos());
+}

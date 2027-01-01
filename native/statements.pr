@@ -400,6 +400,11 @@ fn compile_source(int command) {
 	let count = io.load(1048642);
 	// Check the first boundary before taking any UTF-8 slices.
 	if count > 0 { scalar(s, 0); }
+	if io.load(1875301) != 0 {
+		if command != 1 || count != 0 { io.fail(0, "object output requires build with one source file"); }
+		compile_object(s);
+		return;
+	}
 	io.store(1048576, 512);
 	runtime_code();
 	io.store(1048578, 1050000);

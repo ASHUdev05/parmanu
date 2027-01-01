@@ -1,0 +1,19 @@
+package main
+
+/**
+ * Returns a fixed value.
+ * @return The value 42.
+ */
+pub fn answer() -> int { 42 }
+
+/**
+ * Subtracts a value from a signed product and divides the result.
+ * @param a First factor.
+ * @param b Second factor.
+ * @param c Subtrahend.
+ * @param d Nonzero divisor.
+ * @return The quotient rounded toward zero.
+ */
+pub fn parmanu_mix(int a, int b, int c, int d) -> int {
+	(a * b - c) / d
+}

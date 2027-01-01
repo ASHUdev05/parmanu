@@ -41,6 +41,15 @@ try {
         throw 'Standalone bootstrap mismatch'
     }
     foreach ($platform in 'windows-x64','linux-x64','linux-arm64') {
+        $object = "$dir/$platform-$([guid]::NewGuid()).obj"
+        & .\parmanu.exe build "$root/examples/ffi/math.pr" -o $object --target "$platform-obj"
+        if ($LASTEXITCODE) { throw "Could not emit object for $platform" }
+        $bytes = [IO.File]::ReadAllBytes($object)
+        if ($platform -eq 'windows-x64') {
+            if ([BitConverter]::ToUInt16($bytes,0) -ne 0x8664) { throw 'Expected AMD64 COFF' }
+        } elseif ([BitConverter]::ToUInt16($bytes,16) -ne 1) {
+            throw 'Expected ELF relocatable object'
+        }
         $out = "$dir/$platform-$([guid]::NewGuid()).exe"
         & .\parmanu.exe build compiler.pr -o $out --target $platform
         if ($LASTEXITCODE) { throw "Could not emit $platform" }

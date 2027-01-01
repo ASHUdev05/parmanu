@@ -19,6 +19,20 @@ run ./second build compiler.pr -o third
 cmp parmanu second
 cmp second third
 echo 'Native Linux fixed point verified'
+for platform in windows-x64 linux-x64 linux-arm64; do
+    run ./third build "$root/examples/ffi/math.pr" -o "$platform.o" --target "$platform-obj"
+done
+for invalid in "$root"/tests/ffi/reject-*.pr; do
+    if run ./third build "$invalid" -o rejected.o --target "linux-$arch-obj"; then
+        echo "Unexpected object for $invalid" >&2
+        exit 1
+    fi
+    test ! -e rejected.o
+done
+if [ -z "${QEMU:-}" ] && command -v cc >/dev/null; then
+    cc -Wall -Wextra -Werror "$root/tests/ffi/caller.c" "linux-$arch.o" -o caller
+    ./caller
+fi
 run ./third doc "$root/examples/shop" --check | grep -q 'Checked 1 exported declarations'
 run ./third doc "$root/tests/doc-example.pr" --check
 run ./third doc "$root/tests/doc-example.pr" 'reference page.html'

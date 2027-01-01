@@ -1,0 +1,3 @@
+package main
+
+fn hidden() -> int { 1 }

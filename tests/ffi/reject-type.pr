@@ -1,0 +1,3 @@
+package main
+
+pub fn bad(bool flag) -> int { 0 }

@@ -1,0 +1,109 @@
+// Object targets export leaf functions. Arguments are copied from C
+// registers to ordinary frame slots before the expression emitter runs.
+fn abi_frame(int count) {
+	if arm_target() {
+		// Save x28/x29, set both to SP and reserve 2048 bytes below
+		// them for the value stack. At most 128 tokens and four inputs.
+		raw_code("FC77BFA9FD030091FC030091FF0320D1");
+		if count > 0 { raw_code("808F1FF8"); }
+		if count > 1 { raw_code("818F1FF8"); }
+		if count > 2 { raw_code("828F1FF8"); }
+		if count > 3 { raw_code("838F1FF8"); }
+		return;
+	}
+	raw_code("554889E5");
+	if io.load(1048610) == 0 {
+		// Windows x64 uses RCX, RDX, R8, R9.
+		if count > 0 { raw_code("51"); }
+		if count > 1 { raw_code("52"); }
+		if count > 2 { raw_code("4150"); }
+		if count > 3 { raw_code("4151"); }
+	} else {
+		// System V uses RDI, RSI, RDX, RCX.
+		if count > 0 { raw_code("57"); }
+		if count > 1 { raw_code("56"); }
+		if count > 2 { raw_code("52"); }
+		if count > 3 { raw_code("51"); }
+	}
+}
+
+// Admit only operands and operators that need no runtime or relocations.
+fn abi_expression(string s, int start) {
+	int i = start;
+	int count = 0;
+	for token(s, i) != "}" {
+		let w = token(s, i);
+		let next = advance(s, i);
+		if count >= 128 { io.fail(i, "object expression exceeds 128 tokens"); }
+		if digit(text.byte(s, i)) {
+			int j = i;
+			for j < end(s, i) {
+				if !digit(text.byte(s, j)) { io.fail(j, "expected an integer"); }
+				j += 1;
+			}
+		} else if word_start(s, i) {
+			if local(s, i) == 0 || token(s, next) == "(" || w == "io" || w == "text" || w == "assert" || w == "switch" || w == "move" || w == "Some" {
+				io.fail(i, "expected an integer parameter");
+			}
+		} else if w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
+			io.fail(i, "unsupported object expression");
+		}
+		count += 1;
+		i = next;
+	}
+	if count == 0 { io.fail(start, "expected an integer expression"); }
+	let after = expression(s, start, 1);
+	check(start, result(), 1);
+	expect(s, after, "}");
+}
+
+fn abi_export(string s, int f) {
+	let name = io.load(f);
+	let count = io.load(f + 3);
+	if count > 4 || io.load(f + 2) != 1 || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(name, "expected up to four int inputs and one int result");
+	}
+	int i = name;
+	for i < end(s, name) {
+		let c = text.byte(s, i);
+		if !letter(c) && !digit(c) { io.fail(i, "expected ASCII export name"); }
+		i += 1;
+	}
+	io.store(1048579, 1100100);
+	io.store(1048580, 1100100);
+	int n = 0;
+	for n < count {
+		let arg = io.load(f + 5 + n * 2);
+		if io.load(f + 6 + n * 2) != 1 || io.load(default_slot(f, n)) != 0 {
+			io.fail(arg, "expected a required int parameter");
+		}
+		bind(s, arg, 1, -8 * (n + 1), 0);
+		n += 1;
+	}
+	io.store(f + 4, pos() - 736);
+	abi_frame(count);
+	abi_expression(s, expect(s, io.load(f + 1), "{"));
+	if arm_target() { raw_code("BF030091FC77C1A8C0035FD6"); }
+	else { raw_code("C9C3"); }
+}
+
+fn compile_object(string s) {
+	let start = expect(s, skip(s, validate_from(s, 0)), "package");
+	int i = expect(s, start, "main");
+	io.store(1048578, 1050000);
+	io.store(1048590, 40);
+	io.store(1048599, 91);
+	// All arithmetic faults branch to the same local trap.
+	io.store(1048576, 736);
+	if arm_target() { raw_code("000020D4"); }
+	else { raw_code("0F0B"); }
+	for text.byte(s, i) >= 0 {
+		let f = io.load(1048578);
+		if token(s, i) != "pub" { io.fail(i, "object files require public functions"); }
+		i = signature(s, advance(s, i));
+		abi_export(s, f);
+	}
+	let count = (io.load(1048578) - 1050000) / 40;
+	if count == 0 { io.fail(i, "expected a public function"); }
+	finish_object(s, count);
+}
