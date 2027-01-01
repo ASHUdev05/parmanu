@@ -49,8 +49,12 @@ main_slot:
     jmp overwrite_text
 .org 176
     jmp print_bool
+.org 184
+    jmp start_task
 .org 192
     jmp newline
+.org 200
+    jmp join_task
 .org 208
     jmp fail
 .org 224
@@ -1607,6 +1611,130 @@ target_word: .asciz "--target"
 exe_word: .asciz ".exe"
 open_error: .ascii "cannot open file\n"
 .include "get-x64.s"
+
+# Parent frame record: OS handle or mapping, worker trampoline, argument,
+# and kernel thread ID. The parent skips the inline five-byte worker jump.
+start_task:
+    mov rcx, [rsp+8]
+    mov rax, [rsp]
+    mov [rcx+8], rax
+    add qword ptr [rsp], 5
+.ifdef LINUX
+    xor edi, edi
+    mov esi, 0x800000
+    mov edx, 3
+    mov r10d, 0x22
+    mov r8, -1
+    xor r9d, r9d
+    mov eax, 9
+    syscall
+    test rax, rax
+    js trap
+    mov r9, [rsp+8]
+    mov [r9], rax
+    lea rsi, [rax+0x800000]
+    lea rdx, [r9+24]
+    mov r10, rdx
+    # VM, FS, FILES, SIGHAND, THREAD, SYSVSEM, PARENT_SETTID, CHILD_CLEARTID.
+    mov edi, 0x350f00
+    mov eax, 56
+    syscall
+    test rax, rax
+    js trap
+    jz task_child
+    ret
+task_child:
+    push qword ptr [r9+16]
+    call qword ptr [r9+8]
+    xor edi, edi
+    mov eax, 60
+    syscall
+    ud2
+join_task:
+    mov r9, [rsp+8]
+    lea rdi, [r9+24]
+task_wait:
+    mov edx, [rdi]
+    test edx, edx
+    jz task_reclaim
+    xor esi, esi
+    xor r10d, r10d
+    mov eax, 202
+    syscall
+    test rax, rax
+    jns task_wait
+    cmp eax, -11
+    je task_wait
+    cmp eax, -4
+    je task_wait
+    jmp trap
+task_reclaim:
+    mov rdi, [r9]
+    mov esi, 0x800000
+    mov eax, 11
+    syscall
+    test rax, rax
+    jnz trap
+    ret
+.else
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 48
+    mov r9, rcx
+    lea r8, [rip+task_child]
+    xor edx, edx
+    xor ecx, ecx
+    mov [rsp+32], rcx
+    mov [rsp+40], rcx
+    call qword ptr [r15+0x600190]
+    test rax, rax
+    jz trap
+    mov rcx, [rbp+16]
+    mov [rcx], rax
+    leave
+    ret
+task_child:
+    push r15
+    push rbx
+    push rsi
+    push rdi
+    push r12
+    push r13
+    push r14
+    lea r15, [rip+entry]
+    sub r15, 0x401000
+    push qword ptr [rcx+16]
+    call qword ptr [rcx+8]
+    add rsp, 8
+    pop r14
+    pop r13
+    pop r12
+    pop rdi
+    pop rsi
+    pop rbx
+    pop r15
+    xor eax, eax
+    ret
+join_task:
+    push rbp
+    mov rbp, rsp
+    and rsp, -16
+    sub rsp, 32
+    mov rcx, [rbp+16]
+    mov rcx, [rcx]
+    mov edx, -1
+    call qword ptr [r15+0x600158]
+    test eax, eax
+    jnz trap
+    mov rcx, [rbp+16]
+    mov rcx, [rcx]
+    call qword ptr [r15+0x6000f8]
+    test eax, eax
+    jz trap
+    leave
+    ret
+.endif
 
 # Fixed-point formatting. A negative precision means six fractional
 # digits with trailing zeroes removed. Round using the default SSE mode.

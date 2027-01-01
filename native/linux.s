@@ -11,7 +11,7 @@ startup:
 exit_error:
     mov edi, 1
 terminate:
-    mov eax, 60
+    mov eax, 231
     syscall
     ud2
 

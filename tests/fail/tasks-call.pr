@@ -1,0 +1,16 @@
+package main
+
+import "std/io"
+
+class Item(pub int id) {}
+
+fn update(inout int n) { n += 1 }
+fn output(inout int n) { io.println(n) }
+fn object(inout Item item) { item.id += 1 }
+fn returns(inout int n) -> int { n }
+
+fn main() {
+	int n = 1
+	spawn update(&n)
+	update(&n)
+}

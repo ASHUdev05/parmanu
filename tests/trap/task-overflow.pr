@@ -1,0 +1,12 @@
+package main
+import "std/io"
+
+fn overflow(inout int value) { value += 1 }
+
+fn main() {
+	int value = 9223372036854775807
+	scope {
+		spawn overflow(&value)
+	}
+	io.println("unexpected continuation")
+}

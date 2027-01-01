@@ -1,0 +1,40 @@
+package main
+import "std/io"
+
+class Failed implements Error {}
+
+fn double(inout int n) { n += n }
+
+fn accumulate(inout int n) {
+	for i in 0..1000 { n += i }
+}
+
+fn early() -> int {
+	int value = 3
+	defer io.println(value)
+	spawn double(&value)
+	return 7
+}
+
+fn main() {
+	int left = 10
+	int right = 11
+	scope {
+		spawn double(&left)
+		spawn double(&right)
+	}
+	io.println(left + right)
+	for i in 0..2 {
+		spawn double(&left)
+		if i == 0 { continue }
+		break
+	}
+	io.println(left)
+	try {
+		spawn accumulate(&right)
+		throw Failed()
+	} catch Failed e {
+		io.println(right)
+	}
+	io.println(early())
+}

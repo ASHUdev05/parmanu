@@ -51,8 +51,12 @@ main_slot:
     b overwrite_text
 .org 176
     b print_bool
+.org 184
+    b start_task
 .org 192
     b newline
+.org 200
+    b join_task
 .org 208
     b fail
 .org 224
@@ -78,7 +82,7 @@ success:
 exit_error:
     mov x0,#1
 terminate:
-    mov x8,#93
+    mov x8,#94
     svc #0
     brk #0
 command:
@@ -1006,6 +1010,76 @@ digest_word: .asciz "digest"
 get_word: .asciz "get"
 doc_word: .asciz "doc"
 .include "get-arm.s"
+
+.align 2
+// Parent frame record matches the x64 layout. The caller skips the
+// inline worker jump. The child starts with a private slot stack.
+start_task:
+    ldr x9,[x28,#8]
+    ldr x12,[x28]
+    str x12,[x9,#8]
+    add x12,x12,#4
+    str x12,[x28]
+    mov x0,#0
+    mov x1,#0x800000
+    mov x2,#3
+    mov x3,#0x22
+    mov x4,#-1
+    mov x5,#0
+    mov x8,#222
+    svc #0
+    tbnz x0,#63,task_error
+    str x0,[x9]
+    add x1,x0,#0x800,lsl #12
+    add x2,x9,#24
+    mov x3,#0
+    mov x4,x2
+    mov x0,#0xf00
+    movk x0,#0x35,lsl #16
+    mov x8,#220
+    svc #0
+    tbnz x0,#63,task_error
+    cbz x0,task_child
+    done
+task_child:
+    sub x28,sp,#0x100,lsl #12
+    ldr x12,[x9,#16]
+    str x12,[x28,#-8]!
+    adr x12,task_exit
+    str x12,[x28,#-8]!
+    ldr x12,[x9,#8]
+    br x12
+task_exit:
+    mov x0,#0
+    mov x8,#93
+    svc #0
+    brk #0
+task_error:
+    b trap
+join_task:
+    ldr x9,[x28,#8]
+    add x11,x9,#24
+task_wait:
+    ldar w2,[x11]
+    cbz w2,task_reclaim
+    mov x0,x11
+    mov x1,#0
+    mov x3,#0
+    mov x8,#98
+    svc #0
+    cbz x0,task_wait
+    cmn x0,#11
+    b.eq task_wait
+    cmn x0,#4
+    b.eq task_wait
+    b trap
+task_reclaim:
+    ldr x0,[x9]
+    mov x1,#0x800000
+    mov x8,#215
+    svc #0
+    cbnz x0,task_error
+    done
 version_word: .asciz "version"
 build_word: .asciz "build"
 check_word: .asciz "check"

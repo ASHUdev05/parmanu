@@ -75,6 +75,14 @@ fn cleanup(int first, int error_path) {
 	for v > first {
 		v -= 4;
 		let t = io.load(v + 1);
+		if t == 505 {
+			machine("50524152");
+			machine("488D85");
+			word32(io.load(v + 2));
+			emit(80);
+			intrinsic(200, 1);
+			machine("415A5A58");
+		}
 		if t == 504 {
 			machine("50524152");
 			load_slot(io.load(v + 2));

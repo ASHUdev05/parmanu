@@ -96,6 +96,10 @@ fn area(Shape shape) -> f64 {
 
 `for` is the only loop keyword. Ranges use `0..10` for an exclusive end and `0..=10` for an inclusive end. Switch supports values, comma-separated alternatives, ranges, variant patterns, and `default`. Cases never fall through. Expression switches and enum switches must be exhaustive.
 
+### Scoped tasks
+
+A `spawn worker(&value)` statement lends a mutable integer to a native worker until the end of the enclosing block. A `scope { ... }` statement introduces an explicit join point. See [scoped native tasks](ownership.md#scoped-native-tasks) for worker restrictions and cleanup rules.
+
 ## Absence and failure
 
 Safe code has no null value. `Optional<T>` is a closed generic enum with `Some(T)` and `None`. `T?` abbreviates the same type. Use `if let`, exhaustive switch, optional chaining, or a lazy fallback.

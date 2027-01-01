@@ -168,10 +168,16 @@ Use `if let value = &weak` or `if let value = &watch.item` to acquire a read-onl
 
 Use `let owner = Arc<Item>(Item(7))` and `let alias = Arc<Item>(share owner)` for read-only ownership with an atomic strong count. The [atomic ownership example](../examples/atomic.pr) also constructs a field and acquires an alias from it. An Arc can share only with another Arc of the same concrete type.
 
-The final strong decrement destroys the payload. The allocation remains until the last weak reference is released. The compiler emits locked operations on x64 and an acquire/release exclusive loop on ARM64. Atomic counts alone do not make a payload safe to transfer between threads. Native threads and transfer checks are still planned.
+The final strong decrement destroys the payload. The allocation remains until the last weak reference is released. The compiler emits locked operations on x64 and an acquire/release exclusive loop on ARM64. Atomic counts alone do not make a payload safe to transfer between threads. Object transfer between threads remains unsupported.
 
 ### Atomic weak references
 
 Use `let weak = Weak<Arc<Item>>(share owner)` with an Arc local or field. In `if let item = &weak`, the compiler acquires a strong Arc only if the count is still positive. An upgrade that loses a race with the last release takes the absent branch. The [atomic weak example](../examples/atomic_weak.pr) shows upgrades from locals and fields. The nested type distinguishes atomic owners from `Weak<Item>`, which still requires an Rc.
 
-Scoped tasks join before borrowed data expires, including on checked-error exits. Detached work requires independently valid captures. The compiler must reject unsafe transfers and unsynchronized conflicting access. Native threads precede an optional task scheduler. Reserve `unsafe` for explicitly audited low-level operations.
+### Scoped native tasks
+
+The [task example](../examples/tasks.pr) uses `scope { spawn double(&left) spawn double(&right) }` to run two workers on distinct integers. Each spawn starts an OS thread. The enclosing block joins the worker before releasing its borrowed storage. Use a shorter `scope` block to resume access earlier. Cleanup runs in reverse registration order, including on return, loop jumps and checked errors.
+
+A worker is a same-package, non-generic procedure with a block body and exactly one `inout int` parameter. Pass a mutable, unborrowed local integer. The parent cannot read it, write it, lend it or start a second worker on it until the join. A view with a later use prevents spawning. Parameters, fields, references, objects and shared owners cannot cross this boundary.
+
+Keep worker bodies to local scalar computation and control flow. The initial checker rejects calls, parentheses, string literals, I/O, deferred work and nested spawns. Workers cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution, cancellation or thread pool.

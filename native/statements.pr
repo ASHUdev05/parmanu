@@ -105,6 +105,8 @@ fn statement(string s, int p) -> int {
 		return i;
 	}
 	if w == "for" && (op == "int" || token(s, advance(s, next)) == ":=") { return counted_loop(s, next); }
+	if w == "scope" && op == "{" { return block(s, next, 0); }
+	if w == "spawn" && word_start(s, next) { return spawn_worker(s, p); }
 	if w == "defer" || w == "errdefer" { return deferred(s, p); }
 	if w == "break" || w == "continue" { return loop_jump(s, p); }
 	if w == "switch" {

@@ -2,6 +2,8 @@
 
 ## Native path
 
+Scoped tasks use runtime entries 184 and 200. The parent frame holds the OS handle or stack mapping, a jump to the worker, the borrowed address and the Linux thread ID. The compiler emits a join as part of block cleanup. Windows uses CreateThread and WaitForSingleObject. Linux uses clone with a private 8 MiB stack and waits on the kernel-cleared thread ID before unmapping the stack. Rebuild the embedded runtime fragments after editing assembly.
+
 Run `.\parmanu.ps1 bootstrap` on Windows x64. The driver concatenates the ordered [native source fragments](../native) as UTF-8 into `target/compiler.pr`. The bundled `bootstrap/windows-x64.exe` is a previous native compiler. The script checks its pinned SHA-256 before use. This detects accidental changes. Trust in the seed still depends on the source of the checkout.
 
 The seed produces a first candidate. That candidate builds a second and the second builds a third. The driver compares the second and third executable hashes and installs the second as `target/parmanu.exe` only after convergence. Rebuild uses the currently installed compiler. A fixed point demonstrates repeatability for this input, without proving compiler correctness.

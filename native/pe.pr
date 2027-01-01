@@ -48,7 +48,7 @@ fn finish_pe() {
 	put(h + 120, 2097152, 4);
 	put(h + 124, 40, 4);
 	put(h + 208, 2097280, 4);
-	put(h + 212, 280, 4);
+	put(h + 212, 288, 4);
 	ascii(328, ".text");
 	put(336, 2093056, 4);
 	put(340, 4096, 4);
@@ -99,5 +99,8 @@ fn finish_pe() {
 	api(data, 31, "SetFileAttributesW");
 	api(data, 32, "GetEnvironmentVariableW");
 	api(data, 33, "SearchPathW");
+	// The import descriptors end at 40 and the address table starts at 128.
+	io.store(1048641, 48);
+	api(data, 34, "CreateThread");
 	io.flush(data + 1024);
 }

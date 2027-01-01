@@ -1,0 +1,56 @@
+// Workers currently operate on a single exclusively borrowed integer.
+// Keep the worker call-free until transitive effects can be checked.
+fn check_worker(string s, int f, int p) {
+	if f == 0 || io.load(f + 37) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 || io.load(f + 3) != 1 || io.load(f + 6) != 101 {
+		io.fail(p, "expected a worker with one inout int and no result or checked errors");
+	}
+	let body = io.load(f + 1);
+	let stop = after_arm(s, body, 0);
+	int i = body;
+	for i < stop {
+		let w = token(s, i);
+		if w == "(" || w == "spawn" || w == "io" || w == "text" || w == "defer" || w == "errdefer" || text.byte(s, i) == 34 {
+			io.fail(i, "scoped workers require call-free scalar computation");
+		}
+		i = advance(s, i);
+	}
+}
+
+// Keep the argument locked until the enclosing block releases its task
+// record. Normal last-use analysis cannot predict when a thread finishes.
+fn spawn_worker(string s, int p) -> int {
+	let name = advance(s, p);
+	let f = lookup(s, token(s, name));
+	check_worker(s, f, name);
+	let arg = expect(s, expect(s, advance(s, name), "("), "&");
+	let v = local(s, arg);
+	if v == 0 || io.load(v + 1) != 1 || io.load(v + 3) != 1 || io.load(v + 2) >= 0 || io.load(loan_record(v)) != 0 {
+		io.fail(arg, "task requires an unborrowed mutable local int");
+	}
+	int end = expect(s, advance(s, arg), ")");
+	if token(s, end) == ";" { end = advance(s, end); }
+	let base = reserve(4, p);
+	machine("488D85");
+	word32(io.load(v + 2));
+	store_slot(base + 16);
+	machine("488D85");
+	word32(base);
+	emit(80);
+	relative(branch("E8"), 512 + 184);
+	// The child enters this jump with an ordinary Parmanu call frame.
+	let patch = io.load(1048581);
+	if patch >= 1800000 { io.fail(p, "too many calls"); }
+	io.store(patch, branch("E9"));
+	io.store(patch + 1, f);
+	io.store(1048581, patch + 2);
+	discard(1);
+	let task = io.load(1048579);
+	if task >= 1101700 { io.fail(p, "too many scoped tasks"); }
+	io.store(task, advance(s, name));
+	io.store(task + 1, 505);
+	io.store(task + 2, base);
+	io.store(task + 3, v);
+	io.store(1048579, task + 4);
+	io.store(v + 3, 11);
+	end
+}
