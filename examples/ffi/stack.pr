@@ -1,0 +1,52 @@
+package main
+
+extern "C" fn adjust(int value) -> int;
+extern "C" fn delta(f64 a, f64 b, f64 c, f64 d, f64 e, f64 f, f64 g, f64 h,
+	f64 i, int sign, f64 j) -> f64;
+extern "C" fn score(int a, int b, int c, int d, int e, int f, int g, int h,
+	int i, f64 x, int j, f64 y, f64 z, f64 u, f64 v, f64 w) -> f64;
+
+/**
+ * Reorders a batch before calling the C scoring function.
+ * @param a First reading.
+ * @param b Second reading.
+ * @param c Third reading.
+ * @param d Fourth reading.
+ * @param e Fifth reading.
+ * @param f Sixth reading.
+ * @param g Seventh reading.
+ * @param h Eighth reading.
+ * @param i Ninth reading.
+ * @param j Tenth reading.
+ * @param x First weight.
+ * @param y Second weight.
+ * @param z Third weight.
+ * @param u Fourth weight.
+ * @param v Fifth weight.
+ * @param w Sixth weight.
+ * @return Score with the original first reading added to the last.
+ */
+pub fn batch(int a, int b, int c, int d, int e, int f, int g, int h,
+	int i, int j, f64 x, f64 y, f64 z, f64 u, f64 v, f64 w) -> f64 {
+	score(j + a, i, h, g, f, e, d, c, b, w, adjust(a), v, u, z, y, x)
+}
+
+/**
+ * Reverses ten samples before computing a signed difference in C.
+ * @param a First sample.
+ * @param b Second sample.
+ * @param c Third sample.
+ * @param d Fourth sample.
+ * @param e Fifth sample.
+ * @param f Sixth sample.
+ * @param g Seventh sample.
+ * @param h Eighth sample.
+ * @param i Ninth sample.
+ * @param j Last sample.
+ * @param sign Direction of the difference.
+ * @return Signed difference between the last and first samples.
+ */
+pub fn difference(f64 a, f64 b, f64 c, f64 d, f64 e, f64 f, f64 g, f64 h,
+	f64 i, f64 j, int sign) -> f64 {
+	delta(j, i, h, g, f, e, d, c, b, sign, a)
+}

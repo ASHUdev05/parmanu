@@ -14,10 +14,50 @@ fn abi_register(int f, int index) -> int {
 	reg
 }
 
-// Save incoming arguments in parameter order and restore outgoing
-// arguments in reverse order after evaluating all nested calls.
-fn abi_transfer(int f, int index, bool incoming) {
+// A negative register number encodes the stack slot as -1 - slot.
+// Windows reserves four home slots. Linux packs only spilled arguments.
+fn abi_location(int f, int index) -> int {
+	if io.load(1048610) == 0 {
+		if index < 4 { return index; }
+		return -1 - index;
+	}
 	let reg = abi_register(f, index);
+	int limit = 8;
+	if !arm_target() && io.load(f + 6 + index * 2) == 1 { limit = 6; }
+	if reg < limit { return reg; }
+	int other = index - reg;
+	int other_limit = 8;
+	if !arm_target() && limit == 8 { other_limit = 6; }
+	int slot = reg - limit;
+	if other > other_limit { slot += other - other_limit; }
+	-1 - slot
+}
+
+fn abi_stack(int slot, bool incoming) {
+	if arm_target() {
+		// X29 points at the saved frame pair. SP addresses outgoing slots.
+		if incoming {
+			raw_byte(169);
+			raw_byte(11 + slot * 4);
+			raw_code("40F9898F1FF8");
+		} else {
+			raw_code("898740F8E9");
+			raw_byte(3 + slot * 4);
+			raw_code("00F9");
+		}
+	} else if incoming {
+		// PUSH [RBP + 16 + slot * 8] skips saved RBP and the return PC.
+		raw_code("FFB5");
+		word32(16 + slot * 8);
+	} else {
+		// POP computes the destination relative to the adjusted RSP.
+		raw_code("8F4424");
+		raw_byte(slot * 8);
+	}
+}
+fn abi_transfer(int f, int index, bool incoming) {
+	let reg = abi_location(f, index);
+	if reg < 0 { abi_stack(-1 - reg, incoming); return; }
 	let floating = io.load(f + 6 + index * 2) == 35;
 	if arm_target() {
 		// STR/LDR on the x28 value stack. The low bits select Xn or Dn.
@@ -43,16 +83,17 @@ fn abi_transfer(int f, int index, bool incoming) {
 		if reg < 2 { raw_byte(opcode + reg + 1); }
 		else { raw_byte(65); raw_byte(opcode + reg - 2); }
 	} else {
-		// RDI, RSI, RDX, RCX
+		// RDI, RSI, RDX, RCX, R8, R9
 		if reg < 2 { raw_byte(opcode + 7 - reg); }
-		else { raw_byte(opcode + 4 - reg); }
+		else if reg < 4 { raw_byte(opcode + 4 - reg); }
+		else { raw_byte(65); raw_byte(opcode + reg - 4); }
 	}
 }
 
 fn abi_frame(int f) {
 	if arm_target() {
 		// Save x28/x29 and reserve 2048 bytes for at most 128 tokens
-		// and four inputs on the value stack.
+		// and sixteen inputs on the value stack.
 		raw_code("FC77BFA9FD030091FC030091FF0320D1");
 	} else { raw_code("554889E5"); }
 	int n = 0;
@@ -92,8 +133,8 @@ fn abi_expression(string s, int start, int output) {
 fn abi_export(string s, int f) {
 	let name = io.load(f);
 	let count = io.load(f + 3);
-	if count > 4 || !abi_scalar(io.load(f + 2)) || io.load(f + 37) != 0 || throws_type(f) != 0 {
-		io.fail(name, "expected up to four int or f64 inputs and one scalar result");
+	if !abi_scalar(io.load(f + 2)) || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(name, "expected a non-generic scalar function with one int or f64 result");
 	}
 	int i = name;
 	for i < end(s, name) {

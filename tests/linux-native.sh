@@ -23,6 +23,7 @@ for platform in windows-x64 linux-x64 linux-arm64; do
     run ./third build "$root/examples/ffi/math.pr" -o "$platform.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/imports.pr" -o "$platform-imports.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/mixed.pr" -o "$platform-mixed.o" --target "$platform-obj"
+    run ./third build "$root/examples/ffi/stack.pr" -o "$platform-stack.o" --target "$platform-obj"
 done
 for invalid in "$root"/tests/ffi/reject-*.pr; do
     if run ./third build "$invalid" -o rejected.o --target "linux-$arch-obj"; then
@@ -38,6 +39,8 @@ if [ -z "${QEMU:-}" ] && command -v cc >/dev/null; then
     ./imports
     cc -Wall -Wextra -Werror "$root/tests/ffi/mixed.c" "linux-$arch-mixed.o" -o mixed
     ./mixed
+    cc -Wall -Wextra -Werror "$root/tests/ffi/stack.c" "linux-$arch-stack.o" -o stack
+    ./stack
     if cc "$root/tests/ffi/caller.c" "linux-$arch.o" "linux-$arch-imports.o" -o missing 2>missing.log; then
         echo 'Unexpected link without external C definitions' >&2
         exit 1

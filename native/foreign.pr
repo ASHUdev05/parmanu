@@ -26,21 +26,36 @@ fn abi_call(string s, int p, int open) -> int {
 		n += 1;
 	}
 	if token(s, i) != ")" { io.fail(i, "unexpected C argument"); }
+	if arm_target() {
+		// Up to eight spilled scalars, followed by LR and alignment.
+		raw_code("FF4301D1FE2300F9");
+	} else if count > 4 {
+		// Keep evaluated arguments at R11. Reserve sixteen slots,
+		// including Windows home space, and save the pre-argument RSP.
+		raw_code("4989E34883E4F04881EC90000000498D83");
+		word32(count * 8);
+		raw_code("4889842480000000");
+	}
 	for n > 0 {
 		n -= 1;
+		if !arm_target() && count > 4 {
+			// PUSH [R11 + offset] feeds the same transfer as a value pop.
+			raw_code("41FF73");
+			raw_byte((count - n - 1) * 8);
+		}
 		abi_transfer(f, n, false);
 	}
 	if arm_target() {
-		// Preserve LR across the external call.
-		raw_code("FE0F1FF8");
 		abi_relocation(f);
-		raw_code("00000094FE0741F8");
+		raw_code("00000094FE2340F9FF430191");
 	} else {
-		// Align RSP and save its old value beyond the Windows shadow space.
-		raw_code("4989E34883E4F04883EC304C895C2420E8");
+		// Small calls pop directly into registers before aligning RSP.
+		if count <= 4 { raw_code("4989E34883E4F04883EC304C895C2420"); }
+		raw_code("E8");
 		abi_relocation(f);
 		word32(0);
-		raw_code("488B642420");
+		if count <= 4 { raw_code("488B642420"); }
+		else { raw_code("488BA42480000000"); }
 	}
 	let output = io.load(f + 2);
 	if output == 35 {
