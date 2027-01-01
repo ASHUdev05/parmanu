@@ -40,6 +40,13 @@ fn guard_field(int t, int offset, int p) {
 	io.store(1048579, v + 4);
 }
 
+// The slot holds an object address, unlike an inline field guard.
+fn guard_address(int t, int offset, int p) {
+	let v = io.load(1048579);
+	guard_field(t, offset, p);
+	io.store(v + 1, 503);
+}
+
 // Register a temporary after successful evaluation so a later checked
 // argument can unwind it. The call site releases it after the last use.
 fn temporary_arg(string s, int p, int param) -> int {
@@ -49,9 +56,7 @@ fn temporary_arg(string s, int p, int param) -> int {
 	if has_cleanup(t) {
 		let offset = reserve(1, p);
 		store_slot(offset);
-		let v = io.load(1048579);
-		guard_field(t, offset, advance(s, p));
-		io.store(v + 1, 503);
+		guard_address(t, offset, advance(s, p));
 	}
 	emit(80);
 	next

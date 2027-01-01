@@ -245,16 +245,18 @@ fn spawn_worker(string s, int p) -> int {
 	let count = io.load(f + 3);
 	let base = reserve(4 + count, p);
 	let marker = advance(s, name);
+	let first = io.load(1048579);
 	int i = expect(s, marker, "(");
 	int n = 0;
 	for n < count {
 		if n > 0 { i = expect(s, i, ","); }
 		let dest = base + 32 + n * 8;
 		let spec = io.load(f + 6 + n * 2);
-		// No later argument may propagate an error before ownership passes.
-		if has_cleanup(spec - 200) && n + 1 != count { io.fail(i, "move boxed payload last"); }
 		i = task_argument(s, i, spec, marker, dest);
 		store_slot(dest);
+		if has_cleanup(spec - 200) {
+			guard_address(spec - 200, dest, marker);
+		}
 		n += 1;
 	}
 	i = expect(s, i, ")");
@@ -267,6 +269,13 @@ fn spawn_worker(string s, int p) -> int {
 	emit(80);
 	relative(branch("E8"), 512 + 184);
 	task_adapter(f, count);
+	// Earlier error paths already contain cleanup for pending moves.
+	// After launch only the worker owns them. Keep loans and Arc guards.
+	int guard = first;
+	for guard < io.load(1048579) {
+		if io.load(guard + 1) == 503 { io.store(guard + 1, 0); }
+		guard += 4;
+	}
 	let task = io.load(1048579);
 	if task >= 1101700 { io.fail(p, "too many scoped tasks"); }
 	io.store(task, marker);

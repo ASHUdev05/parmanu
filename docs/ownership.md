@@ -210,7 +210,9 @@ A record may contain inline classes and structs. The compiler checks every field
 
 ### Boxed worker payloads
 
-The [boxed worker example](../examples/boxed_workers.pr) moves a list with an `Optional<Box<Node>>` link and reads another through an Arc. The compiler follows boxed edges when checking field types, including recursive links. A moved graph cannot contain a user-defined destructor, even on a base class. Place its move last so no later argument can fail before the worker starts. The worker frees its boxes on exit. For a shared graph the parent retains ownership through the join.
+The [boxed worker example](../examples/boxed_workers.pr) moves a list with an `Optional<Box<Node>>` link and reads another through an Arc. The compiler follows boxed edges when checking field types, including recursive links. A moved graph cannot contain a user-defined destructor, even on a base class. The worker frees its boxes on exit. For a shared graph the parent retains ownership through the join.
+
+The [pending moves example](../examples/pending_moves.pr) passes two owned records with an output loan between them. Arguments are evaluated from left to right. If a later argument propagates a checked error, the parent destroys pending moves in reverse order without starting a worker. A successful launch transfers cleanup responsibility to the worker.
 
 ### Integer channels
 

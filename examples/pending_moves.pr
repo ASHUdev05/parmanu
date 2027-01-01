@@ -1,0 +1,33 @@
+package main
+import "std/io"
+
+class Node(pub int n, pub Optional<Box<Node>> next) {}
+class Failed implements Error {}
+
+fn combine(take Node a, inout int result, take Node b, int extra) {
+	result = extra
+	if let left = &a.next { result += left.n }
+	if let right = &b.next { result += right.n }
+}
+
+fn fail() -> int throws Failed { throw Failed() }
+
+fn attempt() throws Failed {
+	let a = Node(0, Some(Box<Node>(Node(3, None))))
+	let b = Node(0, Some(Box<Node>(Node(4, None))))
+	int result = 0
+	spawn combine(move a, &result, move b, fail()?)
+}
+
+fn main() {
+	let a = Node(0, Some(Box<Node>(Node(30, None))))
+	let b = Node(0, Some(Box<Node>(Node(10, None))))
+	int result = 0
+	scope { spawn combine(move a, &result, move b, 2) }
+	io.println(result)
+	try {
+		attempt()
+	} catch Failed e {
+		io.println("cancelled")
+	}
+}

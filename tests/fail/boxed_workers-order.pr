@@ -12,5 +12,6 @@ fn main() {
 	let root = Node(12, Some(Box<Node>(Node(30, None))))
 	int result = 0
 	scope { spawn sum(move root, &result) }
+	spawn sum(move root, &result)
 	io.println(result)
 }
