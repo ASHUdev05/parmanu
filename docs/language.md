@@ -199,6 +199,8 @@ Use postfix `?` to propagate declared failures, inline `catch e { ... }` or `cat
 
 ## Objects
 
+A recursive object can own a child through an `Optional<Box<T>>` field. Use `None` for an absent child. See [recursive boxed fields](ownership.md#recursive-boxed-fields) for construction, borrowing and destruction.
+
 ```parmanu
 interface Printable {
     fn display()

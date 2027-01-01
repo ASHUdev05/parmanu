@@ -77,9 +77,15 @@ fn cleanup(int first, int error_path) {
 		let t = io.load(v + 1);
 		if t == 502 {
 			machine("50524152");
-			machine("488D85");
-			word32(io.load(v + 2));
-			drop_address(io.load(v + 3));
+			let k = io.load(v + 3);
+			if boxed_field(k) {
+				load_slot(io.load(v + 2));
+				drop_box(k - 600);
+			} else {
+				machine("488D85");
+				word32(io.load(v + 2));
+				drop_address(k);
+			}
 			machine("415A5A58");
 		}
 		if object_type(t) && io.load(drop_local(v)) != 0 {

@@ -157,7 +157,7 @@ fn class_decl(string s, int start, bool exported) -> int {
 		int scan = i;
 		if token(s, scan) == "pub" { scan = advance(s, scan); }
 		let w = token(s, scan);
-		if w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" || class_id(s, w) != 0 {
+		if w == "Optional" || w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" || class_id(s, w) != 0 {
 			if io.load(r + 5) != 0 { io.fail(scan, "interface fields are forbidden"); }
 			i = field_decl(s, i, t);
 			if token(s, i) == ";" { i = advance(s, i); }
@@ -256,8 +256,8 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 	}
 	for j < count {
 		if j > 0 { i = expect(s, i, ","); }
-		i = owning_expression(s, i);
 		let slot = r + 8 + j * 3;
+		i = field_expression(s, i, io.load(slot + 1));
 		check(i, result(), io.load(slot + 1));
 		let dest = base + field_offset(t, slot);
 		if object_type(result()) {
@@ -265,7 +265,10 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 			word32(dest);
 			copy_fields(result());
 			if has_cleanup(result()) { guard_field(result(), dest, advance(s, start)); }
-		} else { store_slot(dest); }
+		} else {
+			store_slot(dest);
+			if boxed_field(result()) { guard_field(result(), dest, advance(s, start)); }
+		}
 		j += 1;
 	}
 	io.store(1048579, locals);
@@ -343,6 +346,7 @@ fn field_value(string s, int p, int member, int access) -> int {
 	let v = load_object(s, p);
 	let t = io.load(v + 1);
 	let slot = accessible_field(s, t, member);
+	if boxed_field(io.load(slot + 1)) { io.fail(member, "use if let to borrow a boxed field"); }
 	if field_missing(v, slot) { io.fail(member, "use of moved field"); }
 	if io.load(1048606) != 0 && v == 1101800 && io.load(1740000 + (slot - record(t) - 8) / 3) == 0 {
 		io.fail(member, "field read before initialization");

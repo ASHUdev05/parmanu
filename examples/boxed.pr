@@ -1,0 +1,41 @@
+package main
+import "std/io"
+
+class Node(pub int n, pub Optional<Box<Node>> next) {
+	fn deinit() { io.println("drop {self.n}") }
+}
+
+fn total(Node node) -> int {
+	if let child = &node.next {
+		return node.n + total(child)
+	}
+	node.n
+}
+
+fn chain() -> Node {
+	let tail = Node(3, None)
+	let mid = Node(2, Some(Box<Node>(move tail)))
+	return Node(1, Some(Box<Node>(move mid)))
+}
+
+class Pair(pub Optional<Box<Node>> left, pub Optional<Box<Node>> right) {}
+class Failed implements Error {}
+class Pending(pub Optional<Box<Node>> first, pub int last) {}
+
+fn fail() -> int throws Failed { throw Failed() }
+
+fn work() throws Failed {
+	let pending = Pending(Some(Box<Node>(Node(7, None))), fail()?)
+}
+
+fn main() {
+	let root = chain()
+	io.println(total(root))
+	let pair = Pair(Some(Box<Node>(Node(4, None))), Some(Box<Node>(Node(5, None))))
+	if let left = &pair.left { io.println(left.n) }
+	try {
+		work()
+	} catch Failed e {
+		io.println("caught")
+	}
+}

@@ -26,7 +26,7 @@ fn optional_member(string s, int p) -> int {
 		io.store(1048592, io.load(1048592) - 1);
 	} else {
 		let slot = accessible_field(s, t, member);
-		if object_type(io.load(slot + 1)) { io.fail(member, "unwrap the owner before borrowing its field"); }
+		if object_type(io.load(slot + 1)) || boxed_field(io.load(slot + 1)) { io.fail(member, "unwrap the owner before borrowing its field"); }
 		machine("488B80");
 		word32(field_offset(t, slot));
 		io.store(1048577, io.load(slot + 1));
@@ -129,26 +129,43 @@ fn destructure(string s, int p) -> int {
 
 fn unwrap_block(string s, int name) -> int {
 	let eq = expect(s, advance(s, name), "=");
-	int i = expression(s, eq, 1);
+	int i = eq;
+	let borrowed = token(s, eq) == "&";
+	if borrowed {
+		i = box_view(s, eq);
+		machine("4885C0");
+	} else {
+		i = expression(s, eq, 1);
+		if !optional(result()) || result() == 5 { io.fail(eq, "expected typed optional"); }
+		machine("4885D2");
+	}
 	let t = result();
-	if !optional(t) || t == 5 { io.fail(eq, "expected typed optional"); }
-	machine("4885D2");
+	let mark = begin_moves(eq);
 	let absent = branch("0F84");
 	let outer = io.load(1048580);
 	let locals = io.load(1048579);
 	let frame = io.load(1048584);
 	io.store(1048580, locals);
-	let slot = reserve(1, name);
-	bind(s, name, optional_item(t), slot, 0);
-	store_slot(slot);
-	i = block(s, i, 0);
+	if borrowed { bind_borrow(s, name, t + 100); }
+	else {
+		let slot = reserve(1, name);
+		bind(s, name, optional_item(t), slot, 0);
+		store_slot(slot);
+		io.store(1149100 + (locals - 1100100) / 4, 1);
+	}
+	i = conditional_arm(s, i, mark);
+	let returned = io.load(1048583);
+	if borrowed { release_view(locals); }
+	switch_moves(mark);
 	io.store(1048579, locals);
 	io.store(1048580, outer);
 	io.store(1048584, frame);
 	let done = branch("E9");
 	link(absent);
-	if token(s, i) == "else" { i = block(s, advance(s, i), 0); }
+	if token(s, i) == "else" { i = conditional_arm(s, advance(s, i), mark); }
 	else { io.store(1048583, 0); }
+	join_moves(mark, returned, io.load(1048583));
+	if returned == 0 { io.store(1048583, 0); }
 	link(done);
 	i
 }

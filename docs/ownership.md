@@ -82,7 +82,15 @@ A bound such as `limit` in `0..limit` counts as a use of the binding. In the [bo
 
 Classes and structs can store an earlier concrete class or struct from the same package. The [owned fields example](../examples/owned_fields.pr) uses nested records, a primary constructor and an explicit initializer. Pass a fresh object directly or transfer a named local with `move`. Borrow a field with `let item = &box.item` or `let item = &mut box.item`. Bind intermediate views to reach deeper fields.
 
-Each object contains the complete storage of its children. Returning a record preserves those children without retaining pointers to the callee's frame. The native frame limit includes this storage and constructor temporaries. Recursive layouts, interface fields and implicit copies of owned fields are rejected.
+An inline field contains the complete storage of its child. Returning a record preserves those children without retaining pointers to the callee's frame. The native frame limit includes this storage and constructor temporaries. Recursive inline layouts, interface fields and implicit copies of owned fields are rejected.
+
+### Recursive boxed fields
+
+Use `Optional<Box<Node>> next` inside `Node` to terminate a chain with `None` or own another node with `Some(Box<Node>(move tail))`. A fresh constructor can replace `move tail`. The [recursive example](../examples/boxed.pr) traverses a chain and demonstrates cleanup when a later constructor argument fails.
+
+Use `if let child = &node.next { ... }` for read-only access. The child cannot be moved out or mutated through this view. The owner stays borrowed while the view is live. A present field destroys its payload before freeing its allocation. Destruction uses native stack space proportional to nesting depth.
+
+The native compiler supports this form only in fields with a concrete payload type already declared or currently being defined. Standalone boxes, replacing a boxed field directly, shared ownership and cycles are outside this subset.
 
 ### Partial moves
 
@@ -125,6 +133,8 @@ The [field borrowing example](../examples/fields.pr) uses `let x = &mut p.x` and
 ## Destruction and concurrency
 
 ### Native destructor syntax and migration
+
+The [destruction example](../examples/destruction.pr) shows the order of cleanup on successful and failing paths.
 
 A class or struct can declare a private `fn deinit()` with a block body, no arguments, no result and no checked errors. This reserves the method name `deinit` for automatic cleanup. Rename an existing ordinary method of that name and update its callers before rebuilding. Explicit calls, virtual overrides and public destructors are rejected. The compiler invokes the most derived destructor first, then that type's fields in reverse declaration order, then the base.
 

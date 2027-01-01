@@ -1,0 +1,64 @@
+// Field codes 640..689 represent a unique heap allocation or None.
+// Raw pointers are never exposed as expression values.
+fn boxed_field(int k) -> bool { object_type(k - 600) }
+
+fn box_type(string s, int p) -> int {
+	let name = expect(s, expect(s, p, "Box"), "<");
+	let t = kind(s, name);
+	if !object_type(t) || io.load(record(t) + 5) != 0 { io.fail(name, "expected concrete box type"); }
+	typed(600 + t, expect(s, advance(s, name), ">"))
+}
+
+fn field_expression(string s, int p, int k) -> int {
+	if !boxed_field(k) { return owning_expression(s, p); }
+	if token(s, p) == "None" {
+		machine("31C0");
+		return typed(k, advance(s, p));
+	}
+	let box = expect(s, expect(s, p, "Some"), "(");
+	let open = box_type(s, box);
+	check(box, result(), k);
+	let value = expect(s, open, "(");
+	let close = owning_expression(s, value);
+	check(value, result(), k - 600);
+	let end = expect(s, expect(s, close, ")"), ")");
+
+	// Use the runtime's growable word buffer. Only its payload survives
+	// construction and the enclosing owner assumes responsibility for it.
+	let source = reserve(1, p);
+	store_slot(source);
+	let buffer = empty_list(p);
+	int j = 0;
+	for j < record_words(k - 600) {
+		load_slot(source);
+		machine("488B80");
+		word32(j * 8);
+		list_append(buffer);
+		j += 1;
+	}
+	load_slot(buffer + 16);
+	typed(k, end)
+}
+
+fn drop_box(int t) {
+	machine("4885C0");
+	let absent = branch("0F84");
+	emit(80);
+	if has_cleanup(t) { drop_address(t); }
+	intrinsic(40, 1);
+	link(absent);
+}
+
+fn box_view(string s, int p) -> int {
+	let name = advance(s, p);
+	let member = expect(s, advance(s, name), ".");
+	let v = receiver(s, name);
+	let t = io.load(v + 1);
+	let slot = accessible_field(s, t, member);
+	let k = io.load(slot + 1);
+	if !boxed_field(k) { io.fail(member, "expected optional boxed field"); }
+	machine("488B80");
+	word32(field_offset(t, slot));
+	io.store(1048609, v);
+	typed(k, advance(s, member))
+}

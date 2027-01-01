@@ -1,0 +1,10 @@
+package main
+import "std/io"
+
+class Other {}
+class Node(pub int n, pub Optional<Box<Node>> next) {}
+
+fn main() {
+	root := Node(1, None)
+	let other = Node(2, Some(Box<Node>(Other())))
+}
