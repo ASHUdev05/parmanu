@@ -90,7 +90,7 @@ Use `Optional<Box<Node>> next` inside `Node` to terminate a chain with `None` or
 
 Use `if let child = &node.next { ... }` for read-only access. The child cannot be moved out or mutated through this view. The owner stays borrowed while the view is live. A present field destroys its payload before freeing its allocation. Destruction uses native stack space proportional to nesting depth.
 
-The native compiler supports this form only in fields with a concrete payload type already declared or currently being defined. Replacing a boxed field directly, shared fields and cycles are outside this subset.
+The native compiler supports this form only in fields with a concrete payload type already declared or currently being defined. Replacing a boxed field directly and creating cycles are outside this subset.
 
 ### Local heap ownership
 
@@ -154,6 +154,10 @@ Destroy initialized owners exactly once in reverse creation order on normal and 
 
 Create a read-only owner with `let first = Rc<Item>(Item(9))`. Use `let second = Rc<Item>(share first)` to acquire another owner of the same concrete type. The [sharing example](../examples/shared.pr) releases aliases at loop exits and runs the destructor once when the last owner leaves scope. Moving out, mutating and sharing a plain borrow are rejected.
 
-The native implementation uses a single-threaded strong reference count for local bindings. Shared fields, cross-thread sharing with `Arc<T>` and non-owning `Weak<T>` references remain planned.
+### Shared fields
+
+An `Rc<Item>` field holds one strong reference. Initialize it with `Rc<Item>(Item(1))` or `Rc<Item>(share existing)`. Acquire an independent read-only owner with `let item = Rc<Item>(share pair.left)`. The [shared fields example](../examples/shared_fields.pr) shows how aliases survive a return and unwind after a failed constructor. Raw field copies and moving a payload out of a shared field are rejected.
+
+The native implementation uses a single-threaded strong reference count. Cross-thread sharing with `Arc<T>` and non-owning `Weak<T>` references remain planned.
 
 Scoped tasks join before borrowed data expires, including on checked-error exits. Detached work requires independently valid captures. The compiler must reject unsafe transfers and unsynchronized conflicting access. Native threads precede an optional task scheduler. Reserve `unsafe` for explicitly audited low-level operations.

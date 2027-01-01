@@ -1,6 +1,8 @@
 // Field codes 640..689 represent a unique heap allocation or None.
 // Raw pointers are never exposed as expression values.
 fn boxed_field(int k) -> bool { object_type(k - 600) }
+fn shared_field(int k) -> bool { object_type(k - 900) }
+fn heap_field(int k) -> bool { boxed_field(k) || shared_field(k) }
 
 fn box_type(string s, int p) -> int {
 	if token(s, p) != "Box" { io.fail(p, "expected Box"); }
@@ -15,6 +17,13 @@ fn heap_type(string s, int p) -> int {
 }
 
 fn field_expression(string s, int p, int k) -> int {
+	if shared_field(k) {
+		if token(s, p) != "Rc" { io.fail(p, "expected Rc initializer"); }
+		let open = heap_type(s, p);
+		check(p, result() - 600, k - 900);
+		let end = shared_value(s, open, k - 900);
+		return typed(k, end);
+	}
 	if !boxed_field(k) { return owning_expression(s, p); }
 	if token(s, p) == "None" {
 		machine("31C0");
@@ -63,16 +72,8 @@ fn heap_local(string s, int p, int name, int mutable) -> int {
 	let open = heap_type(s, p);
 	let t = result() - 600;
 	int end = 0;
-	let value = expect(s, open, "(");
-	if shared && token(s, value) == "share" && token(s, advance(s, value)) != "(" {
-		let source = advance(s, value);
-		let v = receiver(s, source);
-		if io.load(drop_local(v)) != -2 { io.fail(source, "expected an Rc owner"); }
-		check(source, io.load(v + 1), t);
-		change_count(t, true);
-		load_slot(io.load(v + 2));
-		end = expect(s, advance(s, source), ")");
-	} else { end = allocate_object(s, open, t, shared); }
+	if shared { end = shared_value(s, open, t); }
+	else { end = allocate_object(s, open, t, false); }
 	let offset = reserve(1, p);
 	bind(s, name, t, offset, mutable);
 	store_slot(offset);
@@ -80,6 +81,34 @@ fn heap_local(string s, int p, int name, int mutable) -> int {
 	if shared { io.store(tag, -2); }
 	else { io.store(tag, -1); }
 	end
+}
+
+fn shared_value(string s, int open, int t) -> int {
+	let value = expect(s, open, "(");
+	if token(s, value) != "share" || token(s, advance(s, value)) == "(" {
+		return allocate_object(s, open, t, true);
+	}
+	let source = advance(s, value);
+	let v = receiver(s, source);
+	let owner_type = io.load(v + 1);
+	int end = advance(s, source);
+	if token(s, end) == "." {
+		let member = advance(s, end);
+		let slot = accessible_field(s, owner_type, member);
+		if io.load(1048606) != 0 && v == 1101800 { io.fail(member, "cannot share self fields during initialization"); }
+		check(member, io.load(slot + 1), 900 + t);
+		machine("488B80");
+		word32(field_offset(owner_type, slot));
+		end = advance(s, member);
+	} else {
+		if io.load(drop_local(v)) != -2 { io.fail(source, "expected an Rc owner"); }
+		check(source, owner_type, t);
+	}
+	let saved = reserve(1, source);
+	store_slot(saved);
+	change_count(t, true);
+	load_slot(saved);
+	expect(s, end, ")")
 }
 
 // The last word after the concrete payload holds the strong count.
@@ -96,11 +125,15 @@ fn change_count(int t, bool increase) {
 	machine("59488901");
 }
 
-fn release_shared(int t, int offset) {
+fn release_shared(int t, int offset, int field_bytes) {
 	change_count(t, false);
 	machine("4885C0");
 	let live = branch("0F85");
 	load_slot(offset);
+	if field_bytes != 0 {
+		machine("488B80");
+		word32(field_bytes);
+	}
 	drop_box(t);
 	link(live);
 }

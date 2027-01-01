@@ -1,0 +1,5 @@
+3
+drop 5
+caught
+drop 4
+drop 3

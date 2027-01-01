@@ -1,0 +1,10 @@
+package main
+
+class Item(pub int id) {}
+class Other {}
+class Holder(pub Rc<Item> item) {}
+
+fn main() {
+	let h = Holder(Rc<Item>(Item(1)))
+	let x = h.item
+}

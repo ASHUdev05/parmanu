@@ -30,6 +30,14 @@ fn field_decl(string s, int start, int t) -> int {
 		if token(s, i) != ">" { io.fail(i, "expected closing >"); }
 		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(k - 600, i); }
 		io.store(drop_routine(t), 1);
+	} else if token(s, i) == "Rc" && token(s, advance(s, i)) == "<" {
+		let name = expect(s, advance(s, i), "<");
+		k = kind(s, name) + 900;
+		if !shared_field(k) || io.load(record(k - 900) + 5) != 0 { io.fail(name, "expected concrete Rc payload"); }
+		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(k - 900, name); }
+		i = advance(s, name);
+		if token(s, i) != ">" { io.fail(i, "expected closing >"); }
+		io.store(drop_routine(t), 1);
 	} else { k = kind(s, i); }
 	int words = 1;
 	if object_type(k) {
@@ -37,7 +45,7 @@ fn field_decl(string s, int start, int t) -> int {
 		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(k, i); }
 		words = record_words(k);
 		if has_cleanup(k) { io.store(drop_routine(t), 1); }
-	} else if k > 4 && k != 35 && !boxed_field(k) { io.fail(i, "expected scalar or concrete object field"); }
+	} else if k > 4 && k != 35 && !heap_field(k) { io.fail(i, "expected scalar or concrete object field"); }
 	let total = io.load(layout_slot(t, n)) + words;
 	if total >= 448 { io.fail(i, "object exceeds stack frame limit"); }
 	io.store(layout_slot(t, n + 1), total);

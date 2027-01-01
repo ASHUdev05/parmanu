@@ -1,0 +1,10 @@
+package main
+
+class Item(pub int id) {}
+class Other {}
+class Holder(pub Rc<Item> item) {}
+
+fn main() {
+	let x = Item(1)
+	let y = Rc<Item>(share x.id)
+}

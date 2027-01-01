@@ -1,0 +1,33 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println("drop {self.id}") }
+}
+
+class Pair(pub Rc<Item> left, pub Rc<Item> right) {}
+class Failed implements Error {}
+class Pending(pub Rc<Item> first, pub int last) {}
+
+fn pair() -> Pair {
+	let item = Rc<Item>(Item(3))
+	return Pair(Rc<Item>(share item), Rc<Item>(share item))
+}
+
+fn fail() -> int throws Failed { throw Failed() }
+
+fn work() throws Failed {
+	let pending = Pending(Rc<Item>(Item(5)), fail()?)
+}
+
+fn main() {
+	let p = pair()
+	let alias = Rc<Item>(share p.left)
+	io.println(alias.id)
+	try {
+		work()
+	} catch Failed e {
+		io.println("caught")
+	}
+	let q = Pair(Rc<Item>(share p.right), Rc<Item>(Item(4)))
+}
