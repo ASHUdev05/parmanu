@@ -1,0 +1,30 @@
+package main
+import "std/io"
+
+class Failed implements Error {}
+class File(pub int id) {
+	fn deinit() { io.println("drop {self.id}") }
+}
+
+fn open(int id) -> File { return File(id) }
+fn sum(File a, File b) -> int { a.id + b.id }
+fn fail() -> File throws Failed { throw Failed() }
+fn reject(File f) throws Failed { throw Failed() }
+
+fn work() throws Failed {
+	io.println(sum(File(3), fail()?))
+}
+
+fn main() {
+	io.println(sum(File(1), open(2)))
+	try {
+		work()
+	} catch Failed e {
+		io.println("argument failed")
+	}
+	try {
+		reject(File(4))
+	} catch Failed e {
+		io.println("call failed")
+	}
+}

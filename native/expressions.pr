@@ -212,6 +212,7 @@ fn invoke(string s, int p) -> int {
 }
 
 fn call_target(string s, int p, int target, int start, int mark, int extra) -> int {
+	let pending = io.load(1048579);
 	int origin = 0;
 	int f = target;
 	int i = start;
@@ -240,7 +241,12 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 					if spec / 100 == 1 { origin = local(s, expect(s, i, "&")); }
 					else { origin = local(s, i); }
 				}
-				i = object_arg(s, i, spec);
+				if spec == param && token(s, advance(s, i)) == "(" {
+					if borrowed_result(io.load(f + 2)) && io.load(source_index(f)) == n + 1 {
+						io.fail(i, "a returned borrow requires a named source");
+					}
+					i = temporary_arg(s, i, param);
+				} else { i = object_arg(s, i, spec); }
 			} else if param == 90 {
 				if spec / 100 == 1 { io.fail(i, "specify type for inout argument"); }
 				i = expression(s, i, 1);
@@ -263,6 +269,10 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 	if extra == 1 { dispatch(s, f); }
 	else { fixup(f); }
 	discard(parameter_words(f) + extra);
+	if io.load(1048579) > pending {
+		drop_lists(pending);
+		io.store(1048579, pending);
+	}
 	if borrowed_result(io.load(f + 2)) {
 		if io.load(source_index(f)) == -1 { origin = local(s, p); }
 		if io.load(1048595) != p || origin == 0 { io.fail(p, "bind the returned reference directly using positional arguments"); }

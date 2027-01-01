@@ -144,6 +144,10 @@ A class or struct can declare a private `fn deinit()` with a block body, no argu
 
 Bind resources to named owners, return them directly or transfer them into an owning field. For a consuming call use a final `take` parameter of the exact resource type. An object with a custom destructor must remain intact until destruction, so it cannot be partially moved. Other containers can transfer a field independently. Optional resource values, discarded resource temporaries and implicit resource copies are unsupported.
 
+### Temporary arguments
+
+A positional read-only object parameter can borrow a constructor or a function result directly. In the [temporary argument example](../examples/temporaries.pr), `sum(File(1), open(2))` releases the second temporary first, then the first, before using the sum. If evaluation fails, only initialized arguments are destroyed. A function that returns a reference must receive a named owner for its declared source.
+
 Destroy initialized owners exactly once in reverse creation order on normal and checked-error exits. Moved-out storage is skipped. Destroy derived state before base state. Use `defer` for scope-exit work and `errdefer` for checked-error exits. Register cleanup in execution order and run it in reverse, interleaved with owner destruction. Panic termination does not guarantee cleanup.
 
 ### Shared local ownership

@@ -40,6 +40,23 @@ fn guard_field(int t, int offset, int p) {
 	io.store(1048579, v + 4);
 }
 
+// Register a temporary after successful evaluation so a later checked
+// argument can unwind it. The call site releases it after the last use.
+fn temporary_arg(string s, int p, int param) -> int {
+	let next = owning_expression(s, p);
+	let t = result();
+	if !object_type(t) || !conforms(s, t, param) { io.fail(p, "expected a compatible object temporary"); }
+	if has_cleanup(t) {
+		let offset = reserve(1, p);
+		store_slot(offset);
+		let v = io.load(1048579);
+		guard_field(t, offset, advance(s, p));
+		io.store(v + 1, 503);
+	}
+	emit(80);
+	next
+}
+
 fn drop_address(int t) {
 	emit(80);
 	fixup(drop_routine(t));

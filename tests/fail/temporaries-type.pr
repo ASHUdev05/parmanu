@@ -1,0 +1,9 @@
+package main
+
+class File(pub int id) {}
+class Other {}
+fn read(File f) {}
+
+fn main() {
+	read(Other())
+}

@@ -1,0 +1,9 @@
+package main
+
+class File(pub int id) {}
+class Other {}
+fn view(File f) -> &File { return f }
+
+fn main() {
+	let ref = view(File(1))
+}

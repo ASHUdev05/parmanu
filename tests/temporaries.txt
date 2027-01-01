@@ -1,0 +1,7 @@
+drop 2
+drop 1
+3
+drop 3
+argument failed
+drop 4
+call failed
