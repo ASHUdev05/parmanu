@@ -1,8 +1,9 @@
-// Workers currently operate on a single exclusively borrowed integer.
+fn task_scalar(int t) -> bool { t == 1 || t == 2 || t == 4 || t == 35 }
+
 // Keep the worker call-free until transitive effects can be checked.
 fn check_worker(string s, int f, int p) {
-	if f == 0 || io.load(f + 37) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 || io.load(f + 3) != 1 || io.load(f + 6) != 101 {
-		io.fail(p, "expected a worker with one inout int and no result or checked errors");
+	if f == 0 || io.load(f + 37) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 {
+		io.fail(p, "expected a worker with no result or checked errors");
 	}
 	let body = io.load(f + 1);
 	let stop = after_arm(s, body, 0);
@@ -16,41 +17,88 @@ fn check_worker(string s, int f, int p) {
 	}
 }
 
-// Keep the argument locked until the enclosing block releases its task
-// record. Normal last-use analysis cannot predict when a thread finishes.
+// Keep each loan pinned independently of the join record. A later
+// argument can fail before the OS thread has been created.
+fn task_argument(string s, int p, int spec, int marker) -> int {
+	if task_scalar(spec) {
+		let next = expression(s, p, 1);
+		check(p, result(), spec);
+		return next;
+	}
+	if !task_scalar(spec - 100) { io.fail(p, "unsupported task parameter"); }
+	let arg = expect(s, p, "&");
+	let v = local(s, arg);
+	if v == 0 || io.load(v + 3) != 1 || io.load(v + 2) >= 0 || io.load(loan_record(v)) != 0 {
+		io.fail(arg, "task requires an unborrowed mutable local");
+	}
+	check(arg, io.load(v + 1), spec - 100);
+	let loan = io.load(1048579);
+	if loan >= 1101700 { io.fail(p, "too many task arguments"); }
+	io.store(loan, marker);
+	io.store(loan + 1, 506);
+	io.store(loan + 2, 0);
+	io.store(loan + 3, v);
+	io.store(1048579, loan + 4);
+	io.store(v + 3, 11);
+	machine("488D85");
+	word32(io.load(v + 2));
+	advance(s, arg)
+}
+
+// The runtime passes one pointer. A child-side adapter expands the
+// parent-owned argument array into the ordinary Parmanu calling convention.
+fn task_adapter(int f, int count) {
+	let child = branch("E9");
+	discard(1);
+	let parent = branch("E9");
+	link(child);
+	machine("554889E54881EC");
+	word32(0);
+	int n = 0;
+	for n < count {
+		load_slot(16);
+		machine("488B80");
+		word32(n * 8);
+		emit(80);
+		n += 1;
+	}
+	fixup(f);
+	discard(count);
+	machine("C9C3");
+	link(parent);
+}
+
 fn spawn_worker(string s, int p) -> int {
 	let name = advance(s, p);
 	let f = lookup(s, token(s, name));
 	check_worker(s, f, name);
-	let arg = expect(s, expect(s, advance(s, name), "("), "&");
-	let v = local(s, arg);
-	if v == 0 || io.load(v + 1) != 1 || io.load(v + 3) != 1 || io.load(v + 2) >= 0 || io.load(loan_record(v)) != 0 {
-		io.fail(arg, "task requires an unborrowed mutable local int");
+	let count = io.load(f + 3);
+	let base = reserve(4 + count, p);
+	let marker = advance(s, name);
+	int i = expect(s, marker, "(");
+	int n = 0;
+	for n < count {
+		if n > 0 { i = expect(s, i, ","); }
+		i = task_argument(s, i, io.load(f + 6 + n * 2), marker);
+		store_slot(base + 32 + n * 8);
+		n += 1;
 	}
-	int end = expect(s, advance(s, arg), ")");
-	if token(s, end) == ";" { end = advance(s, end); }
-	let base = reserve(4, p);
+	i = expect(s, i, ")");
+	if token(s, i) == ";" { i = advance(s, i); }
 	machine("488D85");
-	word32(io.load(v + 2));
+	word32(base + 32);
 	store_slot(base + 16);
 	machine("488D85");
 	word32(base);
 	emit(80);
 	relative(branch("E8"), 512 + 184);
-	// The child enters this jump with an ordinary Parmanu call frame.
-	let patch = io.load(1048581);
-	if patch >= 1800000 { io.fail(p, "too many calls"); }
-	io.store(patch, branch("E9"));
-	io.store(patch + 1, f);
-	io.store(1048581, patch + 2);
-	discard(1);
+	task_adapter(f, count);
 	let task = io.load(1048579);
 	if task >= 1101700 { io.fail(p, "too many scoped tasks"); }
-	io.store(task, advance(s, name));
+	io.store(task, marker);
 	io.store(task + 1, 505);
 	io.store(task + 2, base);
-	io.store(task + 3, v);
+	io.store(task + 3, 0);
 	io.store(1048579, task + 4);
-	io.store(v + 3, 11);
-	end
+	i
 }

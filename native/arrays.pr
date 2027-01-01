@@ -6,7 +6,7 @@ fn release_views(int first) {
 	int v = io.load(1048579);
 	for v > first {
 		v -= 4;
-		if io.load(v + 1) == 505 { io.store(io.load(v + 3) + 3, 1); }
+		if io.load(v + 1) == 506 { io.store(io.load(v + 3) + 3, 1); }
 		release_view(v);
 	}
 }

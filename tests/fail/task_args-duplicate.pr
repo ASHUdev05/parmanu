@@ -1,0 +1,8 @@
+package main
+
+fn update(inout int a, int delta, inout int b) { a += delta }
+
+fn main() {
+	int a = 0
+	spawn update(&a, 1, &a)
+}

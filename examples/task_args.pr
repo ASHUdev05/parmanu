@@ -1,0 +1,41 @@
+package main
+import "std/io"
+
+fn update(inout int left, int delta, inout int right, bool enabled) {
+	if enabled {
+		left += delta
+		right -= delta
+	}
+}
+
+class Failed implements Error {}
+
+fn fail() -> int throws Failed { throw Failed() }
+
+fn copy(inout char letter, char c, inout f64 number, f64 value) {
+	letter = c
+	number = value
+}
+
+fn main() {
+	int a = 5
+	int b = 8
+	int delta = 2
+	scope {
+		spawn update(&a, delta + 1, &b, true)
+		delta = 0
+	}
+	io.println(a)
+	io.println(b)
+	io.println(delta)
+	try {
+		spawn update(&a, fail(), &b, true)
+	} catch Failed e {
+		io.println(a)
+	}
+	char letter = 'a'
+	f64 number = 0.0
+	scope { spawn copy(&letter, 'λ', &number, 2.5) }
+	io.println(letter)
+	io.println(number)
+}

@@ -178,6 +178,10 @@ Use `let weak = Weak<Arc<Item>>(share owner)` with an Arc local or field. In `if
 
 The [task example](../examples/tasks.pr) uses `scope { spawn double(&left) spawn double(&right) }` to run two workers on distinct integers. Each spawn starts an OS thread. The enclosing block joins the worker before releasing its borrowed storage. Use a shorter `scope` block to resume access earlier. Cleanup runs in reverse registration order, including on return, loop jumps and checked errors.
 
-A worker is a same-package, non-generic procedure with a block body and exactly one `inout int` parameter. Pass a mutable, unborrowed local integer. The parent cannot read it, write it, lend it or start a second worker on it until the join. A view with a later use prevents spawning. Parameters, fields, references, objects and shared owners cannot cross this boundary.
+### Task arguments
+
+A worker is a same-package, non-generic procedure with a block body. The [task arguments example](../examples/task_args.pr) combines positional inputs and multiple outputs. Pass `int`, `bool`, `char` and `f64` expressions by value, or pass distinct mutable locals with `&` for matching `inout` parameters. Arguments are evaluated left to right. If evaluation throws, the worker never starts.
+
+Each exclusive loan begins when its argument is evaluated. The parent cannot read, write or lend that local until the join. A view with a later use prevents spawning. Parameters, fields, references, objects and shared owners cannot be borrowed exclusively by a task.
 
 Keep worker bodies to local scalar computation and control flow. The initial checker rejects calls, parentheses, string literals, I/O, deferred work and nested spawns. Workers cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution, cancellation or thread pool.
