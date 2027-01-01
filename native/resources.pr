@@ -107,7 +107,12 @@ fn emit_drop(int t) {
 		j -= 1;
 		let slot = r + 8 + j * 3;
 		let child = io.load(slot + 1);
-		if weak_field(child) {
+		if atomic_field(child) {
+			load_slot(16);
+			machine("488B80");
+			word32(field_offset(t, slot));
+			release_atomic(child - 1000, 16, field_offset(t, slot));
+		} else if weak_field(child) {
 			load_slot(16);
 			machine("488B80");
 			word32(field_offset(t, slot));

@@ -1,0 +1,22 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println("drop {self.id}") }
+}
+
+class Holder(pub Arc<Item> item) {}
+
+fn make() -> Holder {
+	let source = Arc<Item>(Item(7))
+	return Holder(Arc<Item>(share source))
+}
+
+fn main() {
+	let holder = make()
+	let owner = Arc<Item>(share holder.item)
+	for i in 0..3 {
+		let alias = Arc<Item>(share owner)
+		io.println(alias.id)
+	}
+}

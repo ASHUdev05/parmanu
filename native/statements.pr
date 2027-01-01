@@ -181,7 +181,7 @@ fn statement(string s, int p) -> int {
 			if token(s, i) == ";" { i = advance(s, i); }
 			return i;
 		}
-		if (token(s, i) == "Box" || token(s, i) == "Rc" || token(s, i) == "Weak") && token(s, advance(s, i)) == "<" {
+		if (token(s, i) == "Box" || token(s, i) == "Rc" || token(s, i) == "Weak" || token(s, i) == "Arc") && token(s, advance(s, i)) == "<" {
 			if wanted != 0 || length >= 0 { io.fail(i, "use an inferred heap binding"); }
 			i = heap_local(s, i, name, mutable);
 			if token(s, i) == ";" { i = advance(s, i); }

@@ -111,6 +111,8 @@ fn arm_machine(string key) -> int {
 	if key == "F2480F2AC048B9" { raw_code("0000629E4100005803000014"); return 0; }
 	if key == "F2480F2AC9F20F5EC166480F7EC0" { raw_code("2100629E0018611E0000669E"); return 0; }
 	if key == "FFC0" { raw_code("00040091"); return 0; }
+	if key == "F048FF00" { raw_code("0CFC5FC88C0500B10CFC0DC8ADFFFF35"); return 0; }
+	if key == "F048FF08" { raw_code("0CFC5FC88C0500F10CFC0DC8ADFFFF35"); return 0; }
 	io.fail(0, "unknown ARM64 template");
 	0
 }

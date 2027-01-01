@@ -30,12 +30,13 @@ fn field_decl(string s, int start, int t) -> int {
 		if token(s, i) != ">" { io.fail(i, "expected closing >"); }
 		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(k - 600, i); }
 		io.store(drop_routine(t), 1);
-	} else if (token(s, i) == "Rc" || token(s, i) == "Weak") && token(s, advance(s, i)) == "<" {
+	} else if (token(s, i) == "Rc" || token(s, i) == "Weak" || token(s, i) == "Arc") && token(s, advance(s, i)) == "<" {
 		let name = expect(s, advance(s, i), "<");
 		let payload = kind(s, name);
 		if !object_type(payload) || io.load(record(payload) + 5) != 0 { io.fail(name, "expected concrete shared payload"); }
 		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(payload, name); }
 		k = payload + 900;
+		if token(s, i) == "Arc" { k = payload + 1000; }
 		if token(s, i) == "Weak" { k = payload + 500; }
 		i = advance(s, name);
 		if token(s, i) != ">" { io.fail(i, "expected closing >"); }

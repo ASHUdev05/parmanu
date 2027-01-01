@@ -157,7 +157,7 @@ fn class_decl(string s, int start, bool exported) -> int {
 		int scan = i;
 		if token(s, scan) == "pub" { scan = advance(s, scan); }
 		let w = token(s, scan);
-		if w == "Weak" || w == "Rc" || w == "Optional" || w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" || class_id(s, w) != 0 {
+		if w == "Arc" || w == "Weak" || w == "Rc" || w == "Optional" || w == "int" || w == "char" || w == "bool" || w == "f64" || w == "string" || w == "private" || w == "protected" || class_id(s, w) != 0 {
 			if io.load(r + 5) != 0 { io.fail(scan, "interface fields are forbidden"); }
 			i = field_decl(s, i, t);
 			if token(s, i) == ";" { i = advance(s, i); }

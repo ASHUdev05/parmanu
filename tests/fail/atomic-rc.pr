@@ -1,0 +1,8 @@
+package main
+
+class Item(pub int id) {}
+
+fn main() {
+	let x = Rc<Item>(Item(1))
+	let y = Arc<Item>(share x)
+}

@@ -112,3 +112,5 @@ fdiv d0,d0,d1 // F20F5EC1
 scvtf d0,x0; ldr x1,8; b 12 // F2480F2AC048B9
 scvtf d1,x1; fdiv d0,d0,d1; fmov x0,d0 // F2480F2AC9F20F5EC166480F7EC0
 add x0,x0,#1 // FFC0
+ldaxr x12,[x0]; adds x12,x12,#1; stlxr w13,x12,[x0]; cbnz w13,.-12 // F048FF00
+ldaxr x12,[x0]; subs x12,x12,#1; stlxr w13,x12,[x0]; cbnz w13,.-12 // F048FF08

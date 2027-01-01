@@ -1,0 +1,8 @@
+package main
+
+class Item(pub int id) {}
+
+fn main() {
+	let x = Arc<Item>(Item(1))
+	let y = Weak<Item>(share x)
+}

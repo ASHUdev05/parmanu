@@ -3,7 +3,8 @@
 fn boxed_field(int k) -> bool { object_type(k - 600) }
 fn shared_field(int k) -> bool { object_type(k - 900) }
 fn weak_field(int k) -> bool { object_type(k - 500) }
-fn heap_field(int k) -> bool { boxed_field(k) || shared_field(k) || weak_field(k) }
+fn atomic_field(int k) -> bool { object_type(k - 1000) }
+fn heap_field(int k) -> bool { boxed_field(k) || shared_field(k) || weak_field(k) || atomic_field(k) }
 
 fn box_type(string s, int p) -> int {
 	if token(s, p) != "Box" { io.fail(p, "expected Box"); }
@@ -18,12 +19,13 @@ fn heap_type(string s, int p) -> int {
 }
 
 fn field_expression(string s, int p, int k) -> int {
-	if shared_field(k) || weak_field(k) {
+	if shared_field(k) || weak_field(k) || atomic_field(k) {
+		if atomic_field(k) && token(s, p) != "Arc" { io.fail(p, "expected Arc initializer"); }
 		if shared_field(k) && token(s, p) != "Rc" { io.fail(p, "expected Rc initializer"); }
 		if weak_field(k) && token(s, p) != "Weak" { io.fail(p, "expected Weak initializer"); }
 		let open = heap_type(s, p);
 		check(p, result() - 600, k % 100);
-		let end = shared_value(s, open, k % 100, weak_field(k));
+		let end = shared_value(s, open, k % 100, weak_field(k), atomic_field(k));
 		return typed(k, end);
 	}
 	if !boxed_field(k) { return owning_expression(s, p); }
@@ -34,11 +36,11 @@ fn field_expression(string s, int p, int k) -> int {
 	let box = expect(s, expect(s, p, "Some"), "(");
 	let open = box_type(s, box);
 	check(box, result(), k);
-	let close = allocate_object(s, open, k - 600, false);
+	let close = allocate_object(s, open, k - 600, 0);
 	typed(k, expect(s, close, ")"))
 }
 
-fn allocate_object(string s, int open, int t, bool shared) -> int {
+fn allocate_object(string s, int open, int t, int counts) -> int {
 	let p = open;
 	let value = expect(s, open, "(");
 	let close = owning_expression(s, value);
@@ -58,12 +60,12 @@ fn allocate_object(string s, int open, int t, bool shared) -> int {
 		list_append(buffer);
 		j += 1;
 	}
-	if shared {
-		// Strong owners collectively retain one implicit weak reference.
+	// Rc also retains one implicit weak reference until the last
+	// strong owner releases the payload. Arc needs only a strong count.
+	for j < record_words(t) + counts {
 		machine("B801000000");
 		list_append(buffer);
-		machine("B801000000");
-		list_append(buffer);
+		j += 1;
 	}
 	load_slot(buffer + 16);
 	typed(t, end)
@@ -73,29 +75,32 @@ fn allocate_object(string s, int open, int t, bool shared) -> int {
 // A move extracts the payload. The original slot still frees its buffer.
 fn heap_local(string s, int p, int name, int mutable) -> int {
 	let weak = token(s, p) == "Weak";
-	let shared = weak || token(s, p) == "Rc";
+	let atomic = token(s, p) == "Arc";
+	let shared = weak || atomic || token(s, p) == "Rc";
 	if shared && mutable != 0 { io.fail(p, "use let for shared ownership"); }
 	let open = heap_type(s, p);
 	let t = result() - 600;
 	int end = 0;
-	if shared { end = shared_value(s, open, t, weak); }
-	else { end = allocate_object(s, open, t, false); }
+	if shared { end = shared_value(s, open, t, weak, atomic); }
+	else { end = allocate_object(s, open, t, 0); }
 	let offset = reserve(1, p);
 	if weak { bind(s, name, 504, offset, 0); }
 	else { bind(s, name, t, offset, mutable); }
 	store_slot(offset);
 	let tag = drop_local(io.load(1048579) - 4);
 	if weak { io.store(tag, t); }
+	else if atomic { io.store(tag, -3); }
 	else if shared { io.store(tag, -2); }
 	else { io.store(tag, -1); }
 	end
 }
 
-fn shared_value(string s, int open, int t, bool weak) -> int {
+fn shared_value(string s, int open, int t, bool weak, bool atomic) -> int {
 	let value = expect(s, open, "(");
 	if token(s, value) != "share" || token(s, advance(s, value)) == "(" {
 		if weak { io.fail(value, "expected share and a strong Rc source"); }
-		return allocate_object(s, open, t, true);
+		if atomic { return allocate_object(s, open, t, 1); }
+		return allocate_object(s, open, t, 2);
 	}
 	let source = advance(s, value);
 	let v = receiver(s, source);
@@ -105,17 +110,25 @@ fn shared_value(string s, int open, int t, bool weak) -> int {
 		let member = advance(s, end);
 		let slot = accessible_field(s, owner_type, member);
 		if io.load(1048606) != 0 && v == 1101800 { io.fail(member, "cannot share self fields during initialization"); }
-		check(member, io.load(slot + 1), 900 + t);
+		if atomic { check(member, io.load(slot + 1), 1000 + t); }
+		else { check(member, io.load(slot + 1), 900 + t); }
 		machine("488B80");
 		word32(field_offset(owner_type, slot));
 		end = advance(s, member);
 	} else {
-		if io.load(drop_local(v)) != -2 { io.fail(source, "expected an Rc owner"); }
+		if atomic {
+			if io.load(drop_local(v)) != -3 { io.fail(source, "expected an Arc owner"); }
+		} else if io.load(drop_local(v)) != -2 { io.fail(source, "expected an Rc owner"); }
 		check(source, owner_type, t);
 	}
 	let saved = reserve(1, source);
 	store_slot(saved);
-	change_count(t, true, weak);
+	if atomic {
+		machine("488D80");
+		word32(record_words(t) * 8);
+		machine("F048FF00");
+		overflow();
+	} else { change_count(t, true, weak); }
 	load_slot(saved);
 	expect(s, end, ")")
 }
@@ -150,6 +163,18 @@ fn release_weak(int t, int offset, int field_bytes) {
 	reload_shared(offset, field_bytes);
 	emit(80);
 	intrinsic(40, 1);
+	link(live);
+}
+
+// LOCK DEC on x64 and the acquire/release exclusive loop on ARM64
+// leave the zero flag set only for the final strong owner.
+fn release_atomic(int t, int offset, int field_bytes) {
+	machine("488D80");
+	word32(record_words(t) * 8);
+	machine("F048FF08");
+	let live = branch("0F85");
+	reload_shared(offset, field_bytes);
+	drop_box(t);
 	link(live);
 }
 
