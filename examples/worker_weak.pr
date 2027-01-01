@@ -1,0 +1,36 @@
+package main
+import "std/io"
+
+class Item(pub int id) {}
+class Watch(pub Weak<Arc<Item>> item) {}
+
+fn expired() -> Watch {
+	let owner = Arc<Item>(Item(1))
+	return Watch(Weak<Arc<Item>>(share owner))
+}
+
+fn read(Watch watch, inout int result) {
+	if let item = &watch.item {
+		let alias = Arc<Item>(share item)
+		result = alias.id
+	}
+}
+
+fn inspect(take Watch watch, inout bool missing) {
+	if let item = &watch.item { missing = false }
+	else { missing = true }
+}
+
+fn main() {
+	let owner = Arc<Item>(Item(42))
+	let live = Arc<Watch>(Watch(Weak<Arc<Item>>(share owner)))
+	let gone = expired()
+	int result = 0
+	bool missing = false
+	scope {
+		spawn read(share live, &result)
+		spawn inspect(move gone, &missing)
+	}
+	io.println(result)
+	io.println(missing)
+}

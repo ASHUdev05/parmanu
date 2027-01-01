@@ -214,6 +214,8 @@ A record may contain inline classes and structs. The compiler checks every field
 
 The [nested Arc example](../examples/worker_arc.pr) shares a record with one reader and moves two records to other workers. All three retain the same child through `let item = Arc<Item>(share leaf.value)`. Workers may acquire aliases of existing atomic owners. Creating a fresh payload in a worker remains unsupported. If a moved field can release the final strong reference, the compiler checks the child destructor and its helpers for worker safety.
 
+The [weak worker example](../examples/worker_weak.pr) reads a `Weak<Arc<Item>>` field using `if let item = &watch.item`. The atomic upgrade succeeds only while a strong owner remains. The worker holds that owner through the successful branch. Even a shared watch requires a worker-safe target destructor because the upgraded reference could become the last strong owner. Ordinary `Weak<Item>` fields refer to single-threaded Rc values and cannot cross this boundary.
+
 ### Boxed worker payloads
 
 The [boxed worker example](../examples/boxed_workers.pr) moves a list with an `Optional<Box<Node>>` link and reads another through an Arc. The compiler follows boxed edges when checking field types, including recursive links. The worker frees its boxes on exit. For a shared graph the parent retains ownership through the join.

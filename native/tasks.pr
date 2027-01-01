@@ -155,8 +155,13 @@ fn verify_workers(string s) {
 // that cannot be shared. A recursive box can revisit an active type.
 fn check_task_record(string s, int t, int p, bool taking) {
 	let active = 1875300 + t;
-	if io.load(active) != 0 { return; }
-	io.store(active, 1);
+	// A weak upgrade can revisit a shared type with stronger cleanup
+	// requirements. Only skip paths already checked at that strength.
+	let previous = io.load(active);
+	int mode = 1;
+	if taking { mode = 2; }
+	if previous >= mode { return; }
+	io.store(active, mode);
 	if taking {
 		int parent = t;
 		for parent != 0 {
@@ -175,10 +180,11 @@ fn check_task_record(string s, int t, int p, bool taking) {
 		if object_type(child) { check_task_record(s, child, p, taking); }
 		else if boxed_field(child) { check_task_record(s, child - 600, p, taking); }
 		else if atomic_field(child) { check_task_record(s, child - 1000, p, taking); }
+		else if atomic_weak(child) { check_task_record(s, child - 1100, p, true); }
 		else if !task_scalar(child) { io.fail(p, "unsupported worker payload field"); }
 		i += 1;
 	}
-	io.store(active, 0);
+	io.store(active, previous);
 }
 
 // Keep each loan pinned independently of the join record. A later

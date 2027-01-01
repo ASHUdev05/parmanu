@@ -1,0 +1,17 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println(self.id) }
+}
+class Watch(pub Weak<Arc<Item>> item) {}
+
+fn read(Watch watch) {
+	if let item = &watch.item { let n = item.id }
+}
+
+fn main() {
+	let owner = Arc<Item>(Item(42))
+	let live = Arc<Watch>(Watch(Weak<Arc<Item>>(share owner)))
+	spawn read(share live)
+}
