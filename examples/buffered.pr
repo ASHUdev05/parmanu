@@ -1,0 +1,19 @@
+package main
+import "std/io"
+
+fn fill(Channel<int> queue) {
+	for i in 0..3 { queue.try_send(i) }
+}
+
+fn main() {
+	let queue = Channel<int>(3)
+	scope { spawn fill(queue) }
+	io.println(queue.try_send(99))
+	if let first = queue.try_receive() { io.println(first) }
+	io.println(queue.try_send(-7))
+	for i in 0..4 {
+		if let value = queue.try_receive() {
+			io.println(value)
+		} else { io.println("empty") }
+	}
+}

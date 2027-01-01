@@ -1408,28 +1408,45 @@ first_byte:
     b write
 
 .align 2
-// Retry a lost exclusive reservation, never wait for an unavailable slot.
+// Reserve the queue before examining its count or payload.
 channel_try:
     ldr x9,[x28,#24]
-    ldr x11,[x28,#8]
 channel_reserve:
     ldaxr x12,[x9]
-    cmp x12,x11
-    b.ne channel_busy
-    mov x12,#2
+    cbnz x12,channel_busy
+    mov x12,#1
     stxr w13,x12,[x9]
     cbnz w13,channel_reserve
-    cbnz x11,channel_receive
-    ldr x12,[x28,#16]
-    str x12,[x9,#8]
+    ldp x11,x12,[x9,#8]
+    ldr x13,[x9,#24]
+    add x14,x9,#32
+    ldr x0,[x28,#8]
+    cbnz x0,channel_receive
+    cmp x11,x13
+    b.hs channel_unavailable
+    add x12,x12,x11
+    subs x0,x12,x13
+    csel x12,x0,x12,hs
+    ldr x0,[x28,#16]
+    str x0,[x14,x12,lsl #3]
+    add x11,x11,#1
+    str x11,[x9,#8]
     mov x0,#1
-    stlr x0,[x9]
+    stlr xzr,[x9]
     done
 channel_receive:
-    ldr x0,[x9,#8]
-    stlr xzr,[x9]
+    cbz x11,channel_unavailable
+    ldr x0,[x14,x12,lsl #3]
+    add x12,x12,#1
+    cmp x12,x13
+    csel x12,xzr,x12,eq
+    sub x11,x11,#1
+    stp x11,x12,[x9,#8]
     mov x2,#1
+    stlr xzr,[x9]
     done
+channel_unavailable:
+    stlr xzr,[x9]
 channel_busy:
     clrex
     mov x0,#0

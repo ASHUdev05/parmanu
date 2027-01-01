@@ -1,4 +1,4 @@
-// Type 36 is a scoped channel handle. The two-word slot stays in
+// Type 36 is a scoped channel handle. The queue stays in
 // the declaring frame until every worker borrowing it has joined.
 fn channel_type(string s, int p) -> int {
 	let item = expect(s, advance(s, p), "<");
@@ -6,13 +6,39 @@ fn channel_type(string s, int p) -> int {
 	typed(36, expect(s, close, ">"))
 }
 
+fn channel_capacity(string s, int p) -> int {
+	let stop = end(s, p);
+	int i = p;
+	int n = 0;
+	for i < stop {
+		let c = text.byte(s, i);
+		if !digit(c) { io.fail(i, "expected a positive channel capacity literal"); }
+		n = n * 10 + c - 48;
+		if n > 443 { io.fail(p, "channel exceeds stack frame limit"); }
+		i += 1;
+	}
+	if n == 0 { io.fail(p, "expected a positive channel capacity literal"); }
+	n
+}
+
 fn channel_init(string s, int p, int name) -> int {
 	let open = channel_type(s, p);
-	let end = expect(s, expect(s, open, "("), ")");
-	let data = reserve(2, name);
+	int i = expect(s, open, "(");
+	int capacity = 1;
+	if token(s, i) != ")" {
+		capacity = channel_capacity(s, i);
+		i = advance(s, i);
+	}
+	let end = expect(s, i, ")");
+	let data = reserve(4 + capacity, name);
 	let handle = reserve(1, name);
 	machine("31C0");
 	store_slot(data);
+	store_slot(data + 8);
+	store_slot(data + 16);
+	emit(184);
+	word32(capacity);
+	store_slot(data + 24);
 	machine("488D85");
 	word32(data);
 	store_slot(handle);

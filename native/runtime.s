@@ -1809,26 +1809,47 @@ double_done:
     mov rdx, r10
     jmp write
 
-# Channel state is empty (0), full (1) or reserved (2).
-# The successful caller owns the payload until the final release store.
+# Header: reservation, count, read position, capacity. Aligned stores
+# release the reservation on x64. A busy caller must never clear it.
 channel_try:
     mov r8, [rsp+24]
-    mov rax, [rsp+8]
-    mov ecx, 2
-    lock cmpxchg [r8], rcx
-    jne channel_busy
-    test eax, eax
-    jnz channel_receive
-    mov rcx, [rsp+16]
-    mov [r8+8], rcx
-    mov qword ptr [r8], 1
+    mov ecx, 1
+    xchg [r8], rcx
+    test rcx, rcx
+    jnz channel_busy
+    mov r9, [r8+8]
+    mov rcx, [r8+16]
+    cmp qword ptr [rsp+8], 0
+    jne channel_receive
+    cmp r9, [r8+24]
+    jae channel_unavailable
+    add rcx, r9
+    cmp rcx, [r8+24]
+    jb channel_send
+    sub rcx, [r8+24]
+channel_send:
+    mov rax, [rsp+16]
+    mov [r8+rcx*8+32], rax
+    inc qword ptr [r8+8]
     mov eax, 1
+    mov qword ptr [r8], 0
     ret
 channel_receive:
-    mov rax, [r8+8]
-    mov qword ptr [r8], 0
+    test r9, r9
+    jz channel_unavailable
+    mov rax, [r8+rcx*8+32]
+    inc rcx
+    cmp rcx, [r8+24]
+    jb channel_advance
+    xor ecx, ecx
+channel_advance:
+    mov [r8+16], rcx
+    dec qword ptr [r8+8]
     mov edx, 1
+    mov qword ptr [r8], 0
     ret
+channel_unavailable:
+    mov qword ptr [r8], 0
 channel_busy:
     xor eax, eax
     xor edx, edx

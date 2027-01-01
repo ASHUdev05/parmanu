@@ -200,9 +200,15 @@ The concrete type must match exactly, contain only transferable scalar fields an
 
 ### Integer channels
 
-Use `let inbox = Channel<int>()` to create one empty slot in the current stack frame. Pass its name to a `Channel<int>` parameter in a normal call or a scoped worker. Handles cannot be copied into another binding, returned, moved or passed by `inout`. All tasks using the channel join before the slot expires.
+Use `let inbox = Channel<int>()` to create an empty queue of capacity one in the current stack frame. Pass its name to a `Channel<int>` parameter in a normal call or a scoped worker. Handles cannot be copied into another binding, returned, moved or passed by `inout`. All tasks using the channel join before the slot expires.
 
-The [channel example](../examples/channels.pr) sends a value from a worker. `inbox.try_send(value)` returns true if it stores the integer. `inbox.try_receive()` returns `Optional<int>` and removes a received integer. Zero is a valid message. Neither operation waits for another task. An empty receive, a full send or a busy slot reports absence or failure. The slot uses atomic reservation and release, with no fairness guarantee or implicit close.
+### Buffered channels
+
+Pass a positive integer literal to choose the capacity, for example `Channel<int>(3)`. Successfully sent messages arrive in FIFO order. Sending to a full queue or receiving from an empty queue returns immediately. Concurrent callers can retry if another operation holds the queue. The [buffered example](../examples/buffered.pr) reuses a slot after the queue fills.
+
+The new layout uses four header words plus one word per message and one handle word. Existing `Channel<int>()` programs retain capacity one but use three more frame words per channel. If a function reaches the native frame limit, reduce capacity or split the work across functions. Rebuild the entire program with one compiler version.
+
+The [channel example](../examples/channels.pr) sends a value from a worker. `inbox.try_send(value)` returns true if it stores the integer. `inbox.try_receive()` returns `Optional<int>` and removes a received integer. Zero is a valid message. Neither operation waits for another task. An empty receive, a full send or a busy queue reports absence or failure. The queue uses atomic reservation and release, with no fairness guarantee or implicit close.
 
 ### A fixed worker pool
 

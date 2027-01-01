@@ -98,7 +98,7 @@ fn area(Shape shape) -> f64 {
 
 ### Scoped tasks
 
-A `spawn worker(&value)` statement lends a mutable integer to a native worker until the end of the enclosing block. Workers accept multiple positional scalar inputs and `inout` loans. A `Channel<int>` parameter shares one scoped message slot. A `scope { ... }` statement introduces an explicit join point. See [scoped native tasks](ownership.md#scoped-native-tasks) for worker restrictions and cleanup rules.
+A `spawn worker(&value)` statement lends a mutable integer to a native worker until the end of the enclosing block. Workers accept multiple positional scalar inputs and `inout` loans. A `Channel<int>` parameter shares a scoped FIFO queue with a default capacity of one. A `scope { ... }` statement introduces an explicit join point. See [scoped native tasks](ownership.md#scoped-native-tasks) for worker restrictions and cleanup rules.
 
 ## Absence and failure
 

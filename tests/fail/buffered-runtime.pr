@@ -1,0 +1,6 @@
+package main
+
+fn main() {
+	let n = 2
+	let q = Channel<int>(n)
+}
