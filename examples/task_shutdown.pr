@@ -1,0 +1,28 @@
+package main
+import "std/io"
+
+fn produce(Channel<char> q, bool skip) {
+	defer q.close()
+	if skip { return; }
+	q.send('λ')
+}
+
+fn abandon(Channel<bool> q) {
+	defer q.cancel()
+	q.send(true)
+}
+
+fn main() {
+	let empty = Channel<char>()
+	let letters = Channel<char>()
+	let flags = Channel<bool>()
+	scope {
+		spawn produce(empty, true)
+		spawn produce(letters, false)
+		spawn abandon(flags)
+	}
+	if let letter = empty.receive() { io.println(letter) }
+	else { io.println("closed") }
+	if let letter = letters.receive() { io.println(letter) }
+	io.println(flags.cancelled())
+}

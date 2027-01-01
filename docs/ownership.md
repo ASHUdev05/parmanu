@@ -190,7 +190,7 @@ Workers can use local scalar computation, control flow, verified helpers and ope
 
 The [helper example](../examples/task_helpers.pr) calls a chain of arithmetic functions before sending a result. A helper must be a same-package, non-generic function with a block body. Each parameter is a scalar input or scalar `inout` loan, and the result is a scalar or absent. The allowed scalars are `int`, `bool`, `char` and `f64`.
 
-The compiler checks each reachable body, including branches that might never run. It rejects recursive call cycles, qualified calls other than channel operations, string literals, I/O, deferred work, nested spawns and checked errors. Grouping parentheses are supported after `=`, `(`, `,` and the arithmetic operators `+`, `-`, `*`, `/`.
+The compiler checks each reachable body, including branches that might never run. It rejects recursive call cycles, qualified calls other than channel operations, string literals, I/O, deferred work other than channel shutdown, nested spawns and checked errors. Grouping parentheses are supported after `=`, `(`, `,` and the arithmetic operators `+`, `-`, `*`, `/`.
 
 ### Sharing with workers
 
@@ -227,6 +227,12 @@ Use `queue.send(value)` to wait for space and `queue.receive()` to wait for a va
 Calling `queue.close()` more than once is safe. Closure wakes waiters and prevents further sends. Both send operations return false on a closed queue. Receivers can drain buffered values in FIFO order. Once the closed queue is empty, both receive operations return `None`.
 
 The [blocking example](../examples/blocking.pr) shows how to register `defer queue.close()` after spawning workers. Cleanup runs in reverse order, so the channel closes before the parent joins them. Without a producer or a close, a blocking receive may wait forever. A blocked sender likewise needs a reader or a close.
+
+### Deferred worker shutdown
+
+A producer can register `defer queue.close()` at the start of its body. The queue then closes automatically on a normal exit or early return. Use `defer queue.cancel()` to discard pending messages instead. The [worker shutdown example](../examples/task_shutdown.pr) covers both paths.
+
+Designate one closer. If several producers share a queue, the first one to close it stops all other sends. A parent can join the producers in a nested scope and then close their queue. A channel stays open until code explicitly closes or cancels it, including through deferred cleanup.
 
 ### Cooperative cancellation
 

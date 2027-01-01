@@ -1,0 +1,11 @@
+package main
+
+fn work() {}
+fn worker(Channel<int> q) {
+	defer q.send(1)
+}
+
+fn main() {
+	let q = Channel<int>()
+	spawn worker(q)
+}

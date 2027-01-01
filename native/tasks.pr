@@ -46,10 +46,19 @@ fn check_worker_body(string s, int f, int p) {
 	string previous = "";
 	for i < stop {
 		let w = token(s, i);
-		if w == "spawn" || w == "io" || w == "text" || w == "defer" || w == "errdefer" || text.byte(s, i) == 34 {
+		if w == "spawn" || w == "io" || w == "text" || w == "errdefer" || text.byte(s, i) == 34 {
 			io.fail(i, "operation unavailable in a scoped worker");
 		}
 		let next = advance(s, i);
+		if w == "defer" {
+			let args = worker_channel(s, f, next);
+			if args == next { io.fail(next, "worker can defer only channel shutdown"); }
+			let member = token(s, advance(s, advance(s, next)));
+			if member != "close" && member != "cancel" { io.fail(next, "expected close or cancel"); }
+			i = expect(s, args, ")");
+			previous = ")";
+			continue;
+		}
 		// Never resolve a qualified call as a same-named free function.
 		if previous != "." && previous != "?." && word_start(s, i) {
 			let channel = worker_channel(s, f, i);

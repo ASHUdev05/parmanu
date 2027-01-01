@@ -2,8 +2,10 @@ package main
 import "std/io"
 
 fn produce(Channel<int> queue) {
-	for i in 0..100 { queue.send(i) }
-	queue.close()
+	defer queue.close()
+	for i in 0..100 {
+		if !queue.send(i) { return; }
+	}
 }
 
 fn consume(Channel<int> queue, inout int sum) {
