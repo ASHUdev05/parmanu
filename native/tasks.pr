@@ -144,14 +144,17 @@ fn verify_workers(string s) {
 
 // Exact concrete types prevent a derived record from hiding a field
 // that cannot be shared. A recursive box can revisit an active type.
-fn check_task_record(int t, int p, bool taking) {
+fn check_task_record(string s, int t, int p, bool taking) {
 	let active = 1875300 + t;
 	if io.load(active) != 0 { return; }
 	io.store(active, 1);
 	if taking {
 		int parent = t;
 		for parent != 0 {
-			if io.load(drop_routine(parent) + 1) != 0 { io.fail(p, "worker cannot run a destructor"); }
+			// Generated cleanup calls these functions implicitly. Check
+			// their effects alongside explicit worker calls after emission.
+			let destructor = io.load(drop_routine(parent) + 1);
+			if destructor != 0 { check_worker(s, destructor, p); }
 			parent = io.load(record(parent) + 2);
 		}
 	}
@@ -160,8 +163,8 @@ fn check_task_record(int t, int p, bool taking) {
 	int i = 0;
 	for i < io.load(r + 1) {
 		let child = io.load(r + 9 + i * 3);
-		if object_type(child) { check_task_record(child, p, taking); }
-		else if boxed_field(child) { check_task_record(child - 600, p, taking); }
+		if object_type(child) { check_task_record(s, child, p, taking); }
+		else if boxed_field(child) { check_task_record(s, child - 600, p, taking); }
 		else if !task_scalar(child) { io.fail(p, "expected scalar, inline or boxed task field"); }
 		i += 1;
 	}
@@ -173,7 +176,7 @@ fn check_task_record(int t, int p, bool taking) {
 fn task_argument(string s, int p, int spec, int marker, int dest) -> int {
 	if object_type(spec - 200) {
 		let t = spec - 200;
-		check_task_record(t, p, true);
+		check_task_record(s, t, p, true);
 		let source = expect(s, p, "move");
 		let next = move_owned(s, source);
 		check(source, result(), t);
@@ -183,7 +186,7 @@ fn task_argument(string s, int p, int spec, int marker, int dest) -> int {
 	}
 	if is_channel(spec) { return channel_argument(s, p, spec); }
 	if object_type(spec) {
-		check_task_record(spec, p, false);
+		check_task_record(s, spec, p, false);
 		if token(s, p) != "share" { io.fail(p, "expected share and an Arc owner"); }
 		let next = retain_source(s, advance(s, p), spec, false, true);
 		// The join is registered last, so it runs before this release.

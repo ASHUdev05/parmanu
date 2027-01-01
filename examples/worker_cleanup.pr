@@ -1,0 +1,26 @@
+package main
+import "std/io"
+
+fn reset(inout int n) { n = 0 }
+
+class Item(pub int value) {
+	fn deinit() {
+		int n = self.value
+		reset(&n)
+	}
+}
+
+class Job(pub Optional<Box<Item>> item) {
+	fn deinit() {}
+}
+
+fn compute(take Job job, inout int result) {
+	if let item = &job.item { result = item.value }
+}
+
+fn main() {
+	let job = Job(Some(Box<Item>(Item(42))))
+	int result = 0
+	scope { spawn compute(move job, &result) }
+	io.println(result)
+}

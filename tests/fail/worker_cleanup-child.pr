@@ -1,0 +1,15 @@
+package main
+import "std/io"
+
+class Item(pub int value) {
+	fn deinit() { io.println(self.value) }
+}
+
+class Job(pub Optional<Box<Item>> item) {}
+
+fn compute(take Job job) {}
+
+fn main() {
+	let job = Job(Some(Box<Item>(Item(42))))
+	spawn compute(move job)
+}

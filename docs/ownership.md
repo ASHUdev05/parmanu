@@ -202,7 +202,7 @@ The [shared worker example](../examples/task_shared.pr) shows two concurrent rea
 
 A worker can consume an object through a `take Job` parameter. Write `spawn compute(move job, &result)` to transfer a local or `move batch.first` to transfer an owned field. A moved field can be initialized again while the worker uses its independent storage. See the [worker move example](../examples/task_move.pr).
 
-The concrete type must match exactly, contain only transferable scalar leaves and have no user-defined destructor. Existing restrictions on partial moves, live borrows, repeated loop paths and deferred uses apply across the `scope` boundary. A move remains effective after the join.
+The concrete type must match exactly and contain only transferable scalar leaves. Existing restrictions on partial moves, live borrows, repeated loop paths and deferred uses apply across the `scope` boundary. A move remains effective after the join.
 
 ### Nested worker payloads
 
@@ -210,7 +210,9 @@ A record may contain inline classes and structs. The compiler checks every field
 
 ### Boxed worker payloads
 
-The [boxed worker example](../examples/boxed_workers.pr) moves a list with an `Optional<Box<Node>>` link and reads another through an Arc. The compiler follows boxed edges when checking field types, including recursive links. A moved graph cannot contain a user-defined destructor, even on a base class. The worker frees its boxes on exit. For a shared graph the parent retains ownership through the join.
+The [boxed worker example](../examples/boxed_workers.pr) moves a list with an `Optional<Box<Node>>` link and reads another through an Arc. The compiler follows boxed edges when checking field types, including recursive links. The worker frees its boxes on exit. For a shared graph the parent retains ownership through the join.
+
+The [worker cleanup example](../examples/worker_cleanup.pr) moves a job whose boxed child defines `deinit`. Destructors on moved records, base classes and nested fields must obey the same restrictions as the worker, including every helper they call. Calling `io.println` from one of these destructors is a compile-time error. Shared Arc payloads still run cleanup in the parent.
 
 The [pending moves example](../examples/pending_moves.pr) passes two owned records with an output loan between them. Arguments are evaluated from left to right. If a later argument propagates a checked error, the parent destroys pending moves in reverse order without starting a worker. A successful launch transfers cleanup responsibility to the worker.
 

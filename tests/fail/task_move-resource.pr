@@ -1,8 +1,11 @@
 package main
+import "std/io"
+
+fn log(int n) { io.println(n) }
 
 class Job(pub int amount) {}
 class Resource(pub int amount) {
-	fn deinit() {}
+	fn deinit() { log(self.amount) }
 }
 
 fn compute(take Job job) { job.amount += 1 }
