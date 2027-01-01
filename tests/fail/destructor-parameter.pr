@@ -1,0 +1,7 @@
+package main
+
+class File(pub int id) {
+	fn deinit(int a) {}
+}
+
+fn main() {}

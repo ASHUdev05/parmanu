@@ -24,7 +24,8 @@ fn block(string s, int p, int root) -> int {
 	if root == 1 && io.load(1048582) != 0 && io.load(1048583) == 0 {
 		io.fail(i, "missing return value");
 	}
-	drop_lists(locals);
+	if root == 1 { drop_lists(1100100); }
+	else { drop_lists(locals); }
 	release_views(locals);
 	if first < locals { restore_arm(first, locals, frame); }
 	io.store(frame, 0);
@@ -223,7 +224,7 @@ fn statement(string s, int p) -> int {
 		}
 		if length >= 0 { io.fail(i, "expected array literal"); }
 		io.store(1048595, i);
-		i = expression(s, i, 1);
+		i = owning_expression(s, i);
 		io.store(1048595, 0);
 		if borrowed_result(result()) {
 			if mutable != 0 || wanted != 0 { io.fail(name, "use let for a returned reference"); }
@@ -243,6 +244,7 @@ fn statement(string s, int p) -> int {
 		if wide(result()) { slots = 2; }
 		let offset = reserve(slots, p);
 		bind(s, name, result(), offset, mutable);
+		mark_owner(io.load(1048579) - 4);
 		if slots == 2 { machine("488995"); word32(offset + 8); }
 		machine("488985");
 		word32(offset);
@@ -264,7 +266,7 @@ fn statement(string s, int p) -> int {
 	} else {
 		if w != "return" { i = p; }
 		if w == "return" && (op == ";" || op == "}") { io.store(1048577, 0); }
-		else { i = expression(s, i, 1); }
+		else { i = owning_expression(s, i); }
 		if w == "return" || token(s, i) == "}" && io.load(1048592) == 1 && io.load(1048582) != 0 {
 			check(p, result(), io.load(1048582));
 			copy_result();
@@ -273,7 +275,7 @@ fn statement(string s, int p) -> int {
 			machine("C9C3");
 			if io.load(arm_frame() + 3) == p { io.store(arm_frame() + 3, -p); }
 			io.store(1048583, 1);
-		}
+		} else if has_cleanup(result()) { io.fail(p, "cannot discard a resource"); }
 	}
 	if token(s, i) == ";" { i = advance(s, i); }
 	i
@@ -306,6 +308,7 @@ fn compile_function(string s, int f) {
 		if object_type(param) && spec / 100 != 0 { mode = 1; }
 		if wide(param) { remaining -= 1; }
 		bind(s, io.load(f + 5 + j * 2), param, 8 + remaining * 8, mode);
+		if spec / 100 == 2 { mark_owner(io.load(1048579) - 4); }
 		remaining -= 1;
 		j += 1;
 	}
@@ -317,9 +320,10 @@ fn compile_function(string s, int f) {
 	if borrowed_result(io.load(f + 2)) { borrow_body(s, f, body); }
 	else if io.load(m) != 0 && f == io.load(record(io.load(m)) + 7) { init_body(s, f); }
 	else if token(s, body) == "=>" {
-		let after = expression(s, advance(s, body), 1);
+		let after = owning_expression(s, advance(s, body));
 		check(body, result(), io.load(f + 2));
 		copy_result();
+		drop_lists(1100100);
 		if token(s, after) != "fn" && token(s, after) != "const" && token(s, after) != "comptime" && token(s, after) != "" && token(s, after) != ";" { io.fail(after, "unexpected expression token"); }
 	} else { block(s, body, 1); }
 	put(frame, io.load(1048585), 4);
@@ -409,6 +413,7 @@ fn compile_source(int command) {
 		relative(branch("0F85"), 736);
 		emit(195);
 	}
+	emit_drops();
 	int patch = 1200000;
 	for patch < io.load(1048581) {
 		relative(io.load(patch), io.load(io.load(patch + 1) + 4));

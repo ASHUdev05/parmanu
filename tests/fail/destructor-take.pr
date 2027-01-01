@@ -1,0 +1,12 @@
+package main
+
+class File(pub int id) {
+	fn deinit() {}
+}
+
+fn consume(take File f, int x) {}
+
+fn main() {
+	let file = File(2)
+	consume(move file, 3)
+}

@@ -233,6 +233,9 @@ fn call_target(string s, int p, int target, int start, int mark, int extra) -> i
 			let spec = io.load(f + 6 + n * 2);
 			let param = parameter_type(spec);
 			if object_type(param) {
+				if spec / 100 == 2 && has_cleanup(param) && n + 1 != io.load(f + 3) {
+					io.fail(i, "consuming resource argument must be last");
+				}
 				if borrowed_result(io.load(f + 2)) && io.load(source_index(f)) == n + 1 {
 					if spec / 100 == 1 { origin = local(s, expect(s, i, "&")); }
 					else { origin = local(s, i); }
@@ -433,7 +436,9 @@ fn binary(string op, int t, int p) -> int {
 
 fn expression(string s, int p, int minimum) -> int {
 	int i = atom(s, p);
+	if has_cleanup(result()) && io.load(1146802) != p { io.fail(p, "resource requires a direct owner"); }
 	for token(s, i) == "?." { i = optional_member(s, i); }
+	if object_optional(result()) && has_cleanup(result() - 400) { io.fail(p, "optional resource values are unsupported"); }
 	for precedence(token(s, i)) >= minimum {
 		let at = i;
 		let op = token(s, i);

@@ -1,0 +1,9 @@
+package main
+
+class File(pub int id) {
+	fn deinit() {}
+}
+
+fn main() {
+	let opt = Some(File(1))
+}

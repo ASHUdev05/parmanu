@@ -1,0 +1,66 @@
+package main
+import "std/io"
+
+class Failed implements Error {}
+
+class File(pub int id) {
+	fn deinit() { io.println("close {self.id}") }
+}
+
+class Bundle(pub File first, pub File second) {}
+
+class Base(pub int id) {
+	fn deinit() { io.println("base {self.id}") }
+}
+
+class Derived(pub int id, pub File file) extends Base(id) {
+	fn deinit() { io.println("derived {self.id}") }
+}
+
+fn open(int id) -> File {
+	let file = File(id)
+	return move file
+}
+
+fn consume(take File file) { io.println("use {file.id}") }
+
+fn conditional(bool left) {
+	b := Bundle(File(20), File(21))
+	if left {
+		let first = move b.first
+	} else {
+		let second = move b.second
+	}
+	b.first = File(22)
+	b.second = File(23)
+}
+
+fn fail() -> int throws Failed { throw Failed() }
+
+fn work() throws Failed {
+	let a = File(5)
+	errdefer io.println("error")
+	let b = Bundle(File(6), File(fail()?))
+}
+
+fn main() {
+	conditional(true)
+	conditional(false)
+	let a = open(1)
+	defer io.println("after")
+	let derived = Derived(2, File(3))
+	consume(move a)
+	for i in 0..2 {
+		let local = File(i + 10)
+		if i == 0 { continue }
+		break
+	}
+	try {
+		work()
+	} catch Failed e {
+		io.println("caught")
+	}
+	let pair = Bundle(File(7), File(8))
+	let saved = move pair.first
+	io.println("done")
+}

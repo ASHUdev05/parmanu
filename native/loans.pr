@@ -67,6 +67,7 @@ fn borrow_body(string s, int f, int body) {
 	check(i, t, io.load(f + 2) % 100);
 	if token(s, i) == ";" { i = advance(s, i); }
 	expect(s, i, "}");
+	drop_lists(1100100);
 }
 
 fn bind_borrow(string s, int name, int t) {

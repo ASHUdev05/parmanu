@@ -1,0 +1,119 @@
+// Type metadata is separate from function records. Each generated drop
+// routine uses the normal fixup mechanism and accepts one object address.
+fn drop_routine(int t) -> int { 1873000 + t * 8 }
+fn has_cleanup(int t) -> bool { object_type(t) && io.load(drop_routine(t)) != 0 }
+fn drop_local(int v) -> int { 1149600 + (v - 1100100) / 4 }
+
+fn declare_drop(string s, int f, int t, bool exported) {
+	let p = io.load(f);
+	if exported || io.load(owner(f) + 2) != 0 || io.load(f + 3) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 || token(s, io.load(f + 1)) != "{" {
+		io.fail(p, "expected private fn deinit() with a block body");
+	}
+	if io.load(drop_routine(t) + 1) != 0 { io.fail(p, "duplicate destructor"); }
+	io.store(drop_routine(t), 1);
+	io.store(drop_routine(t) + 1, f);
+}
+
+// Only a direct owning destination may accept a newly produced resource.
+fn owning_expression(string s, int p) -> int {
+	let saved = io.load(1146802);
+	io.store(1146802, p);
+	let i = expression(s, p, 1);
+	io.store(1146802, saved);
+	i
+}
+
+fn mark_owner(int v) {
+	let t = io.load(v + 1);
+	if has_cleanup(t) { io.store(drop_local(v), t); }
+}
+
+// An earlier field must be cleaned up if a later argument propagates
+// an error. These temporary entries disappear when construction succeeds.
+fn guard_field(int t, int offset, int p) {
+	let v = io.load(1048579);
+	if v >= 1101700 { io.fail(p, "too many pending fields"); }
+	io.store(v, p);
+	io.store(v + 1, 502);
+	io.store(v + 2, offset);
+	io.store(v + 3, t);
+	io.store(1048579, v + 4);
+}
+
+fn drop_address(int t) {
+	emit(80);
+	fixup(drop_routine(t));
+	discard(1);
+}
+
+fn address_field(int source, int offset) {
+	load_slot(source);
+	if offset != 0 {
+		machine("488D80");
+		word32(offset);
+	}
+}
+
+// A zero discriminator denotes storage that no longer owns its value.
+// Preserve the value registers while invalidating the previous owner.
+fn clear_owner(int v, int offset) {
+	machine("50524152");
+	address_field(io.load(v + 2), offset);
+	emit(80);
+	machine("31C0");
+	machine("59488901");
+	machine("415A5A58");
+}
+
+fn emit_drop(int t) {
+	let routine = drop_routine(t);
+	io.store(routine + 4, pos());
+	machine("554889E54881EC");
+	word32(0);
+	load_slot(16);
+	machine("488B00");
+	machine("4885C0");
+	let empty = branch("0F84");
+	let destructor = io.load(routine + 1);
+	if destructor != 0 {
+		load_slot(16);
+		emit(80);
+		fixup(destructor);
+		discard(1);
+	}
+	let r = record(t);
+	let parent = io.load(r + 2);
+	int inherited = 0;
+	if parent != 0 { inherited = io.load(record(parent) + 1); }
+	int j = io.load(r + 1);
+	for j > inherited {
+		j -= 1;
+		let slot = r + 8 + j * 3;
+		let child = io.load(slot + 1);
+		if has_cleanup(child) {
+			address_field(16, field_offset(t, slot));
+			drop_address(child);
+		}
+	}
+	if has_cleanup(parent) {
+		// Once derived fields are gone, base cleanup must dispatch
+		// through the base type, never through an expired override.
+		load_slot(16);
+		emit(80);
+		emit(184);
+		word32(parent);
+		machine("59488901");
+		load_slot(16);
+		drop_address(parent);
+	}
+	link(empty);
+	machine("C9C3");
+}
+
+fn emit_drops() {
+	int t = 40;
+	for t < io.load(1048590) {
+		if has_cleanup(t) { emit_drop(t); }
+		t += 1;
+	}
+}

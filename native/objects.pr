@@ -28,6 +28,7 @@ fn package_class(string s, string name, int pkg) -> int {
 }
 
 fn method(string s, int t, string name) -> int {
+	if name == "deinit" { return 0; }
 	int current = t;
 	for current != 0 {
 		let r = record(current);
@@ -120,6 +121,7 @@ fn class_decl(string s, int start, bool exported) -> int {
 		if io.load(record(base) + 7) != 0 { io.fail(i, "base initializer requires super.init support"); }
 		let imported_base = io.load(type_package(base)) != io.load(1048648);
 		io.store(r + 2, base);
+		if has_cleanup(base) { io.store(drop_routine(t), 1); }
 		i = expect(s, after_base, "(");
 		int j = 0;
 		for j < io.load(record(base) + 1) {
@@ -177,6 +179,7 @@ fn class_decl(string s, int start, bool exported) -> int {
 		}
 		if token(s, i) == "mut" { io.store(m + 1, 1); i = advance(s, i); }
 		i = signature(s, i);
+		if token(s, io.load(f)) == "deinit" { declare_drop(s, f, t, public_method); }
 		if public_method {
 			io.store(function_export(f), 1);
 			if exported && io.load(1048646) > 0 { check_exports(f); }
@@ -204,7 +207,7 @@ fn class_decl(string s, int start, bool exported) -> int {
 		int j = contracts;
 		for token(s, j) != "{" {
 			if token(s, j) == "Error" && token(s, advance(s, j)) != "." {
-				if io.load(r + 1) != 0 { io.fail(j, "error payloads unsupported"); }
+				if io.load(r + 1) != 0 || has_cleanup(t) { io.fail(j, "error payloads unsupported"); }
 				io.store(r + 6, 1);
 				j = advance(s, j);
 			} else {
@@ -241,6 +244,7 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 		}
 	}
 	let base = reserve(record_words(t), start);
+	let locals = io.load(1048579);
 	emit(184);
 	word32(t);
 	store_slot(base);
@@ -252,7 +256,7 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 	}
 	for j < count {
 		if j > 0 { i = expect(s, i, ","); }
-		i = expression(s, i, 1);
+		i = owning_expression(s, i);
 		let slot = r + 8 + j * 3;
 		check(i, result(), io.load(slot + 1));
 		let dest = base + field_offset(t, slot);
@@ -260,15 +264,18 @@ fn construct(string s, int start, int t, int name, int mutable) -> int {
 			machine("488D8D");
 			word32(dest);
 			copy_fields(result());
+			if has_cleanup(result()) { guard_field(result(), dest, advance(s, start)); }
 		} else { store_slot(dest); }
 		j += 1;
 	}
+	io.store(1048579, locals);
 	machine("488D85");
 	word32(base);
 	if name == 0 { return typed(t, expect(s, i, ")")); }
 	let slot = reserve(1, name);
 	store_slot(slot);
 	bind(s, name, t, slot, mutable);
+	mark_owner(locals);
 	expect(s, i, ")")
 }
 
@@ -292,6 +299,7 @@ fn object_arg(string s, int start, int spec) -> int {
 	if spec / 100 == 2 {
 		p = expect(s, p, "move");
 		let next = move_owned(s, p);
+		if has_cleanup(result()) && result() != spec % 100 { io.fail(p, "take requires the concrete resource type"); }
 		if !conforms(s, result(), spec % 100) { io.fail(p, "object type mismatch"); }
 		emit(80);
 		return next;

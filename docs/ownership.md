@@ -124,6 +124,12 @@ The [field borrowing example](../examples/fields.pr) uses `let x = &mut p.x` and
 
 ## Destruction and concurrency
 
+### Native destructor syntax and migration
+
+A class or struct can declare a private `fn deinit()` with a block body, no arguments, no result and no checked errors. This reserves the method name `deinit` for automatic cleanup. Rename an existing ordinary method of that name and update its callers before rebuilding. Explicit calls, virtual overrides and public destructors are rejected. The compiler invokes the most derived destructor first, then that type's fields in reverse declaration order, then the base.
+
+Bind resources to named owners, return them directly or transfer them into an owning field. For a consuming call use a final `take` parameter of the exact resource type. An object with a custom destructor must remain intact until destruction, so it cannot be partially moved. Other containers can transfer a field independently. Optional resource values, discarded resource temporaries and implicit resource copies are unsupported.
+
 Destroy initialized owners exactly once in reverse creation order on normal and checked-error exits. Moved-out storage is skipped. Destroy derived state before base state. Use `defer` for scope-exit work and `errdefer` for checked-error exits. Register cleanup in execution order and run it in reverse, interleaved with owner destruction. Panic termination does not guarantee cleanup.
 
 `Box<T>` owns heap storage. Optional library types `Rc<T>`, `Arc<T>`, and `Weak<T>` support explicit sharing and weak edges. Strong reference cycles can leak. Atomic reference counts do not make payload mutation safe.

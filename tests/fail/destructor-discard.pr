@@ -1,0 +1,11 @@
+package main
+
+class File(pub int id) {
+	fn deinit() {}
+}
+
+fn open() -> File { return File(1) }
+
+fn main() {
+	open()
+}

@@ -75,6 +75,19 @@ fn cleanup(int first, int error_path) {
 	for v > first {
 		v -= 4;
 		let t = io.load(v + 1);
+		if t == 502 {
+			machine("50524152");
+			machine("488D85");
+			word32(io.load(v + 2));
+			drop_address(io.load(v + 3));
+			machine("415A5A58");
+		}
+		if object_type(t) && io.load(drop_local(v)) != 0 {
+			machine("50524152");
+			load_slot(io.load(v + 2));
+			drop_address(t);
+			machine("415A5A58");
+		}
 		if t == 500 || t == 501 && error_path == 1 {
 			machine("50524152");
 			relative(branch("E8"), io.load(v + 2));

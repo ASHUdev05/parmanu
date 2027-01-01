@@ -106,6 +106,11 @@ fn move_field(string s, int p, int member) -> int {
 	let t = io.load(v + 1);
 	let slot = accessible_field(s, t, member);
 	let child = io.load(slot + 1);
+	int parent = t;
+	for parent != 0 {
+		if io.load(drop_routine(parent) + 1) != 0 { io.fail(member, "cannot partially move an object with a destructor"); }
+		parent = io.load(record(parent) + 2);
+	}
 	if !object_type(child) { io.fail(member, "only owned object fields can be moved"); }
 	if field_missing(v, slot) { io.fail(member, "use of moved field"); }
 	check_fields(v, slot, 3, member);
@@ -115,6 +120,7 @@ fn move_field(string s, int p, int member) -> int {
 	machine("488D80");
 	word32(field_offset(t, slot));
 	own_fallback(child, member);
+	if has_cleanup(child) { clear_owner(v, field_offset(t, slot)); }
 	typed(child, advance(s, member))
 }
 
@@ -125,8 +131,14 @@ fn restore_field(string s, int p, int member, int assign) -> int {
 	if token(s, assign) != "=" || !field_missing(v, slot) { io.fail(member, "expected an uninitialized owned field"); }
 	if !move_path() || io.load(1048598) != 0 { io.fail(member, "cannot restore a field in this control-flow context"); }
 	check_fields(v, slot, 1, member);
-	let i = expression(s, advance(s, assign), 1);
+	let i = owning_expression(s, advance(s, assign));
 	check(member, result(), io.load(slot + 1));
+	if has_cleanup(result()) {
+		machine("50524152");
+		address_field(io.load(v + 2), field_offset(t, slot));
+		drop_address(result());
+		machine("415A5A58");
+	}
 	machine("488B8D");
 	word32(io.load(v + 2));
 	copy_into(result(), field_offset(t, slot));

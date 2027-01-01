@@ -1,0 +1,12 @@
+package main
+
+class File(pub int id) {
+	fn deinit() {}
+}
+
+class Handle(pub File file) { fn deinit() {} }
+
+fn main() {
+	let handle = Handle(File(1))
+	let child = move handle.file
+}

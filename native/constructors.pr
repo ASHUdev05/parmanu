@@ -29,6 +29,7 @@ fn field_decl(string s, int start, int t) -> int {
 		if k >= t || io.load(record(k) + 5) != 0 { io.fail(i, "expected an earlier concrete field type"); }
 		if io.load(type_export(t)) != 0 && io.load(slot + 2) == 0 && io.load(1048646) != 0 { visible_type(k, i); }
 		words = record_words(k);
+		if has_cleanup(k) { io.store(drop_routine(t), 1); }
 	} else if k > 4 && k != 35 { io.fail(i, "expected scalar or concrete object field"); }
 	let total = io.load(layout_slot(t, n)) + words;
 	if total >= 448 { io.fail(i, "object exceeds stack frame limit"); }
@@ -76,7 +77,7 @@ fn init_body(string s, int f) {
 		let index = (slot - r - 8) / 3;
 		if io.load(1740000 + index) != 0 { io.fail(member, "field already initialized"); }
 		i = expect(s, advance(s, member), "=");
-		i = expression(s, i, 1);
+		i = owning_expression(s, i);
 		check(member, result(), io.load(slot + 1));
 		machine("488B8D");
 		word32(io.load(1101802));
