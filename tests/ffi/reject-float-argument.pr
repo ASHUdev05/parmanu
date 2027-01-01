@@ -1,0 +1,5 @@
+package main
+
+extern "C" fn identity(f64 x) -> f64;
+
+pub fn bad() -> f64 { identity(1) }

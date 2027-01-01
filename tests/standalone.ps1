@@ -44,6 +44,9 @@ try {
         $imports = "$dir/$platform-$([guid]::NewGuid()).obj"
         & .\parmanu.exe build "$root/examples/ffi/imports.pr" -o $imports --target "$platform-obj"
         if ($LASTEXITCODE) { throw "Could not emit external calls for $platform" }
+        $mixed = "$dir/$platform-$([guid]::NewGuid()).obj"
+        & .\parmanu.exe build "$root/examples/ffi/mixed.pr" -o $mixed --target "$platform-obj"
+        if ($LASTEXITCODE) { throw "Could not emit mixed C calls for $platform" }
         $object = "$dir/$platform-$([guid]::NewGuid()).obj"
         & .\parmanu.exe build "$root/examples/ffi/math.pr" -o $object --target "$platform-obj"
         if ($LASTEXITCODE) { throw "Could not emit object for $platform" }

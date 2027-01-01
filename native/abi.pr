@@ -1,70 +1,99 @@
-// Object targets export integer functions. Arguments are copied from C
-// registers to ordinary frame slots before the expression emitter runs.
-fn abi_frame(int count) {
+fn abi_scalar(int t) -> bool { t == 1 || t == 35 }
+
+// Windows assigns a register by argument position. System V and
+// AArch64 number integer and floating-point arguments independently.
+fn abi_register(int f, int index) -> int {
+	if io.load(1048610) == 0 { return index; }
+	let kind_id = io.load(f + 6 + index * 2);
+	int reg = 0;
+	int i = 0;
+	for i < index {
+		if io.load(f + 6 + i * 2) == kind_id { reg += 1; }
+		i += 1;
+	}
+	reg
+}
+
+// Save incoming arguments in parameter order and restore outgoing
+// arguments in reverse order after evaluating all nested calls.
+fn abi_transfer(int f, int index, bool incoming) {
+	let reg = abi_register(f, index);
+	let floating = io.load(f + 6 + index * 2) == 35;
 	if arm_target() {
-		// Save x28/x29, set both to SP and reserve 2048 bytes below
-		// them for the value stack. At most 128 tokens and four inputs.
-		raw_code("FC77BFA9FD030091FC030091FF0320D1");
-		if count > 0 { raw_code("808F1FF8"); }
-		if count > 1 { raw_code("818F1FF8"); }
-		if count > 2 { raw_code("828F1FF8"); }
-		if count > 3 { raw_code("838F1FF8"); }
+		// STR/LDR on the x28 value stack. The low bits select Xn or Dn.
+		raw_byte(128 + reg);
+		if incoming { raw_code("8F1F"); }
+		else { raw_code("8740"); }
+		if floating { raw_byte(252); }
+		else { raw_byte(248); }
 		return;
 	}
-	raw_code("554889E5");
+	if floating {
+		// MOVQ preserves the raw binary64 bits, including signed zero.
+		if incoming { raw_code("66480F7E"); }
+		else { raw_code("5866480F6E"); }
+		raw_byte(192 + 8 * reg);
+		if incoming { raw_byte(80); }
+		return;
+	}
+	int opcode = 80;
+	if !incoming { opcode = 88; }
 	if io.load(1048610) == 0 {
-		// Windows x64 uses RCX, RDX, R8, R9.
-		if count > 0 { raw_code("51"); }
-		if count > 1 { raw_code("52"); }
-		if count > 2 { raw_code("4150"); }
-		if count > 3 { raw_code("4151"); }
+		// RCX, RDX, R8, R9
+		if reg < 2 { raw_byte(opcode + reg + 1); }
+		else { raw_byte(65); raw_byte(opcode + reg - 2); }
 	} else {
-		// System V uses RDI, RSI, RDX, RCX.
-		if count > 0 { raw_code("57"); }
-		if count > 1 { raw_code("56"); }
-		if count > 2 { raw_code("52"); }
-		if count > 3 { raw_code("51"); }
+		// RDI, RSI, RDX, RCX
+		if reg < 2 { raw_byte(opcode + 7 - reg); }
+		else { raw_byte(opcode + 4 - reg); }
+	}
+}
+
+fn abi_frame(int f) {
+	if arm_target() {
+		// Save x28/x29 and reserve 2048 bytes for at most 128 tokens
+		// and four inputs on the value stack.
+		raw_code("FC77BFA9FD030091FC030091FF0320D1");
+	} else { raw_code("554889E5"); }
+	int n = 0;
+	for n < io.load(f + 3) {
+		abi_transfer(f, n, true);
+		n += 1;
 	}
 }
 
 // Only declared C calls may introduce relocations.
-fn abi_expression(string s, int start) {
+fn abi_expression(string s, int start, int output) {
 	int i = start;
 	int count = 0;
 	for token(s, i) != "}" {
 		let w = token(s, i);
 		let next = advance(s, i);
 		if count >= 128 { io.fail(i, "object expression exceeds 128 tokens"); }
-		if digit(text.byte(s, i)) {
-			int j = i;
-			for j < end(s, i) {
-				if !digit(text.byte(s, j)) { io.fail(j, "expected an integer"); }
-				j += 1;
-			}
-		} else if word_start(s, i) {
+		if word_start(s, i) {
 			if token(s, next) == "(" {
 				let f = lookup(s, w);
 				if f == 0 || f >= io.load(1875302) || local(s, i) != 0 { io.fail(i, "expected an external C function"); }
 			} else if local(s, i) == 0 || w == "io" || w == "text" || w == "assert" || w == "switch" || w == "move" || w == "Some" {
-				io.fail(i, "expected an integer parameter");
+				io.fail(i, "expected a scalar parameter");
 			}
-		} else if w != "," && w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
+		} else if !digit(text.byte(s, i)) && w != "," && w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
 			io.fail(i, "unsupported object expression");
 		}
 		count += 1;
 		i = next;
 	}
-	if count == 0 { io.fail(start, "expected an integer expression"); }
+	if count == 0 { io.fail(start, "expected a scalar expression"); }
 	let after = expression(s, start, 1);
-	check(start, result(), 1);
+	check(start, result(), output);
 	expect(s, after, "}");
 }
 
 fn abi_export(string s, int f) {
 	let name = io.load(f);
 	let count = io.load(f + 3);
-	if count > 4 || io.load(f + 2) != 1 || io.load(f + 37) != 0 || throws_type(f) != 0 {
-		io.fail(name, "expected up to four int inputs and one int result");
+	if count > 4 || !abi_scalar(io.load(f + 2)) || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(name, "expected up to four int or f64 inputs and one scalar result");
 	}
 	int i = name;
 	for i < end(s, name) {
@@ -77,16 +106,21 @@ fn abi_export(string s, int f) {
 	int n = 0;
 	for n < count {
 		let arg = io.load(f + 5 + n * 2);
-		if io.load(f + 6 + n * 2) != 1 || io.load(default_slot(f, n)) != 0 {
-			io.fail(arg, "expected a required int parameter");
+		let kind_id = io.load(f + 6 + n * 2);
+		if !abi_scalar(kind_id) || io.load(default_slot(f, n)) != 0 {
+			io.fail(arg, "expected a required int or f64 parameter");
 		}
-		bind(s, arg, 1, -8 * (n + 1), 0);
+		bind(s, arg, kind_id, -8 * (n + 1), 0);
 		n += 1;
 	}
 	if f < io.load(1875302) { return; }
 	io.store(f + 4, pos() - 736);
-	abi_frame(count);
-	abi_expression(s, expect(s, io.load(f + 1), "{"));
+	abi_frame(f);
+	abi_expression(s, expect(s, io.load(f + 1), "{"), io.load(f + 2));
+	if io.load(f + 2) == 35 {
+		if arm_target() { raw_code("0000679E"); }
+		else { raw_code("66480F6EC0"); }
+	}
 	if arm_target() { raw_code("BF030091FC77C1A8C0035FD6"); }
 	else { raw_code("C9C3"); }
 }

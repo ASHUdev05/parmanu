@@ -1,0 +1,35 @@
+package main
+
+extern "C" fn scale(int n, f64 x, int m, f64 y) -> f64;
+extern "C" fn identity(f64 value) -> f64;
+
+/**
+ * Evaluates a weighted sum through a C function.
+ * @param x First input.
+ * @param n First weight.
+ * @param y Second input.
+ * @param m Second weight.
+ * @return Weighted sum with a half-unit offset.
+ */
+pub fn weighted(f64 x, int n, f64 y, int m) -> f64 {
+	0.5 + scale(n, identity(x), m, y)
+}
+
+/**
+ * Passes a double through a C function.
+ * @param x Input value.
+ * @return The original value.
+ */
+pub fn roundtrip(f64 x) -> f64 { identity(x) }
+
+/**
+ * Combines four doubles in order.
+ * @param a First input.
+ * @param b Second input.
+ * @param c Third input.
+ * @param d Fourth input.
+ * @return Difference of products.
+ */
+pub fn products(f64 a, f64 b, f64 c, f64 d) -> f64 {
+	a * b - c * d
+}

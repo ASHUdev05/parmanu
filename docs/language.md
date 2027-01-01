@@ -116,7 +116,7 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to four required `int` parameters and one `int` result. Write a single expression of up to 128 tokens using parameters, decimal integer literals, parentheses and `+`, `-`, `*`, `/`, `%`. Overflow and division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, pointers and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to four required parameters and one result. Each may be `int` or `f64`. Write a single expression of up to 128 tokens using parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, pointers and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
 
 ### Calling C from Parmanu
 
@@ -131,7 +131,7 @@ pub fn evaluate(int n) -> int {
 }
 ```
 
-Arguments are evaluated from left to right. Each external function accepts zero to four required `int` values and returns one `int`. Match every value with `int64_t` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+Arguments are evaluated from left to right. Each external function accepts zero to four required scalar values and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
@@ -140,6 +140,18 @@ cc -Wall -Wextra -Werror tests/ffi/imports.c imports.o -o imports
 ```
 
 Provide the definitions as C source, object files or libraries at link time. Unresolved calls fail when linking the executable. Only use trusted code. C functions run outside Parmanu’s ownership checks. Variadic functions and unwinding through a Parmanu frame are unsupported.
+
+### Mixing integers and doubles
+
+The [mixed C example](../examples/ffi/mixed.pr) receives alternating doubles and integers, calls C with the arguments in a different order, and returns a double. For example, `weighted(1.25, 6, -2.5, 4)` returns `-2.0`. Use `1.0` for an `f64` parameter. The compiler rejects an `int` argument such as `1` in that position. Remainder (`%`) requires integers.
+
+```sh
+parmanu build examples/ffi/mixed.pr -o mixed.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/mixed.c mixed.o -o mixed
+./mixed
+```
+
+Use the same target choices as for integer calls. The C prototype must match the order and types exactly.
 
 ### Scoped tasks
 

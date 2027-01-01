@@ -21,39 +21,33 @@ fn abi_call(string s, int p, int open) -> int {
 		if token(s, i) == ")" || token(s, i) == "," { io.fail(i, "missing C argument"); }
 		let arg = i;
 		i = expression(s, i, 1);
-		check(arg, result(), 1);
+		check(arg, result(), io.load(f + 6 + n * 2));
 		emit(80);
 		n += 1;
 	}
 	if token(s, i) != ")" { io.fail(i, "unexpected C argument"); }
+	for n > 0 {
+		n -= 1;
+		abi_transfer(f, n, false);
+	}
 	if arm_target() {
-		// Pop x3..x0 from the value stack. Save LR on the native stack.
-		if count > 3 { raw_code("838740F8"); }
-		if count > 2 { raw_code("828740F8"); }
-		if count > 1 { raw_code("818740F8"); }
-		if count > 0 { raw_code("808740F8"); }
+		// Preserve LR across the external call.
 		raw_code("FE0F1FF8");
 		abi_relocation(f);
 		raw_code("00000094FE0741F8");
 	} else {
-		if io.load(1048610) == 0 {
-			if count > 3 { raw_code("4159"); }
-			if count > 2 { raw_code("4158"); }
-			if count > 1 { raw_code("5A"); }
-			if count > 0 { raw_code("59"); }
-		} else {
-			if count > 3 { raw_code("59"); }
-			if count > 2 { raw_code("5A"); }
-			if count > 1 { raw_code("5E"); }
-			if count > 0 { raw_code("5F"); }
-		}
 		// Align RSP and save its old value beyond the Windows shadow space.
 		raw_code("4989E34883E4F04883EC304C895C2420E8");
 		abi_relocation(f);
 		word32(0);
 		raw_code("488B642420");
 	}
-	typed(1, advance(s, i))
+	let output = io.load(f + 2);
+	if output == 35 {
+		if arm_target() { raw_code("0000669E"); }
+		else { raw_code("66480F7EC0"); }
+	}
+	typed(output, advance(s, i))
 }
 
 fn abi_relocations(bool coff) {
