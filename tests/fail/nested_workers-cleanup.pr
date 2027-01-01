@@ -1,7 +1,8 @@
 package main
+import "std/io"
 
 class Leaf(pub int value) {
-	fn deinit() {}
+	fn deinit() { io.println(self.value) }
 }
 class Job(pub Leaf leaf) {}
 

@@ -1,0 +1,12 @@
+package main
+
+class Counter(pub int value) {
+	pub mut fn add(int n) { self.value += n }
+}
+
+fn compute(Counter counter) { counter.add(2) }
+
+fn main() {
+	let counter = Arc<Counter>(Counter(40))
+	spawn compute(share counter)
+}
