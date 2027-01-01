@@ -83,6 +83,7 @@ fn field_missing(int v, int slot) -> bool {
 // Moving a field is a change to ownership, even on an immutable binding.
 // Parameters, self and views never own their referent's storage.
 fn require_owner(string s, int v, int p) {
+	if io.load(drop_local(v)) == -2 { io.fail(p, "cannot extract a shared payload"); }
 	if io.load(1149100 + (v - 1100100) / 4) != 0 { io.fail(p, "cannot move an optional payload view"); }
 	if io.load(loan_record(v)) != 0 { io.fail(p, "cannot move a reference"); }
 	if io.load(v + 2) >= 0 || !move_path() || io.load(1048598) != 0 {

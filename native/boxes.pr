@@ -3,7 +3,12 @@
 fn boxed_field(int k) -> bool { object_type(k - 600) }
 
 fn box_type(string s, int p) -> int {
-	let name = expect(s, expect(s, p, "Box"), "<");
+	if token(s, p) != "Box" { io.fail(p, "expected Box"); }
+	heap_type(s, p)
+}
+
+fn heap_type(string s, int p) -> int {
+	let name = expect(s, advance(s, p), "<");
 	let t = kind(s, name);
 	if !object_type(t) || io.load(record(t) + 5) != 0 { io.fail(name, "expected concrete box type"); }
 	typed(600 + t, expect(s, advance(s, name), ">"))
@@ -18,11 +23,11 @@ fn field_expression(string s, int p, int k) -> int {
 	let box = expect(s, expect(s, p, "Some"), "(");
 	let open = box_type(s, box);
 	check(box, result(), k);
-	let close = allocate_object(s, open, k - 600);
+	let close = allocate_object(s, open, k - 600, false);
 	typed(k, expect(s, close, ")"))
 }
 
-fn allocate_object(string s, int open, int t) -> int {
+fn allocate_object(string s, int open, int t, bool shared) -> int {
 	let p = open;
 	let value = expect(s, open, "(");
 	let close = owning_expression(s, value);
@@ -42,6 +47,10 @@ fn allocate_object(string s, int open, int t) -> int {
 		list_append(buffer);
 		j += 1;
 	}
+	if shared {
+		machine("B801000000");
+		list_append(buffer);
+	}
 	load_slot(buffer + 16);
 	typed(t, end)
 }
@@ -49,14 +58,51 @@ fn allocate_object(string s, int open, int t) -> int {
 // Negative cleanup tags distinguish heap owners from inline records.
 // A move extracts the payload. The original slot still frees its buffer.
 fn heap_local(string s, int p, int name, int mutable) -> int {
-	let open = box_type(s, p);
+	let shared = token(s, p) == "Rc";
+	if shared && mutable != 0 { io.fail(p, "use let for shared ownership"); }
+	let open = heap_type(s, p);
 	let t = result() - 600;
-	let end = allocate_object(s, open, t);
+	int end = 0;
+	let value = expect(s, open, "(");
+	if shared && token(s, value) == "share" && token(s, advance(s, value)) != "(" {
+		let source = advance(s, value);
+		let v = receiver(s, source);
+		if io.load(drop_local(v)) != -2 { io.fail(source, "expected an Rc owner"); }
+		check(source, io.load(v + 1), t);
+		change_count(t, true);
+		load_slot(io.load(v + 2));
+		end = expect(s, advance(s, source), ")");
+	} else { end = allocate_object(s, open, t, shared); }
 	let offset = reserve(1, p);
 	bind(s, name, t, offset, mutable);
 	store_slot(offset);
-	io.store(drop_local(io.load(1048579) - 4), -1);
+	let tag = drop_local(io.load(1048579) - 4);
+	if shared { io.store(tag, -2); }
+	else { io.store(tag, -1); }
 	end
+}
+
+// The last word after the concrete payload holds the strong count.
+// Rc locals never cross threads and cannot lend writable aliases.
+fn change_count(int t, bool increase) {
+	machine("488D80");
+	word32(record_words(t) * 8);
+	emit(80);
+	machine("488B00");
+	if increase {
+		machine("48FFC0");
+		overflow();
+	} else { machine("48FFC8"); }
+	machine("59488901");
+}
+
+fn release_shared(int t, int offset) {
+	change_count(t, false);
+	machine("4885C0");
+	let live = branch("0F85");
+	load_slot(offset);
+	drop_box(t);
+	link(live);
 }
 
 fn drop_box(int t) {

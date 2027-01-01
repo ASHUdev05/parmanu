@@ -1,0 +1,10 @@
+package main
+
+class Item(pub int id) {}
+class Other {}
+
+fn main() {
+	let first = Rc<Item>(Item(9))
+	let unique = Box<Item>(Item(1))
+	let bad = move first
+}

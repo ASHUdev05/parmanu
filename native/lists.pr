@@ -91,7 +91,8 @@ fn cleanup(int first, int error_path) {
 		if object_type(t) && io.load(drop_local(v)) != 0 {
 			machine("50524152");
 			load_slot(io.load(v + 2));
-			if io.load(drop_local(v)) == -1 { drop_box(t); }
+			if io.load(drop_local(v)) == -2 { release_shared(t, io.load(v + 2)); }
+			else if io.load(drop_local(v)) == -1 { drop_box(t); }
 			else { drop_address(t); }
 			machine("415A5A58");
 		}

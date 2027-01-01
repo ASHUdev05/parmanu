@@ -1,0 +1,18 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println("drop {self.id}") }
+}
+
+fn main() {
+	let first = Rc<Item>(Item(9))
+	for i in 0..2 {
+		let second = Rc<Item>(share first)
+		let third = Rc<Item>(share second)
+		io.println(third.id)
+		if i == 0 { continue }
+		break
+	}
+	io.println(first.id)
+}
