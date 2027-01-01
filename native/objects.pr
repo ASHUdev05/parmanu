@@ -360,10 +360,12 @@ fn field_value(string s, int p, int member, int access) -> int {
 	typed(io.load(slot + 1), advance(s, member))
 }
 
-fn dispatch(string s, int f) {
+fn dispatch(string s, int f, int member) {
 	let target = io.load(owner(f));
-	if io.load(owner(f) + 2) == 0 && io.load(record(target) + 5) == 0 { fixup(f); }
-	else {
+	if io.load(owner(f) + 2) == 0 && io.load(record(target) + 5) == 0 {
+		remember_call(member, f);
+		fixup(f);
+	} else {
 		machine("488B8424");
 		word32(parameter_words(f) * 8);
 		int t = 40;
@@ -374,6 +376,7 @@ fn dispatch(string s, int f) {
 				machine("488338");
 				operand8(t);
 				let skip_call = branch("0F85");
+				remember_call(member, implementation);
 				fixup(implementation);
 				io.store(1120000 + count, branch("E9"));
 				count += 1;

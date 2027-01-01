@@ -16,12 +16,12 @@ fn worker_state(int f) -> int { 1874000 + (f - 1050000) / 40 }
 
 // Keep the actual binding so a local shadowing an import cannot
 // disguise a method call as an approved package function.
-fn imported_calls(int f) -> int { 1876800 + (f - 1050000) / 40 }
+fn qualified_calls(int f) -> int { 1876800 + (f - 1050000) / 40 }
 
-fn remember_import(int member, int target) {
-	let head = imported_calls(io.load(1876701));
+fn remember_call(int member, int target) {
+	let head = qualified_calls(io.load(1876701));
 	let slot = 1880000 + io.load(1876700) * 3;
-	if slot + 3 > 1950000 { io.fail(member, "too many imported calls"); }
+	if slot + 3 > 1950000 { io.fail(member, "too many qualified call targets"); }
 	io.store(1876700, io.load(1876700) + 1);
 	io.store(slot, io.load(head));
 	io.store(slot + 1, member);
@@ -29,13 +29,18 @@ fn remember_import(int member, int target) {
 	io.store(head, slot);
 }
 
-fn imported_helper(int f, int member) -> int {
-	int slot = io.load(imported_calls(f));
+// A virtual call has one recorded edge per emitted dispatch arm.
+fn check_qualified_call(string s, int f, int member) -> bool {
+	int slot = io.load(qualified_calls(f));
+	bool found = false;
 	for slot != 0 {
-		if io.load(slot + 1) == member { return io.load(slot + 2); }
+		if io.load(slot + 1) == member {
+			check_helper(s, member, io.load(slot + 2));
+			found = true;
+		}
 		slot = io.load(slot);
 	}
-	0
+	found
 }
 
 fn check_helper(string s, int p, int f) {
@@ -106,9 +111,7 @@ fn check_worker_body(string s, int f, int p) {
 			}
 		}
 		if previous == "." && token(s, next) == "(" {
-			let target = imported_helper(f, i);
-			if target != 0 {
-				check_helper(s, i, target);
+			if check_qualified_call(s, f, i) {
 				previous = "(";
 				i = advance(s, next);
 				continue;

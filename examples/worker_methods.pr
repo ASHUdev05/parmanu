@@ -1,0 +1,35 @@
+package main
+import "std/io"
+
+class Counter(pub int value) {
+	/**
+	 * Reads the counter.
+	 * @return Current value.
+	 */
+	pub virtual fn read() -> int { self.value }
+	/**
+	 * Increments the counter.
+	 * @param n Amount to add.
+	 */
+	pub mut fn add(int n) { self.value += n }
+}
+
+class Double(int value) extends Counter(value) {
+	/**
+	 * Reads the counter at double scale.
+	 * @return Twice the current value.
+	 */
+	pub override fn read() -> int { self.value * 2 }
+}
+
+fn compute(take Counter counter, inout int result) {
+	counter.add(2)
+	result = counter.read()
+}
+
+fn main() {
+	let counter = Counter(40)
+	int result = 0
+	scope { spawn compute(move counter, &result) }
+	io.println(result)
+}

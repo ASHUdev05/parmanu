@@ -190,7 +190,9 @@ Workers can use local scalar computation, control flow, verified helpers and ope
 
 The [helper example](../examples/task_helpers.pr) calls a chain of arithmetic functions before sending a result. A helper must be a non-generic function with a block body. Each parameter is a scalar input or scalar `inout` loan, and the result is a scalar or absent. The allowed scalars are `int`, `bool`, `char` and `f64`.
 
-The compiler checks each reachable body, including branches that might never run. It rejects recursive call cycles, qualified calls other than channel operations and imported package functions, string literals, I/O, deferred work other than channel shutdown, nested spawns and checked errors. Grouping parentheses are supported after `=`, `(`, `,` and the arithmetic operators `+`, `-`, `*`, `/`.
+The compiler checks each reachable body, including branches that might never run. It rejects recursive call cycles, string literals, I/O, deferred work other than channel shutdown, nested spawns and checked errors. Grouping parentheses are supported after `=`, `(`, `,` and the arithmetic operators `+`, `-`, `*`, `/`.
+
+The [worker method example](../examples/worker_methods.pr) updates a moved counter and calls a virtual reader. Methods use the same scalar parameter and result rules as helpers. A shared receiver permits read-only calls. For virtual calls the compiler checks every implementation in the dispatch table. Even an override that never runs can prevent compilation if it performs I/O.
 
 ### Sharing with workers
 
