@@ -1,0 +1,16 @@
+package main
+import "std/io"
+
+class Node(pub int n, pub Optional<Box<Node>> next) {}
+
+fn sum(take Node node, inout int result) {
+	result = node.n
+	if let child = &node.next { result += child.n }
+}
+
+fn main() {
+	let root = Node(12, Some(Box<Node>(Node(30, None))))
+	int result = 0
+	scope { spawn sum(move root, &result) }
+	io.println(result)
+}

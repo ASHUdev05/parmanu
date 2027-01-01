@@ -1,0 +1,26 @@
+package main
+import "std/io"
+
+class Node(pub int n, pub Optional<Box<Node>> next) {}
+
+fn sum(inout int result, take Node node) {
+	result = node.n
+	if let child = &node.next { result += child.n }
+}
+
+fn read(inout int value, Node node) {
+	if let child = &node.next { value = child.n }
+}
+
+fn main() {
+	let root = Node(12, Some(Box<Node>(Node(30, None))))
+	int result = 0
+	let shared = Arc<Node>(Node(1, Some(Box<Node>(Node(7, None)))))
+	int value = 0
+	scope {
+		spawn sum(&result, move root)
+		spawn read(&value, share shared)
+	}
+	io.println(result)
+	io.println(value)
+}
