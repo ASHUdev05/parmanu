@@ -1,0 +1,7 @@
+package main
+
+fn main() {
+	let q = Channel<int>()
+	q.close()
+	for value in q { value += 1 }
+}

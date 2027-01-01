@@ -23,7 +23,12 @@ fn iterate(string s, int name, int start) -> int {
 	int mode = 0;
 	machine("31C0");
 	store_slot(index);
-	if v != 0 && is_list(io.load(v + 1)) {
+	if v != 0 && is_channel(io.load(v + 1)) {
+		mode = 5;
+		t = channel_item(io.load(v + 1));
+		i = advance(s, i);
+		load_slot(io.load(v + 2));
+	} else if v != 0 && is_list(io.load(v + 1)) {
 		mode = 4;
 		t = io.load(v + 1) - 100;
 		i = advance(s, i);
@@ -58,7 +63,7 @@ fn iterate(string s, int name, int start) -> int {
 	loop_open();
 	i = loop_body(s, i);
 	let step = pos();
-	if mode != 0 {
+	if mode != 0 && mode != 5 {
 		machine("48FF85");
 		word32(index);
 	}
@@ -75,6 +80,16 @@ fn iterate(string s, int name, int start) -> int {
 }
 
 fn iteration_head(int mode, int source, int index, int v) -> int {
+	if mode == 5 {
+		// Test presence, not the payload. Both false and zero are messages.
+		load_slot(source);
+		emit(80);
+		machine("31C0");
+		emit(80);
+		channel_call(3);
+		machine("4885D2");
+		return branch("0F84");
+	}
 	if mode == 0 {
 		load_slot(source);
 		return next_scalar(index);

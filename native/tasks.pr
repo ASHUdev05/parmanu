@@ -59,6 +59,11 @@ fn check_worker_body(string s, int f, int p) {
 			previous = ")";
 			continue;
 		}
+		if previous == "in" && token(s, next) == "{" && word_start(s, i) {
+			previous = w;
+			i = next;
+			continue;
+		}
 		// Never resolve a qualified call as a same-named free function.
 		if previous != "." && previous != "?." && word_start(s, i) {
 			let channel = worker_channel(s, f, i);

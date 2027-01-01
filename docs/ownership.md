@@ -244,8 +244,12 @@ The [cancellation example](../examples/cancellation.pr) registers `errdefer queu
 
 Choose `Channel<int>`, `Channel<bool>` or `Channel<char>`. A send requires the exact element type, and receiving from `Channel<T>` produces `Optional<T>`. Capacity is independent of the element type. An ordinary function or scoped worker must declare the same channel type as the caller. The [typed channels example](../examples/typed_channels.pr) transfers Unicode scalar values and distinguishes a received `false` from an empty queue.
 
+### Iterating over a channel
+
+Use `for value in queue` to wait for successive messages. Each iteration consumes one item and binds it immutably. The loop ends when the queue is closed and drained, or when it is cancelled. Breaking the loop leaves the remaining messages available. The [iteration example](../examples/channel_loop.pr) covers zero, false, early exit and cancellation.
+
 ### A fixed worker pool
 
 The [worker pool example](../examples/worker_pool.pr) starts three native workers once per batch. They compete for messages from one channel and accumulate separate counts and sums. The parent reads their totals after all three joins. No thread is created per message.
 
-The example reserves negative integers for shutdown and sends one stop message per worker. Registering `defer stop(jobs)` after the spawns makes shutdown run before the joins. Leaving a worker waiting for a message that will never arrive can hang the scope. The retry loops use CPU while idle. This example suits small compute batches and does not provide a blocking queue or a runtime scheduler.
+The parent registers `defer jobs.close()` after starting the workers, so the queue closes before the joins. Producers wait when the buffer fills. Workers sleep when it is empty and exit once the closed queue drains. Every integer remains available for data. This is a fixed group of native threads without a runtime scheduler.

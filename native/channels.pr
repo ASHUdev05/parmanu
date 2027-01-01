@@ -78,9 +78,16 @@ fn channel_operation(string w, int p) -> int {
 	0
 }
 
+fn channel_call(int op) {
+	if op == 2 || op == 3 { io.store(1875300, 1); }
+	emit(184);
+	word32(op);
+	emit(80);
+	intrinsic(216, 3);
+}
+
 fn channel_member(string s, int v, int member) -> int {
 	let op = channel_operation(token(s, member), member);
-	if op == 2 || op == 3 { io.store(1875300, 1); }
 	int i = expect(s, advance(s, member), "(");
 	load_slot(io.load(v + 2));
 	emit(80);
@@ -94,14 +101,11 @@ fn channel_member(string s, int v, int member) -> int {
 		if op == 4 || op == 5 { output = 0; }
 		else if op != 6 { output = 5 + item; }
 	}
-	emit(184);
-	word32(op);
-	emit(80);
-	intrinsic(216, 3);
+	channel_call(op);
 	typed(output, expect(s, i, ")"))
 }
 
-// A channel parameter may occur only as the receiver of these operations.
+// Check receiver operations separately from iteration over a channel.
 // This also rejects shadowing that could redirect a call to user code.
 fn worker_channel(string s, int f, int p) -> int {
 	int n = 0;
