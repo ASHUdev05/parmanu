@@ -168,7 +168,7 @@ Use `if let value = &weak` or `if let value = &watch.item` to acquire a read-onl
 
 Use `let owner = Arc<Item>(Item(7))` and `let alias = Arc<Item>(share owner)` for read-only ownership with an atomic strong count. The [atomic ownership example](../examples/atomic.pr) also constructs a field and acquires an alias from it. An Arc can share only with another Arc of the same concrete type.
 
-The final strong decrement destroys the payload. The allocation remains until the last weak reference is released. The compiler emits locked operations on x64 and an acquire/release exclusive loop on ARM64. Atomic counts alone do not make a payload safe to transfer between threads. Object transfer between threads remains unsupported.
+The final strong decrement destroys the payload. The allocation remains until the last weak reference is released. The compiler emits locked operations on x64 and an acquire/release exclusive loop on ARM64. Atomic counts alone do not make a payload safe to transfer between threads. Scoped workers can read a restricted set of Arc payloads.
 
 ### Atomic weak references
 
@@ -185,3 +185,9 @@ A worker is a same-package, non-generic procedure with a block body. The [task a
 Each exclusive loan begins when its argument is evaluated. The parent cannot read, write or lend that local until the join. A view with a later use prevents spawning. Parameters, fields, references, objects and shared owners cannot be borrowed exclusively by a task.
 
 Keep worker bodies to local scalar computation and control flow. The initial checker rejects calls, parentheses, string literals, I/O, deferred work and nested spawns. Workers cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution, cancellation or thread pool.
+
+### Sharing with workers
+
+Use `spawn multiply(share factor, &value, 1)` to lend the payload of an `Arc<Factor>` local or field to a read-only `Factor` parameter. The type must match exactly and contain only `int`, `bool`, `char` or `f64` fields. Plain objects, Rc owners and nested pointers are rejected. Multiple tasks may share the same owner.
+
+The [shared worker example](../examples/task_shared.pr) shows two concurrent readers. The parent retains a strong reference during argument evaluation and releases it after the join. If another argument fails, cleanup releases the pending reference without attempting a join.

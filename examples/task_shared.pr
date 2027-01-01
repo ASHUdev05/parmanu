@@ -1,0 +1,33 @@
+package main
+import "std/io"
+
+class Factor(pub int scale) {
+	fn deinit() { io.println("drop {self.scale}") }
+}
+
+class Holder(pub Arc<Factor> factor) {}
+class Failed implements Error {}
+
+fn multiply(Factor factor, inout int value, int extra) {
+	value = value * factor.scale + extra
+}
+
+fn fail() -> int throws Failed { throw Failed() }
+
+fn main() {
+	let factor = Arc<Factor>(Factor(3))
+	let h = Holder(Arc<Factor>(share factor))
+	int left = 5
+	int right = 9
+	scope {
+		spawn multiply(share factor, &left, 1)
+		spawn multiply(share h.factor, &right, 2)
+	}
+	io.println(left)
+	io.println(right)
+	try {
+		spawn multiply(share factor, &left, fail())
+	} catch Failed e {
+		io.println("cancelled")
+	}
+}

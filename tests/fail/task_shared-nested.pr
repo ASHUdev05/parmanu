@@ -1,0 +1,11 @@
+package main
+
+class Item(pub int n) {}
+class Group(pub Rc<Item> item) {}
+fn read(Item item) { let n = item.n }
+fn group(Group g) {}
+
+fn main() {
+	let g = Arc<Group>(Group(Rc<Item>(Item(1))))
+	spawn group(share g)
+}

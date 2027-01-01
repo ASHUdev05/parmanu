@@ -17,9 +17,29 @@ fn check_worker(string s, int f, int p) {
 	}
 }
 
+// Exact concrete types prevent a derived record from hiding a field
+// that cannot be shared. Only the parent runs cleanup after joining.
+fn check_task_record(int t, int p) {
+	let r = record(t);
+	if io.load(r + 5) != 0 { io.fail(p, "task requires a concrete payload"); }
+	int i = 0;
+	for i < io.load(r + 1) {
+		if !task_scalar(io.load(r + 9 + i * 3)) { io.fail(p, "task payload requires scalar fields"); }
+		i += 1;
+	}
+}
+
 // Keep each loan pinned independently of the join record. A later
 // argument can fail before the OS thread has been created.
-fn task_argument(string s, int p, int spec, int marker) -> int {
+fn task_argument(string s, int p, int spec, int marker, int dest) -> int {
+	if object_type(spec) {
+		check_task_record(spec, p);
+		if token(s, p) != "share" { io.fail(p, "expected share and an Arc owner"); }
+		let next = retain_source(s, advance(s, p), spec, false, true);
+		// The join is registered last, so it runs before this release.
+		guard_field(1000 + spec, dest, marker);
+		return next;
+	}
 	if task_scalar(spec) {
 		let next = expression(s, p, 1);
 		check(p, result(), spec);
@@ -79,8 +99,9 @@ fn spawn_worker(string s, int p) -> int {
 	int n = 0;
 	for n < count {
 		if n > 0 { i = expect(s, i, ","); }
-		i = task_argument(s, i, io.load(f + 6 + n * 2), marker);
-		store_slot(base + 32 + n * 8);
+		let dest = base + 32 + n * 8;
+		i = task_argument(s, i, io.load(f + 6 + n * 2), marker, dest);
+		store_slot(dest);
 		n += 1;
 	}
 	i = expect(s, i, ")");

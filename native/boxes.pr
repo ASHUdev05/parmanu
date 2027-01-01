@@ -108,7 +108,11 @@ fn shared_value(string s, int open, int t, bool weak, bool atomic) -> int {
 		if weak { io.fail(value, "expected share and a matching strong owner"); }
 		return allocate_object(s, open, t, 2);
 	}
-	let source = advance(s, value);
+	let end = retain_source(s, advance(s, value), t, weak, atomic);
+	expect(s, end, ")")
+}
+
+fn retain_source(string s, int source, int t, bool weak, bool atomic) -> int {
 	let v = receiver(s, source);
 	let owner_type = io.load(v + 1);
 	int end = advance(s, source);
@@ -137,7 +141,7 @@ fn shared_value(string s, int open, int t, bool weak, bool atomic) -> int {
 		overflow();
 	} else { change_count(t, true, weak); }
 	load_slot(saved);
-	expect(s, end, ")")
+	end
 }
 
 // Strong and weak counts follow the payload in that order.
