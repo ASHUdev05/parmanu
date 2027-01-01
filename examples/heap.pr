@@ -1,0 +1,20 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println("drop {self.id}") }
+}
+
+fn make() -> Item {
+	let item = Box<Item>(Item(7))
+	return move item
+}
+
+fn main() {
+	let first = make()
+	second := Box<Item>(move first)
+	second.id += 1
+	io.println(second.id)
+	let last = move second
+	io.println(last.id)
+}

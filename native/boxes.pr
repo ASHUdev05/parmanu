@@ -18,10 +18,16 @@ fn field_expression(string s, int p, int k) -> int {
 	let box = expect(s, expect(s, p, "Some"), "(");
 	let open = box_type(s, box);
 	check(box, result(), k);
+	let close = allocate_object(s, open, k - 600);
+	typed(k, expect(s, close, ")"))
+}
+
+fn allocate_object(string s, int open, int t) -> int {
+	let p = open;
 	let value = expect(s, open, "(");
 	let close = owning_expression(s, value);
-	check(value, result(), k - 600);
-	let end = expect(s, expect(s, close, ")"), ")");
+	check(value, result(), t);
+	let end = expect(s, close, ")");
 
 	// Use the runtime's growable word buffer. Only its payload survives
 	// construction and the enclosing owner assumes responsibility for it.
@@ -29,7 +35,7 @@ fn field_expression(string s, int p, int k) -> int {
 	store_slot(source);
 	let buffer = empty_list(p);
 	int j = 0;
-	for j < record_words(k - 600) {
+	for j < record_words(t) {
 		load_slot(source);
 		machine("488B80");
 		word32(j * 8);
@@ -37,7 +43,20 @@ fn field_expression(string s, int p, int k) -> int {
 		j += 1;
 	}
 	load_slot(buffer + 16);
-	typed(k, end)
+	typed(t, end)
+}
+
+// Negative cleanup tags distinguish heap owners from inline records.
+// A move extracts the payload. The original slot still frees its buffer.
+fn heap_local(string s, int p, int name, int mutable) -> int {
+	let open = box_type(s, p);
+	let t = result() - 600;
+	let end = allocate_object(s, open, t);
+	let offset = reserve(1, p);
+	bind(s, name, t, offset, mutable);
+	store_slot(offset);
+	io.store(drop_local(io.load(1048579) - 4), -1);
+	end
 }
 
 fn drop_box(int t) {

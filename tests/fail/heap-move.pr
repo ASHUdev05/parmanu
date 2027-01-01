@@ -1,0 +1,11 @@
+package main
+import "std/io"
+
+class Item(pub int id) {}
+class Other {}
+
+fn main() {
+	let owner = Box<Item>(Item(1))
+	let item = move owner
+	io.println(owner.id)
+}

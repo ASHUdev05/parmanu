@@ -90,7 +90,11 @@ Use `Optional<Box<Node>> next` inside `Node` to terminate a chain with `None` or
 
 Use `if let child = &node.next { ... }` for read-only access. The child cannot be moved out or mutated through this view. The owner stays borrowed while the view is live. A present field destroys its payload before freeing its allocation. Destruction uses native stack space proportional to nesting depth.
 
-The native compiler supports this form only in fields with a concrete payload type already declared or currently being defined. Standalone boxes, replacing a boxed field directly, shared ownership and cycles are outside this subset.
+The native compiler supports this form only in fields with a concrete payload type already declared or currently being defined. Replacing a boxed field directly, shared ownership and cycles are outside this subset.
+
+### Local heap ownership
+
+Use `let item = Box<Item>(Item(7))` for an immutable local or `item := Box<Item>(Item(7))` for a mutable local. Access fields and borrow the payload like an ordinary object. As the [heap example](../examples/heap.pr) shows, `move item` transfers the payload into independent storage. Scope exit releases the allocation even after extraction. The compiler infers these bindings for concrete objects. Explicit box types in signatures remain unsupported.
 
 ### Partial moves
 

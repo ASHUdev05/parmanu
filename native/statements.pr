@@ -181,6 +181,12 @@ fn statement(string s, int p) -> int {
 			if token(s, i) == ";" { i = advance(s, i); }
 			return i;
 		}
+		if token(s, i) == "Box" && token(s, advance(s, i)) == "<" {
+			if wanted != 0 || length >= 0 { io.fail(i, "use an inferred heap binding"); }
+			i = heap_local(s, i, name, mutable);
+			if token(s, i) == ";" { i = advance(s, i); }
+			return i;
+		}
 		let array = local(s, i);
 		if array != 0 && io.load(array + 1) >= 1000 && token(s, advance(s, i)) == "[" {
 			int scan = advance(s, advance(s, i));
