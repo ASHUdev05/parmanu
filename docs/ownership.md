@@ -203,3 +203,9 @@ The concrete type must match exactly, contain only transferable scalar fields an
 Use `let inbox = Channel<int>()` to create one empty slot in the current stack frame. Pass its name to a `Channel<int>` parameter in a normal call or a scoped worker. Handles cannot be copied into another binding, returned, moved or passed by `inout`. All tasks using the channel join before the slot expires.
 
 The [channel example](../examples/channels.pr) sends a value from a worker. `inbox.try_send(value)` returns true if it stores the integer. `inbox.try_receive()` returns `Optional<int>` and removes a received integer. Zero is a valid message. Neither operation waits for another task. An empty receive, a full send or a busy slot reports absence or failure. The slot uses atomic reservation and release, with no fairness guarantee or implicit close.
+
+### A fixed worker pool
+
+The [worker pool example](../examples/worker_pool.pr) starts three native workers once per batch. They compete for messages from one channel and accumulate separate counts and sums. The parent reads their totals after all three joins. No thread is created per message.
+
+The example reserves negative integers for shutdown and sends one stop message per worker. Registering `defer stop(jobs)` after the spawns makes shutdown run before the joins. Leaving a worker waiting for a message that will never arrive can hang the scope. The retry loops use CPU while idle. This example suits small compute batches and does not provide a blocking queue or a runtime scheduler.

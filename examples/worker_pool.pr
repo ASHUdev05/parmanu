@@ -1,0 +1,46 @@
+package main
+import "std/io"
+
+// Nonnegative messages are jobs. Each worker consumes one stop message.
+fn worker(Channel<int> jobs, inout int count, inout int sum) {
+	for {
+		if let job = jobs.try_receive() {
+			if job < 0 { break }
+			count += 1
+			sum += job * job
+		}
+	}
+}
+
+fn submit(Channel<int> jobs, int value) {
+	for !jobs.try_send(value) {}
+}
+
+fn stop(Channel<int> jobs) {
+	for i in 0..3 { submit(jobs, -1) }
+}
+
+fn run(int size) {
+	let jobs = Channel<int>()
+	int a = 0
+	int b = 0
+	int c = 0
+	int first = 0
+	int second = 0
+	int third = 0
+	scope {
+		spawn worker(jobs, &a, &first)
+		spawn worker(jobs, &b, &second)
+		spawn worker(jobs, &c, &third)
+		// Register shutdown last so it runs before the automatic joins.
+		defer stop(jobs)
+		for i in 0..size { submit(jobs, i) }
+	}
+	io.println(a + b + c)
+	io.println(first + second + third)
+}
+
+fn main() {
+	run(0)
+	run(1000)
+}
