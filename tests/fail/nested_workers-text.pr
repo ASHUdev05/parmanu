@@ -1,0 +1,11 @@
+package main
+
+class Leaf(pub string value) {}
+class Job(pub Leaf leaf) {}
+
+fn worker(take Job job) {}
+
+fn main() {
+	let job = Job(Leaf("text"))
+	spawn worker(move job)
+}

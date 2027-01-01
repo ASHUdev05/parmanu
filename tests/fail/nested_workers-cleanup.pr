@@ -1,0 +1,13 @@
+package main
+
+class Leaf(pub int value) {
+	fn deinit() {}
+}
+class Job(pub Leaf leaf) {}
+
+fn worker(take Job job) {}
+
+fn main() {
+	let job = Job(Leaf(1))
+	spawn worker(move job)
+}

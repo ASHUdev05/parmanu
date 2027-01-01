@@ -88,7 +88,11 @@ fn check_task_record(int t, int p) {
 	if io.load(r + 5) != 0 { io.fail(p, "task requires a concrete payload"); }
 	int i = 0;
 	for i < io.load(r + 1) {
-		if !task_scalar(io.load(r + 9 + i * 3)) { io.fail(p, "task payload requires scalar fields"); }
+		let child = io.load(r + 9 + i * 3);
+		// Inline fields refer only to earlier concrete declarations.
+		// Heap edges and text are never followed across this boundary.
+		if object_type(child) { check_task_record(child, p); }
+		else if !task_scalar(child) { io.fail(p, "task payload requires inline scalar fields"); }
 		i += 1;
 	}
 }

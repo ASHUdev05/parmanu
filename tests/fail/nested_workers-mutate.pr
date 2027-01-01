@@ -1,0 +1,14 @@
+package main
+
+class Leaf(pub int value) {}
+class Job(pub Leaf leaf) {}
+
+fn worker(Job job) {
+	let leaf = &mut job.leaf
+	leaf.value += 1
+}
+
+fn main() {
+	let job = Arc<Job>(Job(Leaf(1)))
+	spawn worker(share job)
+}

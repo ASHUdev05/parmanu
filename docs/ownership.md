@@ -194,7 +194,7 @@ The compiler checks each reachable body, including branches that might never run
 
 ### Sharing with workers
 
-Use `spawn multiply(share factor, &value, 1)` to lend the payload of an `Arc<Factor>` local or field to a read-only `Factor` parameter. The type must match exactly and contain only `int`, `bool`, `char` or `f64` fields. Plain objects, Rc owners and nested pointers are rejected. Multiple tasks may share the same owner.
+Use `spawn multiply(share factor, &value, 1)` to lend the payload of an `Arc<Factor>` local or field to a read-only `Factor` parameter. The type must match exactly and have only `int`, `bool`, `char` or `f64` leaf fields. Plain objects, Rc owners and nested pointers are rejected. Multiple tasks may share the same owner.
 
 The [shared worker example](../examples/task_shared.pr) shows two concurrent readers. The parent retains a strong reference during argument evaluation and releases it after the join. If another argument fails, cleanup releases the pending reference without attempting a join.
 
@@ -202,7 +202,11 @@ The [shared worker example](../examples/task_shared.pr) shows two concurrent rea
 
 A worker can consume an object through a `take Job` parameter. Write `spawn compute(move job, &result)` to transfer a local or `move batch.first` to transfer an owned field. A moved field can be initialized again while the worker uses its independent storage. See the [worker move example](../examples/task_move.pr).
 
-The concrete type must match exactly, contain only transferable scalar fields and require no cleanup. Existing restrictions on partial moves, live borrows, repeated loop paths and deferred uses apply across the `scope` boundary. A move remains effective after the join.
+The concrete type must match exactly, contain only transferable scalar leaves and require no cleanup. Existing restrictions on partial moves, live borrows, repeated loop paths and deferred uses apply across the `scope` boundary. A move remains effective after the join.
+
+### Nested worker payloads
+
+A record may contain inline classes and structs. The compiler checks every field recursively. The [nested worker example](../examples/nested_workers.pr) moves one job into a worker and lends a second job through an Arc. The moved job can be edited privately. The shared job permits only read-only views, including views of its children. Text and heap-backed fields are rejected at any depth. Any destructor in a moved record also prevents transfer.
 
 ### Integer channels
 
