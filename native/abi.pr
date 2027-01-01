@@ -1,4 +1,4 @@
-// Object targets export leaf functions. Arguments are copied from C
+// Object targets export integer functions. Arguments are copied from C
 // registers to ordinary frame slots before the expression emitter runs.
 fn abi_frame(int count) {
 	if arm_target() {
@@ -27,7 +27,7 @@ fn abi_frame(int count) {
 	}
 }
 
-// Admit only operands and operators that need no runtime or relocations.
+// Only declared C calls may introduce relocations.
 fn abi_expression(string s, int start) {
 	int i = start;
 	int count = 0;
@@ -42,10 +42,13 @@ fn abi_expression(string s, int start) {
 				j += 1;
 			}
 		} else if word_start(s, i) {
-			if local(s, i) == 0 || token(s, next) == "(" || w == "io" || w == "text" || w == "assert" || w == "switch" || w == "move" || w == "Some" {
+			if token(s, next) == "(" {
+				let f = lookup(s, w);
+				if f == 0 || f >= io.load(1875302) || local(s, i) != 0 { io.fail(i, "expected an external C function"); }
+			} else if local(s, i) == 0 || w == "io" || w == "text" || w == "assert" || w == "switch" || w == "move" || w == "Some" {
 				io.fail(i, "expected an integer parameter");
 			}
-		} else if w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
+		} else if w != "," && w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
 			io.fail(i, "unsupported object expression");
 		}
 		count += 1;
@@ -80,6 +83,7 @@ fn abi_export(string s, int f) {
 		bind(s, arg, 1, -8 * (n + 1), 0);
 		n += 1;
 	}
+	if f < io.load(1875302) { return; }
 	io.store(f + 4, pos() - 736);
 	abi_frame(count);
 	abi_expression(s, expect(s, io.load(f + 1), "{"));
@@ -97,6 +101,15 @@ fn compile_object(string s) {
 	io.store(1048576, 736);
 	if arm_target() { raw_code("000020D4"); }
 	else { raw_code("0F0B"); }
+	// External symbols precede definitions in both object formats.
+	io.store(1875302, 1050000);
+	for token(s, i) == "extern" {
+		let f = io.load(1048578);
+		io.store(1875302, f + 40);
+		let decl = expect(s, advance(s, i), "\"C\"");
+		i = signature(s, decl);
+		abi_export(s, f);
+	}
 	for text.byte(s, i) >= 0 {
 		let f = io.load(1048578);
 		if token(s, i) != "pub" { io.fail(i, "object files require public functions"); }
@@ -104,6 +117,6 @@ fn compile_object(string s) {
 		abi_export(s, f);
 	}
 	let count = (io.load(1048578) - 1050000) / 40;
-	if count == 0 { io.fail(i, "expected a public function"); }
+	if io.load(1048578) == io.load(1875302) { io.fail(i, "expected a public function"); }
 	finish_object(s, count);
 }

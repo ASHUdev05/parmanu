@@ -291,6 +291,9 @@ fn overflow() { relative(branch("0F80"), 736); }
 fn atom(string s, int p) -> int {
 	let name = token(s, p);
 	let next = advance(s, p);
+	if io.load(1875301) != 0 && word_start(s, p) && token(s, next) == "(" {
+		return abi_call(s, p, next);
+	}
 	let c = text.byte(s, p);
 	if name == "assert" { return assertion(s, next, p); }
 	if name == "switch" { return switch_value(s, p, 1); }

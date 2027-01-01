@@ -116,7 +116,30 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to four required `int` parameters and one `int` result. Write a single expression of up to 128 tokens using parameters, decimal integer literals, parentheses and `+`, `-`, `*`, `/`, `%`. Overflow and division by zero trap in the calling process. Imports, function calls, checked errors, generics, pointers and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to four required `int` parameters and one `int` result. Write a single expression of up to 128 tokens using parameters, decimal integer literals, parentheses and `+`, `-`, `*`, `/`, `%`. Overflow and division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, pointers and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+
+### Calling C from Parmanu
+
+An object build can call external C functions. Put declarations before the public functions and terminate each declaration with a semicolon. The [external call example](../examples/ffi/imports.pr) calls a C function inside another call.
+
+```parmanu
+extern "C" fn seed() -> int;
+extern "C" fn combine_values(int a, int b, int c, int d) -> int;
+
+pub fn evaluate(int n) -> int {
+	seed() + combine_values(n, seed(), -3, n + 2)
+}
+```
+
+Arguments are evaluated from left to right. Each external function accepts zero to four required `int` values and returns one `int`. Match every value with `int64_t` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+
+```sh
+parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/imports.c imports.o -o imports
+./imports
+```
+
+Provide the definitions as C source, object files or libraries at link time. Unresolved calls fail when linking the executable. Only use trusted code. C functions run outside Parmanu’s ownership checks. Variadic functions and unwinding through a Parmanu frame are unsupported.
 
 ### Scoped tasks
 

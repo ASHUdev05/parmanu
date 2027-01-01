@@ -1,0 +1,13 @@
+package main
+
+extern "C" fn seed() -> int;
+extern "C" fn combine_values(int a, int b, int c, int d) -> int;
+
+/**
+ * Combines an input with values supplied by the C caller.
+ * @param n Signed input.
+ * @return The combined value plus the seed.
+ */
+pub fn evaluate(int n) -> int {
+	seed() + combine_values(n, seed(), -3, n + 2)
+}

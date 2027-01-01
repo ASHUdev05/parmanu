@@ -114,6 +114,10 @@ fn signature(string s, int start) -> int {
 	}
 	io.store(1048588, 0);
 	io.store(f + 1, i);
+	if f < io.load(1875302) {
+		io.store(1048578, f + 40);
+		return expect(s, i, ";");
+	}
 	if io.load(record(io.load(owner(f))) + 5) == 1 {
 		io.store(1048578, f + 40);
 		return i;

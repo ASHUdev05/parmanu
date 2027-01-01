@@ -41,6 +41,9 @@ try {
         throw 'Standalone bootstrap mismatch'
     }
     foreach ($platform in 'windows-x64','linux-x64','linux-arm64') {
+        $imports = "$dir/$platform-$([guid]::NewGuid()).obj"
+        & .\parmanu.exe build "$root/examples/ffi/imports.pr" -o $imports --target "$platform-obj"
+        if ($LASTEXITCODE) { throw "Could not emit external calls for $platform" }
         $object = "$dir/$platform-$([guid]::NewGuid()).obj"
         & .\parmanu.exe build "$root/examples/ffi/math.pr" -o $object --target "$platform-obj"
         if ($LASTEXITCODE) { throw "Could not emit object for $platform" }

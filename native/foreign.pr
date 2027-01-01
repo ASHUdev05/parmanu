@@ -1,0 +1,80 @@
+// Object compilation reuses the worker call table for relocation pairs.
+// Each pair records a .text offset and a zero-based function index.
+fn abi_relocation(int f) {
+	let n = io.load(1875303);
+	let slot = 1880000 + n * 2;
+	if slot >= 1950000 { io.fail(io.load(f), "too many external calls"); }
+	io.store(slot, pos() - 736);
+	io.store(slot + 1, (f - 1050000) / 40);
+	io.store(1875303, n + 1);
+}
+
+fn abi_call(string s, int p, int open) -> int {
+	let f = lookup(s, token(s, p));
+	if f == 0 || f >= io.load(1875302) { io.fail(p, "expected an external C function"); }
+	let count = io.load(f + 3);
+	int i = advance(s, open);
+	int n = 0;
+	for n < count {
+		if token(s, i) == ")" { io.fail(i, "missing C argument"); }
+		if n > 0 { i = expect(s, i, ","); }
+		if token(s, i) == ")" || token(s, i) == "," { io.fail(i, "missing C argument"); }
+		let arg = i;
+		i = expression(s, i, 1);
+		check(arg, result(), 1);
+		emit(80);
+		n += 1;
+	}
+	if token(s, i) != ")" { io.fail(i, "unexpected C argument"); }
+	if arm_target() {
+		// Pop x3..x0 from the value stack. Save LR on the native stack.
+		if count > 3 { raw_code("838740F8"); }
+		if count > 2 { raw_code("828740F8"); }
+		if count > 1 { raw_code("818740F8"); }
+		if count > 0 { raw_code("808740F8"); }
+		raw_code("FE0F1FF8");
+		abi_relocation(f);
+		raw_code("00000094FE0741F8");
+	} else {
+		if io.load(1048610) == 0 {
+			if count > 3 { raw_code("4159"); }
+			if count > 2 { raw_code("4158"); }
+			if count > 1 { raw_code("5A"); }
+			if count > 0 { raw_code("59"); }
+		} else {
+			if count > 3 { raw_code("59"); }
+			if count > 2 { raw_code("5A"); }
+			if count > 1 { raw_code("5E"); }
+			if count > 0 { raw_code("5F"); }
+		}
+		// Align RSP and save its old value beyond the Windows shadow space.
+		raw_code("4989E34883E4F04883EC304C895C2420E8");
+		abi_relocation(f);
+		word32(0);
+		raw_code("488B642420");
+	}
+	typed(1, advance(s, i))
+}
+
+fn abi_relocations(bool coff) {
+	int n = 0;
+	for n < io.load(1875303) {
+		let slot = 1880000 + n * 2;
+		let symbol = io.load(slot + 1);
+		word32(io.load(slot));
+		if coff {
+			word32(symbol);
+			raw_code("0400");
+		} else {
+			// ELF64 RELA. The x64 displacement starts four bytes before
+			// the return PC. ARM64 BL is relative to its own address.
+			word32(0);
+			if arm_target() { word32(283); }
+			else { word32(4); }
+			word32(symbol + 1);
+			if arm_target() { word32(0); word32(0); }
+			else { word32(-4); word32(-1); }
+		}
+		n += 1;
+	}
+}

@@ -36,6 +36,15 @@ fn elf_object(int size, int symbols, int strings) {
 	ascii(strings + 7, ".symtab");
 	ascii(strings + 15, ".strtab");
 	ascii(strings + 23, ".note.GNU-stack");
+	let calls = io.load(1875303);
+	if calls != 0 {
+		put(60, 6, 2);
+		object_section(384, 39, 4, symbols - calls * 24, calls * 24, 8);
+		put(424, 2, 4);
+		put(428, 1, 4);
+		put(440, 24, 8);
+		ascii(strings + 39, ".rela.text");
+	}
 }
 
 fn coff_object(int size, int symbols, int count, int strings) {
@@ -46,6 +55,11 @@ fn coff_object(int size, int symbols, int count, int strings) {
 	ascii(20, ".text");
 	put(36, size, 4);
 	put(40, 736, 4);
+	let calls = io.load(1875303);
+	if calls != 0 {
+		put(44, symbols - calls * 10, 4);
+		put(52, calls, 2);
+	}
 	// Code, 16-byte alignment, executable and readable.
 	put(56, 1615855648, 4);
 	put(strings, pos() - strings, 4);
@@ -54,10 +68,12 @@ fn coff_object(int size, int symbols, int count, int strings) {
 fn finish_object(string s, int count) {
 	let size = pos() - 736;
 	for pos() % 8 != 0 { raw_byte(0); }
-	let symbols = pos();
 	let coff = io.load(1048610) == 0;
+	abi_relocations(coff);
+	let symbols = pos();
 	int strings = symbols + 24 * (count + 1);
 	int names = strings + 39;
+	if io.load(1875303) != 0 { names += 11; }
 	if coff {
 		strings = symbols + 18 * count;
 		names = strings + 4;
@@ -75,7 +91,7 @@ fn finish_object(string s, int count) {
 			if length <= 8 { ascii(at, token(s, name)); }
 			else { put(at + 4, pos() - strings, 4); }
 			put(at + 8, offset, 4);
-			put(at + 12, 1, 2);
+			if f >= io.load(1875302) { put(at + 12, 1, 2); }
 			put(at + 14, 32, 2);
 			put(at + 16, 2, 1);
 		} else {
@@ -84,9 +100,11 @@ fn finish_object(string s, int count) {
 			if n + 1 < count { limit = io.load(f + 44); }
 			put(at, pos() - strings, 4);
 			put(at + 4, 18, 1);
-			put(at + 6, 1, 2);
-			put(at + 8, offset, 8);
-			put(at + 16, limit - offset, 8);
+			if f >= io.load(1875302) {
+				put(at + 6, 1, 2);
+				put(at + 8, offset, 8);
+				put(at + 16, limit - offset, 8);
+			}
 		}
 		if !coff || length > 8 {
 			int j = 0;

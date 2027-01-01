@@ -1,0 +1,5 @@
+package main
+
+extern "C" fn external(int a) -> int;
+
+pub fn compute() -> int { not_declared(3) }

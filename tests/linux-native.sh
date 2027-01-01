@@ -21,6 +21,7 @@ cmp second third
 echo 'Native Linux fixed point verified'
 for platform in windows-x64 linux-x64 linux-arm64; do
     run ./third build "$root/examples/ffi/math.pr" -o "$platform.o" --target "$platform-obj"
+    run ./third build "$root/examples/ffi/imports.pr" -o "$platform-imports.o" --target "$platform-obj"
 done
 for invalid in "$root"/tests/ffi/reject-*.pr; do
     if run ./third build "$invalid" -o rejected.o --target "linux-$arch-obj"; then
@@ -32,6 +33,13 @@ done
 if [ -z "${QEMU:-}" ] && command -v cc >/dev/null; then
     cc -Wall -Wextra -Werror "$root/tests/ffi/caller.c" "linux-$arch.o" -o caller
     ./caller
+    cc -Wall -Wextra -Werror "$root/tests/ffi/imports.c" "linux-$arch-imports.o" -o imports
+    ./imports
+    if cc "$root/tests/ffi/caller.c" "linux-$arch.o" "linux-$arch-imports.o" -o missing 2>missing.log; then
+        echo 'Unexpected link without external C definitions' >&2
+        exit 1
+    fi
+    grep -q combine_values missing.log
 fi
 run ./third doc "$root/examples/shop" --check | grep -q 'Checked 1 exported declarations'
 run ./third doc "$root/tests/doc-example.pr" --check

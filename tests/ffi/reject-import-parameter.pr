@@ -1,0 +1,5 @@
+package main
+
+extern "C" fn external(bool a) -> int;
+
+pub fn compute() -> int { external(1) }
