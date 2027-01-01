@@ -1,0 +1,7 @@
+package main
+
+class Item(pub int id) {}
+
+fn main() {
+	let weak = Weak<Item>(Item(1))
+}

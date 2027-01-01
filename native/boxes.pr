@@ -2,7 +2,8 @@
 // Raw pointers are never exposed as expression values.
 fn boxed_field(int k) -> bool { object_type(k - 600) }
 fn shared_field(int k) -> bool { object_type(k - 900) }
-fn heap_field(int k) -> bool { boxed_field(k) || shared_field(k) }
+fn weak_field(int k) -> bool { object_type(k - 500) }
+fn heap_field(int k) -> bool { boxed_field(k) || shared_field(k) || weak_field(k) }
 
 fn box_type(string s, int p) -> int {
 	if token(s, p) != "Box" { io.fail(p, "expected Box"); }
@@ -17,11 +18,12 @@ fn heap_type(string s, int p) -> int {
 }
 
 fn field_expression(string s, int p, int k) -> int {
-	if shared_field(k) {
-		if token(s, p) != "Rc" { io.fail(p, "expected Rc initializer"); }
+	if shared_field(k) || weak_field(k) {
+		if shared_field(k) && token(s, p) != "Rc" { io.fail(p, "expected Rc initializer"); }
+		if weak_field(k) && token(s, p) != "Weak" { io.fail(p, "expected Weak initializer"); }
 		let open = heap_type(s, p);
-		check(p, result() - 600, k - 900);
-		let end = shared_value(s, open, k - 900);
+		check(p, result() - 600, k % 100);
+		let end = shared_value(s, open, k % 100, weak_field(k));
 		return typed(k, end);
 	}
 	if !boxed_field(k) { return owning_expression(s, p); }
@@ -57,6 +59,9 @@ fn allocate_object(string s, int open, int t, bool shared) -> int {
 		j += 1;
 	}
 	if shared {
+		// Strong owners collectively retain one implicit weak reference.
+		machine("B801000000");
+		list_append(buffer);
 		machine("B801000000");
 		list_append(buffer);
 	}
@@ -67,25 +72,29 @@ fn allocate_object(string s, int open, int t, bool shared) -> int {
 // Negative cleanup tags distinguish heap owners from inline records.
 // A move extracts the payload. The original slot still frees its buffer.
 fn heap_local(string s, int p, int name, int mutable) -> int {
-	let shared = token(s, p) == "Rc";
+	let weak = token(s, p) == "Weak";
+	let shared = weak || token(s, p) == "Rc";
 	if shared && mutable != 0 { io.fail(p, "use let for shared ownership"); }
 	let open = heap_type(s, p);
 	let t = result() - 600;
 	int end = 0;
-	if shared { end = shared_value(s, open, t); }
+	if shared { end = shared_value(s, open, t, weak); }
 	else { end = allocate_object(s, open, t, false); }
 	let offset = reserve(1, p);
-	bind(s, name, t, offset, mutable);
+	if weak { bind(s, name, 504, offset, 0); }
+	else { bind(s, name, t, offset, mutable); }
 	store_slot(offset);
 	let tag = drop_local(io.load(1048579) - 4);
-	if shared { io.store(tag, -2); }
+	if weak { io.store(tag, t); }
+	else if shared { io.store(tag, -2); }
 	else { io.store(tag, -1); }
 	end
 }
 
-fn shared_value(string s, int open, int t) -> int {
+fn shared_value(string s, int open, int t, bool weak) -> int {
 	let value = expect(s, open, "(");
 	if token(s, value) != "share" || token(s, advance(s, value)) == "(" {
+		if weak { io.fail(value, "expected share and a strong Rc source"); }
 		return allocate_object(s, open, t, true);
 	}
 	let source = advance(s, value);
@@ -106,16 +115,17 @@ fn shared_value(string s, int open, int t) -> int {
 	}
 	let saved = reserve(1, source);
 	store_slot(saved);
-	change_count(t, true);
+	change_count(t, true, weak);
 	load_slot(saved);
 	expect(s, end, ")")
 }
 
-// The last word after the concrete payload holds the strong count.
-// Rc locals never cross threads and cannot lend writable aliases.
-fn change_count(int t, bool increase) {
+// Strong and weak counts follow the payload in that order.
+fn change_count(int t, bool increase, bool weak) {
 	machine("488D80");
-	word32(record_words(t) * 8);
+	int offset = record_words(t) * 8;
+	if weak { offset += 8; }
+	word32(offset);
 	emit(80);
 	machine("488B00");
 	if increase {
@@ -125,16 +135,34 @@ fn change_count(int t, bool increase) {
 	machine("59488901");
 }
 
-fn release_shared(int t, int offset, int field_bytes) {
-	change_count(t, false);
-	machine("4885C0");
-	let live = branch("0F85");
+fn reload_shared(int offset, int field_bytes) {
 	load_slot(offset);
 	if field_bytes != 0 {
 		machine("488B80");
 		word32(field_bytes);
 	}
-	drop_box(t);
+}
+
+fn release_weak(int t, int offset, int field_bytes) {
+	change_count(t, false, true);
+	machine("4885C0");
+	let live = branch("0F85");
+	reload_shared(offset, field_bytes);
+	emit(80);
+	intrinsic(40, 1);
+	link(live);
+}
+
+fn release_shared(int t, int offset, int field_bytes) {
+	change_count(t, false, false);
+	machine("4885C0");
+	let live = branch("0F85");
+	if has_cleanup(t) {
+		reload_shared(offset, field_bytes);
+		drop_address(t);
+	}
+	reload_shared(offset, field_bytes);
+	release_weak(t, offset, field_bytes);
 	link(live);
 }
 
@@ -149,12 +177,18 @@ fn drop_box(int t) {
 
 fn box_view(string s, int p) -> int {
 	let name = advance(s, p);
+	let source = local(s, name);
+	if source != 0 && io.load(source + 1) == 504 {
+		load_slot(io.load(source + 2));
+		return typed(500 + io.load(drop_local(source)), advance(s, name));
+	}
 	let member = expect(s, advance(s, name), ".");
 	let v = receiver(s, name);
 	let t = io.load(v + 1);
 	let slot = accessible_field(s, t, member);
 	let k = io.load(slot + 1);
-	if !boxed_field(k) { io.fail(member, "expected optional boxed field"); }
+	if !boxed_field(k) && !weak_field(k) { io.fail(member, "expected boxed or weak field"); }
+	if io.load(1048606) != 0 && v == 1101800 { io.fail(member, "cannot inspect self during initialization"); }
 	machine("488B80");
 	word32(field_offset(t, slot));
 	io.store(1048609, v);

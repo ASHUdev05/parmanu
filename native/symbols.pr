@@ -165,6 +165,7 @@ fn variable(string s, int p) -> int {
 	let v = local(s, p);
 	if v == 0 { io.fail(p, "unknown variable"); }
 	if is_list(io.load(v + 1)) || dictionary(io.load(v + 1)) { io.fail(p, "collection requires an operation"); }
+	if io.load(v + 1) == 504 { io.fail(p, "use if let to upgrade a weak reference"); }
 	if object_type(io.load(v + 1)) { io.fail(p, "use a borrow or an explicit move"); }
 	if io.load(v + 3) >= 10 && io.load(v + 3) < 100 { io.fail(p, "value is exclusively borrowed"); }
 	if io.load(v + 1) >= 1000 { return indexed(s, p, v); }

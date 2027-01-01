@@ -158,6 +158,10 @@ Create a read-only owner with `let first = Rc<Item>(Item(9))`. Use `let second =
 
 An `Rc<Item>` field holds one strong reference. Initialize it with `Rc<Item>(Item(1))` or `Rc<Item>(share existing)`. Acquire an independent read-only owner with `let item = Rc<Item>(share pair.left)`. The [shared fields example](../examples/shared_fields.pr) shows how aliases survive a return and unwind after a failed constructor. Raw field copies and moving a payload out of a shared field are rejected.
 
-The native implementation uses a single-threaded strong reference count. Cross-thread sharing with `Arc<T>` and non-owning `Weak<T>` references remain planned.
+### Weak references
+
+Use `let weak = Weak<Item>(share owner)` with an existing `Rc<Item>` local or field. A weak reference keeps the allocation available for checking the count, without extending the payload's lifetime. When the last strong owner leaves scope, the payload is destroyed. The last weak reference releases the remaining storage.
+
+Use `if let value = &weak` or `if let value = &watch.item` to acquire a read-only strong owner for the successful arm. An expired reference takes the absent branch. The [weak reference example](../examples/weak.pr) covers both outcomes. Only single-threaded Rc owners support this upgrade.
 
 Scoped tasks join before borrowed data expires, including on checked-error exits. Detached work requires independently valid captures. The compiler must reject unsafe transfers and unsynchronized conflicting access. Native threads precede an optional task scheduler. Reserve `unsafe` for explicitly audited low-level operations.

@@ -1,0 +1,27 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println("drop {self.id}") }
+}
+
+class Watch(pub Weak<Item> item) {}
+
+fn expired() -> Watch {
+	let owner = Rc<Item>(Item(1))
+	return Watch(Weak<Item>(share owner))
+}
+
+fn main() {
+	let watch = expired()
+	if let value = &watch.item { io.println(value.id) }
+	else { io.println("expired") }
+	let owner = Rc<Item>(Item(2))
+	let weak = Weak<Item>(share owner)
+	let live = Watch(Weak<Item>(share owner))
+	if let value = &weak { io.println(value.id) }
+	if let found = &live.item {
+		let alias = Rc<Item>(share found)
+		io.println(alias.id)
+	}
+}

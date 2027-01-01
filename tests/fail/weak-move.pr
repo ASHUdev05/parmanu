@@ -1,0 +1,9 @@
+package main
+
+class Item(pub int id) {}
+
+fn main() {
+	let owner = Rc<Item>(Item(1))
+	let weak = Weak<Item>(share owner)
+	if let x = &weak { let y = move x }
+}

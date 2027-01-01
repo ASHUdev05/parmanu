@@ -131,8 +131,15 @@ fn unwrap_block(string s, int name) -> int {
 	let eq = expect(s, advance(s, name), "=");
 	int i = eq;
 	let borrowed = token(s, eq) == "&";
+	int saved = 0;
 	if borrowed {
 		i = box_view(s, eq);
+		if weak_field(result()) {
+			saved = reserve(1, name);
+			store_slot(saved);
+			machine("488B80");
+			word32(record_words(result() - 500) * 8);
+		}
 		machine("4885C0");
 	} else {
 		i = expression(s, eq, 1);
@@ -146,7 +153,14 @@ fn unwrap_block(string s, int name) -> int {
 	let locals = io.load(1048579);
 	let frame = io.load(1048584);
 	io.store(1048580, locals);
-	if borrowed { bind_borrow(s, name, t + 100); }
+	if saved != 0 {
+		// Rc is single-threaded. No code can release the last owner
+		// between checking the strong count and retaining this alias.
+		load_slot(saved);
+		change_count(t - 500, true, false);
+		bind(s, name, t - 500, saved, 0);
+		io.store(drop_local(locals), -2);
+	} else if borrowed { bind_borrow(s, name, t + 100); }
 	else {
 		let slot = reserve(1, name);
 		bind(s, name, optional_item(t), slot, 0);
@@ -155,7 +169,8 @@ fn unwrap_block(string s, int name) -> int {
 	}
 	i = conditional_arm(s, i, mark);
 	let returned = io.load(1048583);
-	if borrowed { release_view(locals); }
+	if saved != 0 { drop_lists(locals); }
+	else if borrowed { release_view(locals); }
 	switch_moves(mark);
 	io.store(1048579, locals);
 	io.store(1048580, outer);
