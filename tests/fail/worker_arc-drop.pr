@@ -1,0 +1,15 @@
+package main
+import "std/io"
+
+class Item(pub int id) {
+	fn deinit() { io.println(self.id) }
+}
+
+class Job(pub Arc<Item> item) {}
+
+fn consume(take Job job) {}
+
+fn main() {
+	let job = Job(Arc<Item>(Item(1)))
+	spawn consume(move job)
+}

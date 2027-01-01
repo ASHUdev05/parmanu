@@ -196,7 +196,7 @@ The [worker method example](../examples/worker_methods.pr) updates a moved count
 
 ### Sharing with workers
 
-Use `spawn multiply(share factor, &value, 1)` to lend the payload of an `Arc<Factor>` local or field to a read-only `Factor` parameter. The type must match exactly and have only `int`, `bool`, `char` or `f64` leaf fields. Plain objects, Rc owners and nested reference-counted handles are rejected. Multiple tasks may share the same owner.
+Use `spawn multiply(share factor, &value, 1)` to lend the payload of an `Arc<Factor>` local or field to a read-only `Factor` parameter. The type must match exactly and have only `int`, `bool`, `char` or `f64` leaf fields. Plain objects and Rc owners are rejected. Multiple tasks may share the same owner.
 
 The [shared worker example](../examples/task_shared.pr) shows two concurrent readers. The parent retains a strong reference during argument evaluation and releases it after the join. If another argument fails, cleanup releases the pending reference without attempting a join.
 
@@ -208,7 +208,11 @@ The concrete type must match exactly and contain only transferable scalar leaves
 
 ### Nested worker payloads
 
-A record may contain inline classes and structs. The compiler checks every field recursively. The [nested worker example](../examples/nested_workers.pr) moves one job into a worker and lends a second job through an Arc. The moved job can be edited privately. The shared job permits only read-only views, including views of its children. Text and reference-counted fields are rejected at any depth.
+A record may contain inline classes and structs. The compiler checks every field recursively. The [nested worker example](../examples/nested_workers.pr) moves one job into a worker and lends a second job through an Arc. The moved job can be edited privately. The shared job permits only read-only views, including views of its children. Text and non-atomic reference-counted fields are rejected at any depth.
+
+### Atomic fields in workers
+
+The [nested Arc example](../examples/worker_arc.pr) shares a record with one reader and moves two records to other workers. All three retain the same child through `let item = Arc<Item>(share leaf.value)`. Workers may acquire aliases of existing atomic owners. Creating a fresh payload in a worker remains unsupported. If a moved field can release the final strong reference, the compiler checks the child destructor and its helpers for worker safety.
 
 ### Boxed worker payloads
 

@@ -30,7 +30,7 @@ The README program now runs. The next compiler work is a span-preserving syntax 
 
 ## Decisions still requiring engineering work
 
-The [ownership guide](ownership.md) defines the current inline and boxed field layouts, reference sources and move rules for ordinary branches, switches and loops. Extend destructor support to general temporaries and optional resource values before lifting the direct-owner restriction. Specify numeric overflow, operator precedence, newline edge cases and dependency conflict resolution. Workers check local and imported scalar helper bodies transitively and inspect inline and boxed payload fields recursively. Implicit destructors on moved payloads undergo the same checks. Worker calls check all emitted method dispatch targets. Unsupported features must produce diagnostics.
+The [ownership guide](ownership.md) defines the current inline and boxed field layouts, reference sources and move rules for ordinary branches, switches and loops. Extend destructor support to general temporaries and optional resource values before lifting the direct-owner restriction. Specify numeric overflow, operator precedence, newline edge cases and dependency conflict resolution. Workers check local and imported scalar helper bodies transitively and inspect inline, boxed and atomic payload fields recursively. Implicit destructors on moved payloads undergo the same checks. Worker calls check all emitted method dispatch targets. Unsupported features must produce diagnostics.
 
 ## Performance validation
 

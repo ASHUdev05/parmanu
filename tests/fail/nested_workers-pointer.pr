@@ -1,12 +1,12 @@
 package main
 
 class Item(pub int id) {}
-class Leaf(pub Arc<Item> value) {}
+class Leaf(pub Rc<Item> value) {}
 class Job(pub Leaf leaf) {}
 
 fn worker(Job job) {}
 
 fn main() {
-	let job = Arc<Job>(Job(Leaf(Arc<Item>(Item(1)))))
+	let job = Arc<Job>(Job(Leaf(Rc<Item>(Item(1)))))
 	spawn worker(share job)
 }

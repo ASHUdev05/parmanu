@@ -35,7 +35,8 @@ fn check_qualified_call(string s, int f, int member) -> bool {
 	bool found = false;
 	for slot != 0 {
 		if io.load(slot + 1) == member {
-			check_helper(s, member, io.load(slot + 2));
+			let target = io.load(slot + 2);
+			if target != 0 { check_helper(s, member, target); }
 			found = true;
 		}
 		slot = io.load(slot);
@@ -110,6 +111,11 @@ fn check_worker_body(string s, int f, int p) {
 				continue;
 			}
 		}
+		if w == "(" && previous == ">" && check_qualified_call(s, f, i) {
+			previous = "(";
+			i = next;
+			continue;
+		}
 		if previous == "." && token(s, next) == "(" {
 			if check_qualified_call(s, f, i) {
 				previous = "(";
@@ -168,7 +174,8 @@ fn check_task_record(string s, int t, int p, bool taking) {
 		let child = io.load(r + 9 + i * 3);
 		if object_type(child) { check_task_record(s, child, p, taking); }
 		else if boxed_field(child) { check_task_record(s, child - 600, p, taking); }
-		else if !task_scalar(child) { io.fail(p, "expected scalar, inline or boxed task field"); }
+		else if atomic_field(child) { check_task_record(s, child - 1000, p, taking); }
+		else if !task_scalar(child) { io.fail(p, "unsupported worker payload field"); }
 		i += 1;
 	}
 	io.store(active, 0);

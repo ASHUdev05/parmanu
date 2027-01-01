@@ -87,7 +87,14 @@ fn heap_local(string s, int p, int name, int mutable) -> int {
 	if shared && mutable != 0 { io.fail(p, "use let for shared ownership"); }
 	let t = result() % 100;
 	int end = 0;
-	if shared { end = shared_value(s, open, t, weak, atomic); }
+	if shared {
+		end = shared_value(s, open, t, weak, atomic);
+		let value = advance(s, open);
+		if atomic && !weak && token(s, value) == "share" && token(s, advance(s, value)) != "(" {
+			// A validated atomic retain has no user-defined call target.
+			remember_call(open, 0);
+		}
+	}
 	else { end = allocate_object(s, open, t, 0); }
 	let offset = reserve(1, p);
 	if weak { bind(s, name, 504, offset, 0); }

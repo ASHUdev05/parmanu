@@ -1,0 +1,9 @@
+package main
+
+class Item(pub int id) {}
+
+fn worker() {
+	let fresh = Arc<Item>(Item(1))
+}
+
+fn main() { spawn worker() }
