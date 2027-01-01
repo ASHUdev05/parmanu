@@ -184,7 +184,13 @@ A worker is a same-package, non-generic procedure with a block body. The [task a
 
 Each exclusive loan begins when its argument is evaluated. The parent cannot read, write or lend that local until the join. A view with a later use prevents spawning. Parameters, fields, references, objects and shared owners cannot be borrowed exclusively by a task.
 
-Workers can use local scalar computation, control flow and operations on channel parameters. The checker rejects other calls, grouping parentheses, string literals, I/O, deferred work and nested spawns. Workers cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution or cancellation.
+Workers can use local scalar computation, control flow, verified helpers and operations on channel parameters. They cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution or cancellation.
+
+### Worker helper calls
+
+The [helper example](../examples/task_helpers.pr) calls a chain of arithmetic functions before sending a result. A helper must be a same-package, non-generic function with a block body. Each parameter is a scalar input or scalar `inout` loan, and the result is a scalar or absent. The allowed scalars are `int`, `bool`, `char` and `f64`.
+
+The compiler checks each reachable body, including branches that might never run. It rejects recursive call cycles, qualified calls other than channel operations, string literals, I/O, deferred work, nested spawns and checked errors. Grouping parentheses are supported after `=`, `(`, `,` and the arithmetic operators `+`, `-`, `*`, `/`.
 
 ### Sharing with workers
 

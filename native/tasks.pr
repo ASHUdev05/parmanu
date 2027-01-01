@@ -10,26 +10,75 @@ fn task_scope(string s, int p) -> int {
 	after
 }
 
-// Permit only built-in channel operations until transitive effects can be checked.
+// Cache each body once per compilation. The 1250 function slots use
+// 0 for unseen, 1 for the active path and 2 for a verified body.
+fn worker_state(int f) -> int { 1874000 + (f - 1050000) / 40 }
+
+fn check_helper(string s, int p) {
+	let name = token(s, p);
+	let f = lookup(s, name);
+	if f == 0 || class_id(s, name) != 0 || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(p, "expected a same-package non-throwing scalar helper");
+	}
+	if io.load(f + 2) != 0 && !task_scalar(io.load(f + 2)) {
+		io.fail(p, "worker helper must return a scalar or no value");
+	}
+	int n = 0;
+	for n < io.load(f + 3) {
+		let spec = io.load(f + 6 + n * 2);
+		if !task_scalar(spec) && !task_scalar(spec - 100) {
+			io.fail(p, "worker helper parameters must be scalar");
+		}
+		n += 1;
+	}
+	check_worker_body(s, f, p);
+}
+
+fn check_worker_body(string s, int f, int p) {
+	let state = worker_state(f);
+	if io.load(state) == 2 { return; }
+	if io.load(state) == 1 { io.fail(p, "recursive worker call"); }
+	io.store(state, 1);
+	let body = io.load(f + 1);
+	if token(s, body) != "{" { io.fail(p, "worker functions need a block body"); }
+	let stop = after_arm(s, body, 0);
+	int i = body;
+	string previous = "";
+	for i < stop {
+		let w = token(s, i);
+		if w == "spawn" || w == "io" || w == "text" || w == "defer" || w == "errdefer" || text.byte(s, i) == 34 {
+			io.fail(i, "operation unavailable in a scoped worker");
+		}
+		let next = advance(s, i);
+		// Never resolve a qualified call as a same-named free function.
+		if previous != "." && previous != "?." && word_start(s, i) {
+			let channel = worker_channel(s, f, i);
+			if channel != i {
+				previous = "(";
+				i = channel;
+				continue;
+			}
+			if token(s, next) == "(" {
+				check_helper(s, i);
+				previous = "(";
+				i = advance(s, next);
+				continue;
+			}
+		}
+		if w == "(" && previous != "=" && previous != "(" && previous != "," && previous != "+" && previous != "-" && previous != "*" && previous != "/" {
+			io.fail(i, "unsupported worker call or grouping");
+		}
+		previous = w;
+		i = next;
+	}
+	io.store(state, 2);
+}
+
 fn check_worker(string s, int f, int p) {
 	if f == 0 || io.load(f + 37) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 {
 		io.fail(p, "expected a worker with no result or checked errors");
 	}
-	let body = io.load(f + 1);
-	let stop = after_arm(s, body, 0);
-	int i = body;
-	for i < stop {
-		let next = worker_channel(s, f, i);
-		if next != i {
-			i = next;
-			continue;
-		}
-		let w = token(s, i);
-		if w == "(" || w == "spawn" || w == "io" || w == "text" || w == "defer" || w == "errdefer" || text.byte(s, i) == 34 {
-			io.fail(i, "only channel operations may be called in a scoped worker");
-		}
-		i = advance(s, i);
-	}
+	check_worker_body(s, f, p);
 }
 
 // Exact concrete types prevent a derived record from hiding a field

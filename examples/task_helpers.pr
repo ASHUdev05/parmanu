@@ -1,0 +1,27 @@
+package main
+import "std/io"
+
+fn square(int n) -> int { n * n }
+
+fn distance(int a, int b) -> int {
+	let delta = a - b
+	square(delta)
+}
+
+fn accumulate(inout int total, int value) {
+	total += value
+}
+
+fn compute(Channel<int> out, int start) {
+	int total = 0
+	for i in 0..3 {
+		accumulate(&total, distance(start, i))
+	}
+	out.try_send(square(total))
+}
+
+fn main() {
+	let results = Channel<int>()
+	scope { spawn compute(results, 3) }
+	if let value = results.try_receive() { io.println(value) }
+}

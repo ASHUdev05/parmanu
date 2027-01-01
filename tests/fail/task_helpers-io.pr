@@ -1,0 +1,18 @@
+package main
+
+import "std/io"
+
+fn unsafe_leaf(int n) { io.println(n) }
+fn middle(int n) { unsafe_leaf(n) }
+fn indirect(int n) { middle(n) }
+fn first(int n) { second(n) }
+fn second(int n) { first(n) }
+class Item(pub int id) {
+	fn read() { io.println(self.id) }
+}
+fn read() {}
+fn method(Item item) { item.read() }
+
+fn main() {
+	spawn indirect(2)
+}
