@@ -291,6 +291,7 @@ fn overflow() { relative(branch("0F80"), 736); }
 fn atom(string s, int p) -> int {
 	let name = token(s, p);
 	let next = advance(s, p);
+	if io.load(1875301) != 0 && name == "&" { io.fail(p, "a C loan requires an inout argument"); }
 	if io.load(1875301) != 0 && word_start(s, p) && token(s, next) == "(" {
 		return abi_call(s, p, next);
 	}

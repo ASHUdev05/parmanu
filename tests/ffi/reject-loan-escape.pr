@@ -1,0 +1,8 @@
+package main
+
+extern "C" fn change(inout int a, inout int b) -> int;
+extern "C" fn set(inout int a, int b) -> int;
+
+pub fn bad(inout int x, inout int y, inout f64 z, int p) -> int {
+	&x
+}

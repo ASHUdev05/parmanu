@@ -13,6 +13,7 @@ fn abi_call(string s, int p, int open) -> int {
 	let f = lookup(s, token(s, p));
 	if f == 0 || f >= io.load(1875302) { io.fail(p, "expected an external C function"); }
 	let count = io.load(f + 3);
+	let mark = io.load(1048586);
 	int i = advance(s, open);
 	int n = 0;
 	for n < count {
@@ -20,9 +21,17 @@ fn abi_call(string s, int p, int open) -> int {
 		if n > 0 { i = expect(s, i, ","); }
 		if token(s, i) == ")" || token(s, i) == "," { io.fail(i, "missing C argument"); }
 		let arg = i;
-		i = expression(s, i, 1);
-		check(arg, result(), io.load(f + 6 + n * 2));
-		emit(80);
+		let spec = io.load(f + 6 + n * 2);
+		if spec >= 100 {
+			if token(s, i) != "&" { io.fail(i, "expected & and an inout parameter"); }
+			let v = exclusive(s, i);
+			check(arg, io.load(v + 1), spec - 100);
+			i = advance(s, advance(s, i));
+		} else {
+			i = expression(s, i, 1);
+			check(arg, result(), spec);
+			emit(80);
+		}
 		n += 1;
 	}
 	if token(s, i) != ")" { io.fail(i, "unexpected C argument"); }
@@ -57,6 +66,7 @@ fn abi_call(string s, int p, int open) -> int {
 		if count <= 4 { raw_code("488B642420"); }
 		else { raw_code("488BA42480000000"); }
 	}
+	release(mark);
 	let output = io.load(f + 2);
 	if output == 35 {
 		if arm_target() { raw_code("0000669E"); }

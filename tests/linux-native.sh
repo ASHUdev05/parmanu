@@ -24,6 +24,7 @@ for platform in windows-x64 linux-x64 linux-arm64; do
     run ./third build "$root/examples/ffi/imports.pr" -o "$platform-imports.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/mixed.pr" -o "$platform-mixed.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/stack.pr" -o "$platform-stack.o" --target "$platform-obj"
+    run ./third build "$root/examples/ffi/loans.pr" -o "$platform-loans.o" --target "$platform-obj"
 done
 for invalid in "$root"/tests/ffi/reject-*.pr; do
     if run ./third build "$invalid" -o rejected.o --target "linux-$arch-obj"; then
@@ -41,6 +42,18 @@ if [ -z "${QEMU:-}" ] && command -v cc >/dev/null; then
     ./mixed
     cc -Wall -Wextra -Werror "$root/tests/ffi/stack.c" "linux-$arch-stack.o" -o stack
     ./stack
+    cc -Wall -Wextra -Werror "$root/tests/ffi/loans.c" "linux-$arch-loans.o" -o loans
+    ./loans
+    (
+        ulimit -c 0
+        expected=132
+        if [ "$arch" = arm64 ]; then expected=133; fi
+        for fault in null alias misaligned; do
+            status=0
+            ./loans "$fault" || status=$?
+            test "$status" -eq "$expected"
+        done
+    )
     if cc "$root/tests/ffi/caller.c" "linux-$arch.o" "linux-$arch-imports.o" -o missing 2>missing.log; then
         echo 'Unexpected link without external C definitions' >&2
         exit 1

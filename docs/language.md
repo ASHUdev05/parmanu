@@ -116,7 +116,7 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Write a single expression of up to 128 tokens using parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, pointers and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Parameters may also use `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, raw pointer values and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
 
 ### Calling C from Parmanu
 
@@ -131,7 +131,7 @@ pub fn evaluate(int n) -> int {
 }
 ```
 
-Arguments are evaluated from left to right. Each external function accepts zero to 16 required scalar values and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+Arguments are evaluated from left to right. Each external function accepts zero to 16 required scalar parameters by value or `inout` and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
@@ -160,6 +160,18 @@ parmanu build examples/ffi/stack.pr -o stack.o --target linux-x64-obj
 cc -Wall -Wextra -Werror tests/ffi/stack.c stack.o -o stack-test
 ./stack-test
 ```
+
+### Borrowing C scalars
+
+Use `inout int` for `int64_t *` and `inout f64` for `double *`. The [payment example](../examples/ffi/loans.pr) updates both values and lends them to C with `adjust(step, &amount, &count)`. The final expression reads the updated count after the call returns.
+
+```sh
+parmanu build examples/ffi/loans.pr -o loans.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/loans.c loans.o -o loans
+./loans
+```
+
+Each pointer must refer to a distinct, initialized, writable scalar for the entire call. Exported functions trap on null, misaligned or duplicate addresses before making changes. C code must guarantee valid storage and exclusive access. An external C function must release its access when it returns and must never retain or free the pointer. See the [loan rules](ownership.md#calls).
 
 ### Scoped tasks
 

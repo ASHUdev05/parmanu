@@ -1,0 +1,17 @@
+package main
+
+extern "C" fn adjust(int step, inout f64 amount, inout int count) -> int;
+
+/**
+ * Records a payment and lets the C callback update both totals.
+ * @param count Number of payments.
+ * @param payment Amount to add.
+ * @param amount Running total.
+ * @param step Adjustment passed to C.
+ * @return The callback result plus the updated count.
+ */
+pub fn record_payment(inout int count, f64 payment, inout f64 amount, int step) -> int {
+	amount = amount + payment
+	count = count + 1
+	adjust(step, &amount, &count) + count
+}

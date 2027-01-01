@@ -50,6 +50,9 @@ try {
         $stackObject = "$dir/$platform-$([guid]::NewGuid()).obj"
         & .\parmanu.exe build "$root/examples/ffi/stack.pr" -o $stackObject --target "$platform-obj"
         if ($LASTEXITCODE) { throw "Could not emit stack arguments for $platform" }
+        $loans = "$dir/$platform-$([guid]::NewGuid()).obj"
+        & .\parmanu.exe build "$root/examples/ffi/loans.pr" -o $loans --target "$platform-obj"
+        if ($LASTEXITCODE) { throw "Could not emit scalar C loans for $platform" }
         $object = "$dir/$platform-$([guid]::NewGuid()).obj"
         & .\parmanu.exe build "$root/examples/ffi/math.pr" -o $object --target "$platform-obj"
         if ($LASTEXITCODE) { throw "Could not emit object for $platform" }

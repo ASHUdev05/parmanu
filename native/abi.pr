@@ -4,11 +4,12 @@ fn abi_scalar(int t) -> bool { t == 1 || t == 35 }
 // AArch64 number integer and floating-point arguments independently.
 fn abi_register(int f, int index) -> int {
 	if io.load(1048610) == 0 { return index; }
-	let kind_id = io.load(f + 6 + index * 2);
+	// All pointers use integer registers, including inout f64.
+	let floating = io.load(f + 6 + index * 2) == 35;
 	int reg = 0;
 	int i = 0;
 	for i < index {
-		if io.load(f + 6 + i * 2) == kind_id { reg += 1; }
+		if (io.load(f + 6 + i * 2) == 35) == floating { reg += 1; }
 		i += 1;
 	}
 	reg
@@ -23,7 +24,7 @@ fn abi_location(int f, int index) -> int {
 	}
 	let reg = abi_register(f, index);
 	int limit = 8;
-	if !arm_target() && io.load(f + 6 + index * 2) == 1 { limit = 6; }
+	if !arm_target() && io.load(f + 6 + index * 2) != 35 { limit = 6; }
 	if reg < limit { return reg; }
 	int other = index - reg;
 	int other_limit = 8;
@@ -103,6 +104,32 @@ fn abi_frame(int f) {
 	}
 }
 
+// Validate all C loans before any user expression can mutate a pointee.
+// The caller is still responsible for lifetime and writable storage.
+fn abi_loans(int f) {
+	int i = 0;
+	for i < io.load(f + 3) {
+		if io.load(f + 6 + i * 2) >= 100 {
+			load_slot(-8 * (i + 1));
+			machine("4885C0");
+			relative(branch("0F84"), 736);
+			if arm_target() { raw_code("1F0840F2"); }
+			else { raw_code("A807"); }
+			relative(branch("0F85"), 736);
+			int j = 0;
+			for j < i {
+				if io.load(f + 6 + j * 2) >= 100 {
+					machine("483B85");
+					word32(-8 * (j + 1));
+					relative(branch("0F84"), 736);
+				}
+				j += 1;
+			}
+		}
+		i += 1;
+	}
+}
+
 // Only declared C calls may introduce relocations.
 fn abi_expression(string s, int start, int output) {
 	int i = start;
@@ -118,15 +145,25 @@ fn abi_expression(string s, int start, int output) {
 			} else if local(s, i) == 0 || w == "io" || w == "text" || w == "assert" || w == "switch" || w == "move" || w == "Some" {
 				io.fail(i, "expected a scalar parameter");
 			}
-		} else if !digit(text.byte(s, i)) && w != "," && w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
+		} else if !digit(text.byte(s, i)) && w != "&" && w != "=" && w != ";" && w != "," && w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
 			io.fail(i, "unsupported object expression");
 		}
 		count += 1;
 		i = next;
 	}
-	if count == 0 { io.fail(start, "expected a scalar expression"); }
-	let after = expression(s, start, 1);
-	check(start, result(), output);
+	i = start;
+	for token(s, i) != "}" && token(s, advance(s, i)) == "=" {
+		let v = local(s, i);
+		if v == 0 || io.load(v + 3) != 2 { io.fail(i, "expected an inout assignment target"); }
+		let rhs = advance(s, advance(s, i));
+		i = expression(s, rhs, 1);
+		check(rhs, result(), io.load(v + 1));
+		save(v);
+		if token(s, i) == ";" { i = advance(s, i); }
+	}
+	if token(s, i) == "}" { io.fail(i, "expected a scalar expression"); }
+	let after = expression(s, i, 1);
+	check(i, result(), output);
 	expect(s, after, "}");
 }
 
@@ -148,15 +185,18 @@ fn abi_export(string s, int f) {
 	for n < count {
 		let arg = io.load(f + 5 + n * 2);
 		let kind_id = io.load(f + 6 + n * 2);
-		if !abi_scalar(kind_id) || io.load(default_slot(f, n)) != 0 {
-			io.fail(arg, "expected a required int or f64 parameter");
+		let loan = abi_scalar(kind_id - 100);
+		if !abi_scalar(kind_id) && !loan || io.load(default_slot(f, n)) != 0 {
+			io.fail(arg, "expected a required int or f64 parameter, optionally inout");
 		}
-		bind(s, arg, kind_id, -8 * (n + 1), 0);
+		if loan { bind(s, arg, kind_id - 100, -8 * (n + 1), 2); }
+		else { bind(s, arg, kind_id, -8 * (n + 1), 0); }
 		n += 1;
 	}
 	if f < io.load(1875302) { return; }
 	io.store(f + 4, pos() - 736);
 	abi_frame(f);
+	abi_loans(f);
 	abi_expression(s, expect(s, io.load(f + 1), "{"), io.load(f + 2));
 	if io.load(f + 2) == 35 {
 		if arm_target() { raw_code("0000679E"); }

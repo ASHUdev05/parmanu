@@ -13,6 +13,8 @@ Each resource has one owner unless explicitly shared. Scalars copy. Owned collec
 
 Copyable values pass by value unless explicitly borrowed. Ordinary methods borrow their receiver. A `mut fn` requires exclusive access. A named non-copyable argument passed to an owning constructor field also requires `move`. Returning an owned local transfers it. A borrowed parameter cannot be returned as an owned value without creating an independent value.
 
+In [C object builds](language.md#borrowing-c-scalars), only an incoming `inout` scalar may be forwarded as an exclusive argument. A loan begins when its argument is evaluated and ends when the call returns. While it is active, later arguments cannot read or borrow that value, even inside nested calls. A value parameter cannot be passed by address. Pointer results are unsupported.
+
 ## Borrow checking
 
 Allow any number of readers or one exclusive writer per overlapping storage region. No move or destruction while borrowed. A borrow lasts through its last possible use along each control-flow path. Analyze branches, loops, early returns, captures, and deferred work. Reject reads after a possible move until all incoming paths restore initialization.
