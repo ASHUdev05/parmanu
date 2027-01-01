@@ -1,0 +1,8 @@
+package main
+
+fn stop(Channel<int> q) { q.cancel() }
+
+fn main() {
+	let q = Channel<int>()
+	let done = q.cancel()
+}

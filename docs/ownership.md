@@ -184,7 +184,7 @@ A worker is a same-package, non-generic procedure with a block body. The [task a
 
 Each exclusive loan begins when its argument is evaluated. The parent cannot read, write or lend that local until the join. A view with a later use prevents spawning. Parameters, fields, references, objects and shared owners cannot be borrowed exclusively by a task.
 
-Workers can use local scalar computation, control flow, verified helpers and operations on channel parameters. They cannot return a value or throw checked errors. Runtime traps terminate the process. There is no detached execution or cancellation.
+Workers can use local scalar computation, control flow, verified helpers and operations on channel parameters. They cannot return a value or throw checked errors. Runtime traps terminate the process. Workers remain scoped. Cancellation is cooperative through channels.
 
 ### Worker helper calls
 
@@ -227,6 +227,12 @@ Use `queue.send(value)` to wait for space and `queue.receive()` to wait for a va
 Calling `queue.close()` more than once is safe. Closure wakes waiters and prevents further sends. Both send operations return false on a closed queue. Receivers can drain buffered values in FIFO order. Once the closed queue is empty, both receive operations return `None`.
 
 The [blocking example](../examples/blocking.pr) shows how to register `defer queue.close()` after spawning workers. Cleanup runs in reverse order, so the channel closes before the parent joins them. Without a producer or a close, a blocking receive may wait forever. A blocked sender likewise needs a reader or a close.
+
+### Cooperative cancellation
+
+Use `queue.cancel()` to discard unread messages, prevent further sends and wake waiting readers and writers. Receivers get `None` and senders get false. `queue.cancelled()` distinguishes cancellation from normal closure. Cancellation is permanent, including after another close or cancel. A value already received belongs to the receiver.
+
+The [cancellation example](../examples/cancellation.pr) registers `errdefer queue.cancel()` after spawning listeners. Cancellation affects that channel only. It does not interrupt unrelated work or forcibly stop a thread. A worker doing a long computation can check `queue.cancelled()` between steps.
 
 ### Channel payload types
 

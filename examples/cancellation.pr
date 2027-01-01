@@ -1,0 +1,46 @@
+package main
+import "std/io"
+
+class Failed implements Error {}
+
+fn listen(Channel<int> queue, inout bool stopped) {
+	if let value = queue.receive() { return; }
+	stopped = queue.cancelled()
+}
+
+fn publish(Channel<int> queue, inout bool sent) {
+	sent = queue.send(2)
+}
+
+fn main() {
+	let empty = Channel<int>()
+	bool first = false
+	bool second = false
+	try {
+		spawn listen(empty, &first)
+		spawn listen(empty, &second)
+		errdefer empty.cancel()
+		throw Failed()
+	} catch Failed e {
+		io.println(first)
+		io.println(second)
+	}
+
+	let full = Channel<int>()
+	full.send(1)
+	bool sent = true
+	scope {
+		spawn publish(full, &sent)
+		defer full.cancel()
+	}
+	full.cancel()
+	full.close()
+	io.println(sent)
+	io.println(full.cancelled())
+	if let value = full.receive() { io.println(value) }
+	else { io.println("discarded") }
+
+	let ordinary = Channel<bool>()
+	ordinary.close()
+	io.println(ordinary.cancelled())
+}

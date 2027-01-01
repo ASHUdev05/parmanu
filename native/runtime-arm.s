@@ -1428,6 +1428,10 @@ channel_reserve:
     ldr x0,[x28,#8]
     cmp x0,#4
     b.eq channel_close
+    cmp x0,#5
+    b.eq channel_cancel
+    cmp x0,#6
+    b.eq channel_cancelled
     tbnz x0,#0,channel_receive
     cmp x11,x13
     b.hs channel_unavailable
@@ -1440,7 +1444,7 @@ channel_reserve:
     mov x0,#1
     b channel_changed
 channel_receive:
-    tst w11,#0x7fffffff
+    tst w11,#0x3fffffff
     b.eq channel_unavailable
     ldr x0,[x14,x12,lsl #3]
     add x12,x12,#1
@@ -1449,6 +1453,13 @@ channel_receive:
     sub w11,w11,#1
     str x12,[x9,#16]
     mov x2,#1
+    b channel_changed
+channel_cancelled:
+    ubfx w0,w11,#30,#1
+    stlr wzr,[x9]
+    done
+channel_cancel:
+    mov w11,#0xc0000000
     b channel_changed
 channel_close:
     orr w11,w11,#0x80000000

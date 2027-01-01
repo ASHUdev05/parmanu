@@ -1810,7 +1810,7 @@ double_done:
     jmp write
 
 # Header: lock and waiter count, count with closed bit, head, capacity.
-# Operations 0/1 try, 2/3 wait, 4 closes. Odd operations receive.
+# Operations 0/1 try, 2/3 wait, 4 closes, 5 cancels and 6 reads cancellation.
 channel_try:
     xor r11d, r11d
 channel_reserve:
@@ -1825,6 +1825,10 @@ channel_reserve:
     mov eax, [rsp+8]
     cmp eax, 4
     je channel_close
+    cmp eax, 5
+    je channel_cancel
+    cmp eax, 6
+    je channel_cancelled
     test al, 1
     jnz channel_receive
     test r9d, r9d
@@ -1842,7 +1846,7 @@ channel_send:
     mov eax, 1
     jmp channel_changed
 channel_receive:
-    test r9d, 0x7fffffff
+    test r9d, 0x3fffffff
     jz channel_unavailable
     mov rax, [r8+rcx*8+32]
     inc rcx
@@ -1853,6 +1857,16 @@ channel_advance:
     mov [r8+16], rcx
     dec dword ptr [r8+8]
     mov edx, 1
+    jmp channel_changed
+channel_cancelled:
+    mov eax, r9d
+    shr eax, 30
+    and eax, 1
+    mov dword ptr [r8], 0
+    ret
+channel_cancel:
+    # Discard all pending scalar messages and mark closed and cancelled.
+    mov dword ptr [r8+8], 0xc0000000
     jmp channel_changed
 channel_close:
     or dword ptr [r8+8], 0x80000000

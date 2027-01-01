@@ -72,6 +72,8 @@ fn channel_operation(string w, int p) -> int {
 	if w == "send" { return 2; }
 	if w == "receive" { return 3; }
 	if w == "close" { return 4; }
+	if w == "cancel" { return 5; }
+	if w == "cancelled" { return 6; }
 	io.fail(p, "unknown channel operation");
 	0
 }
@@ -89,8 +91,8 @@ fn channel_member(string s, int v, int member) -> int {
 	} else {
 		machine("31C0");
 		emit(80);
-		if op == 4 { output = 0; }
-		else { output = 5 + item; }
+		if op == 4 || op == 5 { output = 0; }
+		else if op != 6 { output = 5 + item; }
 	}
 	emit(184);
 	word32(op);
