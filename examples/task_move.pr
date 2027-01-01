@@ -1,0 +1,26 @@
+package main
+import "std/io"
+
+class Job(pub int amount) {}
+class Batch(pub Job first, pub Job second) {}
+
+fn compute(take Job job, inout int result) {
+	job.amount += 1
+	result = job.amount * 2
+}
+
+fn main() {
+	let job = Job(8)
+	batch := Batch(Job(4), Job(5))
+	int left = 0
+	int right = 0
+	scope {
+		spawn compute(move job, &left)
+		spawn compute(move batch.first, &right)
+		batch.first = Job(20)
+	}
+	io.println(left)
+	io.println(right)
+	let saved = move batch.first
+	io.println(saved.amount)
+}

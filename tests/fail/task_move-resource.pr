@@ -1,0 +1,14 @@
+package main
+
+class Job(pub int amount) {}
+class Resource(pub int amount) {
+	fn deinit() {}
+}
+
+fn compute(take Job job) { job.amount += 1 }
+fn close(take Resource r) {}
+
+fn main() {
+	let r = Resource(1)
+	spawn close(move r)
+}

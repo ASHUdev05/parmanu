@@ -1,5 +1,15 @@
 fn task_scalar(int t) -> bool { t == 1 || t == 2 || t == 4 || t == 35 }
 
+// An explicit scope executes once. Preserve its surrounding move rules
+// without enabling moves in unchecked control-flow contexts.
+fn task_scope(string s, int p) -> int {
+	let outer = io.load(1146801);
+	if move_path() { io.store(1146801, io.load(1048592) + 1); }
+	let after = block(s, p, 0);
+	io.store(1146801, outer);
+	after
+}
+
 // Keep the worker call-free until transitive effects can be checked.
 fn check_worker(string s, int f, int p) {
 	if f == 0 || io.load(f + 37) != 0 || io.load(f + 2) != 0 || throws_type(f) != 0 {
@@ -32,6 +42,17 @@ fn check_task_record(int t, int p) {
 // Keep each loan pinned independently of the join record. A later
 // argument can fail before the OS thread has been created.
 fn task_argument(string s, int p, int spec, int marker, int dest) -> int {
+	if object_type(spec - 200) {
+		let t = spec - 200;
+		check_task_record(t, p);
+		if has_cleanup(t) { io.fail(p, "worker cannot take a payload with cleanup"); }
+		let source = expect(s, p, "move");
+		let next = move_owned(s, source);
+		check(source, result(), t);
+		// Detach worker writes from any storage reused by the parent.
+		own_fallback(t, source);
+		return next;
+	}
 	if object_type(spec) {
 		check_task_record(spec, p);
 		if token(s, p) != "share" { io.fail(p, "expected share and an Arc owner"); }
