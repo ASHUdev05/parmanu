@@ -1,0 +1,59 @@
+// One compiler slot per eight-byte word keeps by-value arguments in
+// evaluation order even on Windows, where a pair travels indirectly.
+fn abi_pair(int t) -> bool { object_type(t) && record_words(t) == 3 }
+
+fn abi_leaf(int t, int word) -> int {
+	int current = t;
+	int index = word;
+	for object_type(current) {
+		let r = record(current);
+		if index == 1 && io.load(r + 1) == 2 {
+			current = io.load(r + 12);
+			index = 0;
+		} else { current = io.load(r + 9); }
+	}
+	current
+}
+
+fn abi_float_word(int t, int word) -> bool {
+	if !object_type(t) { return t == 35; }
+	if io.load(1048610) == 0 { return false; }
+	// ARM uses vector registers only for homogeneous double aggregates.
+	if arm_target() && abi_pair(t) {
+		return abi_leaf(t, 0) == 35 && abi_leaf(t, 1) == 35;
+	}
+	abi_leaf(t, word) == 35
+}
+
+fn abi_value_argument(string s, int p, int t) {
+	let v = local(s, p);
+	if v == 0 || io.load(v + 1) != t { io.fail(p, "expected matching C struct parameter"); }
+	if io.load(v + 3) >= 10 { io.fail(p, "value is exclusively borrowed"); }
+	int n = 0;
+	for n < record_words(t) - 1 {
+		if io.load(v + 3) == 2 {
+			load_slot(io.load(v + 2));
+			machine("488B80");
+			word32(n * 8);
+		} else { load_slot(io.load(v + 2) - n * 8); }
+		emit(80);
+		n += 1;
+	}
+}
+
+// Windows passes pairs by pointer to an aligned caller-owned copy.
+// R11 addresses the evaluated words. RAX is free until the call.
+fn abi_windows_copy(int n, int distance) {
+	let offset = 144 + n * 16;
+	int i = 0;
+	for i < 2 {
+		raw_code("498B43");
+		raw_byte(distance - i * 8);
+		raw_code("48898424");
+		word32(offset + i * 8);
+		i += 1;
+	}
+	raw_code("488D8424");
+	word32(offset);
+	emit(80);
+}

@@ -105,6 +105,16 @@ fn signature(string s, int start) -> int {
 			if count >= 16 { io.fail(parameter, "C buffer length exceeds 16 argument slots"); }
 			io.store(f + 6 + count * 2, 1);
 			count += 1;
+		} else if io.load(1875301) != 0 && abi_pair(t) {
+			if count >= 16 { io.fail(parameter, "C struct exceeds 16 argument slots"); }
+			// Zero reserves the high word without a Windows ABI location.
+			int high = 0;
+			if io.load(1048610) != 0 {
+				high = 1;
+				if abi_float_word(t, 1) { high = 35; }
+			}
+			io.store(f + 6 + count * 2, high);
+			count += 1;
 		}
 		if token(s, i) != ")" { i = expect(s, i, ","); }
 	}

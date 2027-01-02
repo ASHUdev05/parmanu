@@ -1,37 +1,60 @@
 fn abi_scalar(int t) -> bool { t == 1 || t == 35 }
 
-// Windows assigns a register by argument position. System V and
-// AArch64 number integer and floating-point arguments independently.
-fn abi_register(int f, int index) -> int {
-	if io.load(1048610) == 0 { return index; }
-	// All pointers use integer registers, including inout f64.
-	let floating = io.load(f + 6 + index * 2) == 35;
+// A negative result encodes the stack slot as -1 - slot. Count
+// Windows positions without the extra compiler slot of an indirect pair.
+fn abi_windows_location(int f, int index) -> int {
 	int reg = 0;
 	int i = 0;
 	for i < index {
-		if (io.load(f + 6 + i * 2) == 35) == floating { reg += 1; }
+		if io.load(f + 6 + i * 2) != 0 { reg += 1; }
 		i += 1;
 	}
-	reg
+	if reg < 4 { return reg; }
+	-1 - reg
 }
 
-// A negative register number encodes the stack slot as -1 - slot.
-// Windows reserves four home slots. Linux packs only spilled arguments.
+// Assign each Linux aggregate as a unit. System V leaves unused
+// registers available when a pair spills. AArch64 closes that bank.
 fn abi_location(int f, int index) -> int {
-	if io.load(1048610) == 0 {
-		if index < 4 { return index; }
-		return -1 - index;
+	if io.load(1048610) == 0 { return abi_windows_location(f, index); }
+	int limit = 6;
+	if arm_target() { limit = 8; }
+	int general = 0;
+	int vector = 0;
+	int stack = 0;
+	int i = 0;
+	for i <= index {
+		let t = io.load(f + 6 + 2 * i);
+		int words = 1;
+		if abi_pair(t) { words = 2; }
+		let first_float = abi_float_word(t, 0);
+		int floats = 0;
+		if first_float { floats += 1; }
+		if words == 2 && abi_float_word(t, 1) { floats += 1; }
+		let ints = words - floats;
+		if general + ints > limit || vector + floats > 8 {
+			if index < i + words { return -1 - stack - (index - i); }
+			stack += words;
+			if arm_target() {
+				if ints > 0 { general = limit; }
+				if floats > 0 { vector = 8; }
+			}
+		} else {
+			if index == i {
+				if first_float { return vector; }
+				return general;
+			}
+			general += ints;
+			vector += floats;
+			if index < i + words {
+				if abi_float_word(t, 1) { return vector - 1; }
+				return general - 1;
+			}
+		}
+		i += words;
 	}
-	let reg = abi_register(f, index);
-	int limit = 8;
-	if !arm_target() && io.load(f + 6 + index * 2) != 35 { limit = 6; }
-	if reg < limit { return reg; }
-	int other = index - reg;
-	int other_limit = 8;
-	if !arm_target() && limit == 8 { other_limit = 6; }
-	int slot = reg - limit;
-	if other > other_limit { slot += other - other_limit; }
-	-1 - slot
+	io.fail(io.load(f), "invalid C argument slot");
+	0
 }
 
 fn abi_stack(int slot, bool incoming) {
@@ -59,7 +82,7 @@ fn abi_stack(int slot, bool incoming) {
 fn abi_transfer(int f, int index, bool incoming) {
 	let reg = abi_location(f, index);
 	if reg < 0 { abi_stack(-1 - reg, incoming); return; }
-	let floating = io.load(f + 6 + index * 2) == 35;
+	let floating = abi_float_word(io.load(f + 6 + index * 2), 0);
 	if arm_target() {
 		// STR/LDR on the x28 value stack. The low bits select Xn or Dn.
 		raw_byte(128 + reg);
@@ -100,6 +123,11 @@ fn abi_frame(int f) {
 	int n = 0;
 	for n < io.load(f + 3) {
 		abi_transfer(f, n, true);
+		if io.load(1048610) == 0 && abi_pair(io.load(f + 6 + n * 2)) {
+			// Pop the indirect address, then save both words by value.
+			raw_code("58FF30FF7008");
+			n += 1;
+		}
 		n += 1;
 	}
 }
@@ -213,12 +241,15 @@ fn abi_export(string s, int f) {
 		let arg = io.load(f + 5 + n * 2);
 		let kind_id = io.load(f + 6 + n * 2);
 		let loan = abi_scalar(kind_id - 100) || object_type(kind_id - 100) || kind_id >= 1100;
-		if !abi_scalar(kind_id) && !loan || io.load(default_slot(f, n)) != 0 {
-			io.fail(arg, "expected a scalar parameter or an inout C loan");
+		if object_type(kind_id) && record_words(kind_id) > 3 {
+			io.fail(arg, "pass C structs larger than 16 bytes with inout");
+		}
+		if !abi_scalar(kind_id) && !object_type(kind_id) && !loan || io.load(default_slot(f, n)) != 0 {
+			io.fail(arg, "expected a scalar, small C struct or inout parameter");
 		}
 		if loan { bind(s, arg, kind_id - 100, -8 * (n + 1), 2); }
 		else { bind(s, arg, kind_id, -8 * (n + 1), 0); }
-		if abi_slice(kind_id) { n += 1; }
+		if abi_slice(kind_id) || abi_pair(kind_id) { n += 1; }
 		n += 1;
 	}
 	if f < io.load(1875302) { return; }

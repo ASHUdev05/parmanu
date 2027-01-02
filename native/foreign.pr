@@ -14,6 +14,7 @@ fn abi_call(string s, int p, int open) -> int {
 	if f == 0 || f >= io.load(1875302) { io.fail(p, "expected an external C function"); }
 	let count = io.load(f + 3);
 	let mark = io.load(1048586);
+	bool indirect = false;
 	int i = advance(s, open);
 	int n = 0;
 	for n < count {
@@ -22,7 +23,14 @@ fn abi_call(string s, int p, int open) -> int {
 		if token(s, i) == ")" || token(s, i) == "," { io.fail(i, "missing C argument"); }
 		let arg = i;
 		let spec = io.load(f + 6 + n * 2);
-		if spec >= 100 {
+		if object_type(spec) {
+			abi_value_argument(s, i, spec);
+			i = advance(s, i);
+			if abi_pair(spec) {
+				n += 1;
+				if io.load(1048610) == 0 { indirect = true; }
+			}
+		} else if spec >= 100 {
 			if token(s, i) != "&" { io.fail(i, "expected & and an inout parameter"); }
 			let v = exclusive(s, i);
 			if abi_slice(spec) {
@@ -42,34 +50,44 @@ fn abi_call(string s, int p, int open) -> int {
 	}
 	if token(s, i) != ")" { io.fail(i, "unexpected C argument"); }
 	if arm_target() {
-		// Up to eight spilled scalars, followed by LR and alignment.
-		raw_code("FF4301D1FE2300F9");
-	} else if count > 4 {
+		// Allow a pair to spill with one register still available.
+		// Reserve sixteen stack words, followed by LR and alignment.
+		raw_code("FF4302D1FE4300F9");
+	} else if count > 4 || indirect {
 		// Keep evaluated arguments at R11. Reserve sixteen slots,
 		// including Windows home space, and save the pre-argument RSP.
-		raw_code("4989E34883E4F04881EC90000000498D83");
+		raw_code("4989E34883E4F04881EC");
+		if indirect { word32(400); }
+		else { word32(144); }
+		raw_code("498D83");
 		word32(count * 8);
 		raw_code("4889842480000000");
 	}
 	for n > 0 {
 		n -= 1;
-		if !arm_target() && count > 4 {
-			// PUSH [R11 + offset] feeds the same transfer as a value pop.
-			raw_code("41FF73");
-			raw_byte((count - n - 1) * 8);
+		if !arm_target() && (count > 4 || indirect) {
+			let spec = io.load(f + 6 + n * 2);
+			if spec == 0 { continue; }
+			let distance = (count - n - 1) * 8;
+			if indirect && abi_pair(spec) { abi_windows_copy(n, distance); }
+			else {
+				// PUSH [R11 + offset] feeds the same transfer as a value pop.
+				raw_code("41FF73");
+				raw_byte(distance);
+			}
 		}
 		abi_transfer(f, n, false);
 	}
 	if arm_target() {
 		abi_relocation(f);
-		raw_code("00000094FE2340F9FF430191");
+		raw_code("00000094FE4340F9FF430291");
 	} else {
 		// Small calls pop directly into registers before aligning RSP.
-		if count <= 4 { raw_code("4989E34883E4F04883EC304C895C2420"); }
+		if count <= 4 && !indirect { raw_code("4989E34883E4F04883EC304C895C2420"); }
 		raw_code("E8");
 		abi_relocation(f);
 		word32(0);
-		if count <= 4 { raw_code("488B642420"); }
+		if count <= 4 && !indirect { raw_code("488B642420"); }
 		else { raw_code("488BA42480000000"); }
 	}
 	release(mark);

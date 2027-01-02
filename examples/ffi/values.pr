@@ -1,0 +1,47 @@
+package main
+
+struct Point(pub f64 x, pub f64 y) {}
+struct Sample(pub int id, pub f64 value) {}
+
+extern "C" fn measure(Sample sample, Point point, int weight) -> f64;
+extern "C" fn combine_samples(f64 a, f64 b, f64 c, f64 d, f64 e, f64 f,
+	f64 g, Point point, f64 tail) -> f64;
+
+/**
+ * Sends copies to C and then reads the original point.
+ * @param point Location to measure.
+ * @param weight Signed multiplier.
+ * @param sample Reading and identifier.
+ * @return Weighted measurement plus the original horizontal coordinate.
+ */
+pub fn evaluate_point(Point point, int weight, Sample sample) -> f64 {
+	measure(sample, point, weight) + point.x
+}
+
+/**
+ * Passes a snapshot of an exclusively borrowed reading to C.
+ * @param sample Source of the snapshot.
+ * @param point Location to measure.
+ * @return Measurement with unit weight.
+ */
+pub fn snapshot(inout Sample sample, Point point) -> f64 {
+	measure(sample, point, 1)
+}
+
+/**
+ * Passes a pair across the floating-point register boundary.
+ * @param a First sample.
+ * @param b Second sample.
+ * @param c Third sample.
+ * @param d Fourth sample.
+ * @param e Fifth sample.
+ * @param f Sixth sample.
+ * @param g Seventh sample.
+ * @param point Two additional samples.
+ * @param tail Last sample.
+ * @return Combined measurement.
+ */
+pub fn combine_batch(f64 a, f64 b, f64 c, f64 d, f64 e, f64 f,
+	f64 g, Point point, f64 tail) -> f64 {
+	combine_samples(a, b, c, d, e, f, g, point, tail) + point.y
+}

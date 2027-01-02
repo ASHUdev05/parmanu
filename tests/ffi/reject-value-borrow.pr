@@ -1,0 +1,12 @@
+package main
+
+struct Item(pub int x, pub int y) {}
+struct Other(pub int x, pub int y) {}
+struct Large(pub int x, pub int y, pub int z) {}
+
+extern "C" fn read_item(Item item) -> int;
+extern "C" fn change(inout Item item, int n) -> int;
+
+pub fn bad(inout Item item) -> int {
+	change(&item, read_item(item))
+}

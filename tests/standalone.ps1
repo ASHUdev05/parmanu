@@ -62,6 +62,9 @@ try {
         $records = "$dir/$platform-$([guid]::NewGuid()).obj"
         & .\parmanu.exe build "$root/examples/ffi/records.pr" -o $records --target "$platform-obj"
         if ($LASTEXITCODE) { throw "Could not emit C struct loans for $platform" }
+        $values = "$dir/$platform-$([guid]::NewGuid()).obj"
+        & .\parmanu.exe build "$root/examples/ffi/values.pr" -o $values --target "$platform-obj"
+        if ($LASTEXITCODE) { throw "Could not emit C struct values for $platform" }
         $object = "$dir/$platform-$([guid]::NewGuid()).obj"
         & .\parmanu.exe build "$root/examples/ffi/math.pr" -o $object --target "$platform-obj"
         if ($LASTEXITCODE) { throw "Could not emit object for $platform" }

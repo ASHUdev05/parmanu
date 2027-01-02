@@ -28,6 +28,7 @@ for platform in windows-x64 linux-x64 linux-arm64; do
     run ./third build "$root/examples/ffi/buffers.pr" -o "$platform-buffers.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/slices.pr" -o "$platform-slices.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/records.pr" -o "$platform-records.o" --target "$platform-obj"
+    run ./third build "$root/examples/ffi/values.pr" -o "$platform-values.o" --target "$platform-obj"
 done
 for invalid in "$root"/tests/ffi/reject-*.pr; do
     if run ./third build "$invalid" -o rejected.o --target "linux-$arch-obj"; then
@@ -53,6 +54,8 @@ if [ -z "${QEMU:-}" ] && command -v cc >/dev/null; then
     ./slices
     cc -Wall -Wextra -Werror "$root/tests/ffi/records.c" "linux-$arch-records.o" -o records
     ./records
+    cc -Wall -Wextra -Werror "$root/tests/ffi/values.c" "linux-$arch-values.o" -o values
+    ./values
     (
         ulimit -c 0
         expected=132
