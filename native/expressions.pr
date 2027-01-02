@@ -305,7 +305,7 @@ fn atom(string s, int p) -> int {
 		return typed(1, expect(s, advance(s, next), "len"));
 	}
 	if io.load(1875301) != 0 && word_start(s, p) && token(s, next) == "(" {
-		return abi_call(s, p, next);
+		return abi_call(s, p, next, 0);
 	}
 	let c = text.byte(s, p);
 	if name == "assert" { return assertion(s, next, p); }

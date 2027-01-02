@@ -1,0 +1,37 @@
+package main
+
+struct Point(pub f64 x, pub f64 y) {}
+struct Reading(pub int id, pub f64 amount) {}
+
+extern "C" fn calibrate(Reading reading, f64 factor) -> Reading;
+
+/**
+ * Constructs a pair of coordinates.
+ * @param x Original horizontal coordinate.
+ * @param y Original vertical coordinate.
+ * @return A point with the coordinates exchanged.
+ */
+pub fn swap_axes(f64 x, f64 y) -> Point {
+	Point(y, x)
+}
+
+/**
+ * Updates the source and returns a snapshot.
+ * @param source Reading to update.
+ * @param delta Change in the amount.
+ * @return Updated reading as an independent value.
+ */
+pub fn update_reading(inout Reading source, f64 delta) -> Reading {
+	source.amount = source.amount + delta
+	source
+}
+
+/**
+ * Forwards a C calibration result.
+ * @param reading Original measurement.
+ * @param factor Calibration factor.
+ * @return The calibrated measurement.
+ */
+pub fn calibrated(Reading reading, f64 factor) -> Reading {
+	calibrate(reading, factor)
+}

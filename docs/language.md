@@ -116,7 +116,7 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to 16 required parameters and one result. The result is `int` or `f64`. Value parameters may also be small structs. Parameters may also borrow scalars, fixed arrays, slices or structs with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics and raw pointer values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to 16 required parameters and one result. The result and value parameters can be `int`, `f64` or small structs. Parameters may also borrow scalars, fixed arrays, slices or structs with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics and raw pointer values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
 
 ### Calling C from Parmanu
 
@@ -131,7 +131,7 @@ pub fn evaluate(int n) -> int {
 }
 ```
 
-Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, small structs by value, fixed arrays, slices and structs by `inout`) and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, small structs by value, fixed arrays, slices and structs by `inout`) and returns one scalar or small struct. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
@@ -229,6 +229,26 @@ The Parmanu parameter is read-only. To send a copy to C, pass the named paramete
 parmanu build examples/ffi/values.pr -o values.o --target linux-x64-obj
 cc -Wall -Wextra -Werror tests/ffi/values.c values.o -o values
 ./values
+```
+
+### Returning small C structs
+
+An object function can return a struct containing up to two eight-byte scalar fields. The [struct result example](../examples/ffi/results.pr) shows three forms. Construct a result with fields in declaration order, return a named parameter of the same type, or forward an external C result as the final expression.
+
+```parmanu
+struct Point(pub f64 x, pub f64 y) {}
+
+pub fn swap_axes(f64 x, f64 y) -> Point {
+	Point(y, x)
+}
+```
+
+Use the struct itself as the result type in the C prototype. The compiler handles any hidden result pointer required by the platform. Returning an `inout` parameter copies its current fields. No borrowed address escapes. For nested fields in a constructor, supply a named parameter of the matching type. External struct results cannot be used as intermediate expressions.
+
+```sh
+parmanu build examples/ffi/results.pr -o results.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/results.c results.o -o results
+./results
 ```
 
 ### Scoped tasks

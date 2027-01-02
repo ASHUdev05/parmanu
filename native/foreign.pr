@@ -9,12 +9,15 @@ fn abi_relocation(int f) {
 	io.store(1875303, n + 1);
 }
 
-fn abi_call(string s, int p, int open) -> int {
+fn abi_call(string s, int p, int open, int caller) -> int {
 	let f = lookup(s, token(s, p));
 	if f == 0 || f >= io.load(1875302) { io.fail(p, "expected an external C function"); }
+	let output = io.load(f + 2);
+	if caller != 0 { check(p, output, io.load(caller + 2)); }
+	else if object_type(output) { io.fail(p, "forward a struct result as the final expression"); }
 	let count = io.load(f + 3);
 	let mark = io.load(1048586);
-	bool indirect = false;
+	bool indirect = abi_indirect_result(f);
 	int i = advance(s, open);
 	int n = 0;
 	for n < count {
@@ -54,14 +57,14 @@ fn abi_call(string s, int p, int open) -> int {
 		// Reserve sixteen stack words, followed by LR and alignment.
 		raw_code("FF4302D1FE4300F9");
 	} else if count > 4 || indirect {
-		// Keep evaluated arguments at R11. Reserve sixteen slots,
-		// including Windows home space, and save the pre-argument RSP.
+		// Reserve sixteen arguments plus a possible result pointer.
+		// R11 addresses the evaluated words. Save RSP in slot 17.
 		raw_code("4989E34883E4F04881EC");
 		if indirect { word32(400); }
 		else { word32(144); }
 		raw_code("498D83");
 		word32(count * 8);
-		raw_code("4889842480000000");
+		raw_code("4889842488000000");
 	}
 	for n > 0 {
 		n -= 1;
@@ -82,16 +85,19 @@ fn abi_call(string s, int p, int open) -> int {
 		abi_relocation(f);
 		raw_code("00000094FE4340F9FF430291");
 	} else {
+		if abi_indirect_result(f) {
+			raw_code("488B8D");
+			word32(abi_result_slot(caller));
+		}
 		// Small calls pop directly into registers before aligning RSP.
 		if count <= 4 && !indirect { raw_code("4989E34883E4F04883EC304C895C2420"); }
 		raw_code("E8");
 		abi_relocation(f);
 		word32(0);
 		if count <= 4 && !indirect { raw_code("488B642420"); }
-		else { raw_code("488BA42480000000"); }
+		else { raw_code("488BA42488000000"); }
 	}
 	release(mark);
-	let output = io.load(f + 2);
 	if output == 35 {
 		if arm_target() { raw_code("0000669E"); }
 		else { raw_code("66480F7EC0"); }

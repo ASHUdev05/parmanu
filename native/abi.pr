@@ -4,6 +4,7 @@ fn abi_scalar(int t) -> bool { t == 1 || t == 35 }
 // Windows positions without the extra compiler slot of an indirect pair.
 fn abi_windows_location(int f, int index) -> int {
 	int reg = 0;
+	if abi_indirect_result(f) { reg = 1; }
 	int i = 0;
 	for i < index {
 		if io.load(f + 6 + i * 2) != 0 { reg += 1; }
@@ -75,8 +76,13 @@ fn abi_stack(int slot, bool incoming) {
 		word32(16 + slot * 8);
 	} else {
 		// POP computes the destination relative to the adjusted RSP.
-		raw_code("8F4424");
-		raw_byte(slot * 8);
+		if slot < 16 {
+			raw_code("8F4424");
+			raw_byte(slot * 8);
+		} else {
+			raw_code("8F8424");
+			word32(slot * 8);
+		}
 	}
 }
 fn abi_transfer(int f, int index, bool incoming) {
@@ -130,21 +136,29 @@ fn abi_frame(int f) {
 		}
 		n += 1;
 	}
+	if abi_indirect_result(f) { raw_code("51"); }
+}
+
+fn abi_loan_spec(int f, int index) -> int {
+	if index == io.load(f + 3) { return 100 + io.load(f + 2); }
+	io.load(f + 6 + index * 2)
 }
 
 // Validate all C loans before any user expression can mutate a pointee.
 // The caller is still responsible for lifetime and writable storage.
 fn abi_loans(int f) {
+	int count = io.load(f + 3);
+	if abi_indirect_result(f) { count += 1; }
 	int i = 0;
-	for i < io.load(f + 3) {
-		if io.load(f + 6 + i * 2) >= 100 {
+	for i < count {
+		if abi_loan_spec(f, i) >= 100 {
 			load_slot(-8 * (i + 1));
 			machine("4885C0");
 			relative(branch("0F84"), 736);
 			if arm_target() { raw_code("1F0840F2"); }
 			else { raw_code("A807"); }
 			relative(branch("0F85"), 736);
-			let size = abi_bytes(io.load(f + 6 + i * 2));
+			let size = abi_bytes(abi_loan_spec(f, i));
 			// The last byte must be representable without address wrap.
 			if size == 0 { abi_slice_range(i); }
 			else {
@@ -154,8 +168,8 @@ fn abi_loans(int f) {
 			let empty = abi_empty(i, size);
 			int j = 0;
 			for j < i {
-				if io.load(f + 6 + j * 2) >= 100 {
-					let other = abi_bytes(io.load(f + 6 + j * 2));
+				if abi_loan_spec(f, j) >= 100 {
+					let other = abi_bytes(abi_loan_spec(f, j));
 					let skip_pair = abi_empty(j, other);
 					abi_disjoint(i, j, other);
 					abi_disjoint(j, i, size);
@@ -170,7 +184,8 @@ fn abi_loans(int f) {
 }
 
 // Only declared C calls may introduce relocations.
-fn abi_expression(string s, int start, int output) {
+fn abi_expression(string s, int start, int caller) {
+	let output = io.load(caller + 2);
 	int i = start;
 	int count = 0;
 	for token(s, i) != "}" {
@@ -201,7 +216,8 @@ fn abi_expression(string s, int start, int output) {
 			}
 			if token(s, next) == "(" {
 				let f = lookup(s, w);
-				if f == 0 || f >= io.load(1875302) || local(s, i) != 0 { io.fail(i, "expected an external C function"); }
+				let constructor = object_type(output) && class_id(s, w) == output;
+				if !constructor && (f == 0 || f >= io.load(1875302) || local(s, i) != 0) { io.fail(i, "expected an external C function"); }
 			} else if local(s, i) == 0 || w == "io" || w == "text" || w == "assert" || w == "switch" || w == "move" || w == "Some" {
 				io.fail(i, "expected a scalar parameter");
 			}
@@ -216,7 +232,11 @@ fn abi_expression(string s, int start, int output) {
 		i = abi_assign(s, i);
 		if token(s, i) == ";" { i = advance(s, i); }
 	}
-	if token(s, i) == "}" { io.fail(i, "expected a scalar expression"); }
+	if token(s, i) == "}" { io.fail(i, "expected a result expression"); }
+	if object_type(output) {
+		abi_struct_result(s, i, caller);
+		return;
+	}
 	let after = expression(s, i, 1);
 	check(i, result(), output);
 	expect(s, after, "}");
@@ -224,10 +244,13 @@ fn abi_expression(string s, int start, int output) {
 
 fn abi_export(string s, int f) {
 	let name = io.load(f);
+	if class_id(s, token(s, name)) != 0 { io.fail(name, "C function conflicts with a struct constructor"); }
 	let count = io.load(f + 3);
-	if !abi_scalar(io.load(f + 2)) || io.load(f + 37) != 0 || throws_type(f) != 0 {
-		io.fail(name, "expected a non-generic scalar function with one int or f64 result");
+	let output = io.load(f + 2);
+	if !abi_scalar(output) && !object_type(output) || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(name, "expected a non-generic C function with one scalar or small struct result");
 	}
+	if object_type(output) && record_words(output) > 3 { io.fail(name, "C struct result exceeds 16 bytes"); }
 	int i = name;
 	for i < end(s, name) {
 		let c = text.byte(s, i);
@@ -256,7 +279,7 @@ fn abi_export(string s, int f) {
 	io.store(f + 4, pos() - 736);
 	abi_frame(f);
 	abi_loans(f);
-	abi_expression(s, expect(s, io.load(f + 1), "{"), io.load(f + 2));
+	abi_expression(s, expect(s, io.load(f + 1), "{"), f);
 	if io.load(f + 2) == 35 {
 		if arm_target() { raw_code("0000679E"); }
 		else { raw_code("66480F6EC0"); }

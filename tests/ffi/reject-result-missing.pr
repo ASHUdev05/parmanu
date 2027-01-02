@@ -1,0 +1,11 @@
+package main
+
+struct Pair(pub int x, pub int y) {}
+struct Other(pub int x, pub int y) {}
+struct Triple(pub int x, pub int y, pub int z) {}
+
+extern "C" fn make_other() -> Other;
+
+pub fn bad(Other other) -> Pair {
+	Pair(1)
+}

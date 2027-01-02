@@ -1,0 +1,9 @@
+package main
+
+struct Pair(pub int x, pub int y) {}
+
+extern "C" fn Pair(int x) -> Pair;
+
+pub fn bad(int x) -> Pair {
+	Pair(x)
+}

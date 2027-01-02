@@ -1,0 +1,79 @@
+// Windows passes result storage in RCX for a two-word struct. Keep
+// that pointer just below the argument slots across nested C calls.
+fn abi_indirect_result(int f) -> bool {
+	io.load(1048610) == 0 && abi_pair(io.load(f + 2))
+}
+
+fn abi_result_slot(int f) -> int { -8 * (io.load(f + 3) + 1) }
+
+// Place one or two evaluated words in the platform's return locations.
+fn abi_return_words(int f) {
+	let t = io.load(f + 2);
+	let pair = abi_pair(t);
+	let first = abi_float_word(t, 0);
+	if arm_target() {
+		// Homogeneous doubles use D0 and D1. Other records use X0 and X1.
+		if first {
+			if pair { raw_code("818740FC"); }
+			raw_code("808740FC");
+		} else {
+			if pair { raw_code("818740F8"); }
+			raw_code("808740F8");
+		}
+		return;
+	}
+	if abi_indirect_result(f) {
+		raw_code("5A59");
+		load_slot(abi_result_slot(f));
+		raw_code("48890848895008");
+		return;
+	}
+	// System V assigns integer and floating result registers independently.
+	if pair {
+		if abi_float_word(t, 1) {
+			if first { raw_code("5866480F6EC8"); }
+			else { raw_code("5866480F6EC0"); }
+		} else if first { raw_code("58"); }
+		else { raw_code("5A"); }
+	}
+	if first { raw_code("5966480F6EC1"); }
+	else { raw_code("58"); }
+}
+
+fn abi_struct_result(string s, int p, int f) {
+	let t = io.load(f + 2);
+	let name = token(s, p);
+	let next = advance(s, p);
+	if token(s, next) != "(" {
+		abi_value_argument(s, p, t);
+		expect(s, next, "}");
+	} else if class_id(s, name) == t {
+		let r = record(t);
+		int i = advance(s, next);
+		int n = 0;
+		for n < io.load(r + 1) {
+			if token(s, i) == ")" { io.fail(i, "missing C struct field"); }
+			if n > 0 { i = expect(s, i, ","); }
+			if token(s, i) == ")" { io.fail(i, "missing C struct field"); }
+			let k = io.load(r + 9 + n * 3);
+			if object_type(k) {
+				abi_value_argument(s, i, k);
+				i = advance(s, i);
+			} else {
+				let arg = i;
+				i = expression(s, i, 1);
+				check(arg, result(), k);
+				emit(80);
+			}
+			n += 1;
+		}
+		if token(s, i) == "," { io.fail(i, "too many C struct fields"); }
+		expect(s, expect(s, i, ")"), "}");
+	} else {
+		// Forward a matching external result in its original ABI locations.
+		let after = abi_call(s, p, next, f);
+		expect(s, after, "}");
+		return;
+	}
+	abi_return_words(f);
+}
