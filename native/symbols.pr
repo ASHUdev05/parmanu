@@ -100,6 +100,12 @@ fn signature(string s, int start) -> int {
 			i = default_argument(s, f, count, advance(s, i), t);
 		} else if count > 0 && io.load(default_slot(f, count - 1)) != 0 { io.fail(i, "required parameter after default"); }
 		count += 1;
+		// A dynamic C buffer occupies a pointer and a hidden int64_t count.
+		if io.load(1875301) != 0 && abi_slice(t) {
+			if count >= 16 { io.fail(parameter, "C buffer length exceeds 16 argument slots"); }
+			io.store(f + 6 + count * 2, 1);
+			count += 1;
+		}
 		if token(s, i) != ")" { i = expect(s, i, ","); }
 	}
 	io.store(f + 3, count);

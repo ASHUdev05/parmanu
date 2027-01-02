@@ -13,7 +13,7 @@ Each resource has one owner unless explicitly shared. Scalars copy. Owned collec
 
 Copyable values pass by value unless explicitly borrowed. Ordinary methods borrow their receiver. A `mut fn` requires exclusive access. A named non-copyable argument passed to an owning constructor field also requires `move`. Returning an owned local transfers it. A borrowed parameter cannot be returned as an owned value without creating an independent value.
 
-In [C object builds](language.md#borrowing-c-scalars), only an incoming `inout` scalar or [fixed buffer](language.md#borrowing-fixed-c-buffers) may be forwarded as an exclusive argument. A loan begins when its argument is evaluated and ends when the call returns. While it is active, later arguments cannot read or borrow that value, even inside nested calls. A value parameter cannot be passed by address. A buffer loan covers every element until the call returns. Pointer results are unsupported.
+In [C object builds](language.md#borrowing-c-scalars), only an incoming `inout` scalar, [fixed buffer](language.md#borrowing-fixed-c-buffers) or [dynamic slice](language.md#borrowing-dynamic-c-buffers) may be forwarded as an exclusive argument. A loan begins when its argument is evaluated and ends when the call returns. While it is active, later arguments cannot read or borrow that value, even inside nested calls. A value parameter cannot be passed by address. A buffer loan covers the length and every element until the call returns. Pointer results are unsupported.
 
 ## Borrow checking
 

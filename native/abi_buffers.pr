@@ -1,8 +1,23 @@
-// Object-only array tags encode a positive element count and a low
-// bit for f64. These slots hold C addresses, never inline frame arrays.
+// Object-only array tags reserve count zero for a dynamic length.
+// The low bit selects f64. Parameter codes add 100 for inout.
+fn abi_slice(int spec) -> bool { spec == 1100 || spec == 1101 }
+
+fn abi_length(int v) {
+	let tag = io.load(v + 1);
+	if tag < 1002 { load_slot(io.load(v + 2) - 8); }
+	else {
+		emit(184);
+		word32((tag - 1000) / 2);
+	}
+}
+
 fn abi_buffer_type(string s, int open, int element, int mode) -> int {
-	if mode != 100 || !abi_scalar(element) { io.fail(open, "expected inout int[N] or inout f64[N]"); }
+	if mode != 100 || !abi_scalar(element) { io.fail(open, "expected an inout buffer of int or f64 elements"); }
 	let p = advance(s, open);
+	if token(s, p) == "]" {
+		if element == 35 { return typed(1001, advance(s, p)); }
+		return typed(1000, advance(s, p));
+	}
 	let count = number(s, p);
 	if count == 0 { io.fail(p, "C buffers require a positive length"); }
 	let close = advance(s, p);
@@ -35,6 +50,35 @@ fn abi_compare(int value) {
 	machine("4C39C0");
 }
 
+// All pointers are eight-byte aligned. Comparing in elements avoids
+// overflowing a byte count. X0 or RAX holds an unsigned byte distance.
+fn abi_room(int index) {
+	if arm_target() { raw_code("00FC43D3"); }
+	else { raw_code("48C1E803"); }
+	machine("483B85");
+	word32(-8 * (index + 2));
+}
+
+fn abi_slice_range(int index) {
+	// A negative count also fails this unsigned upper bound.
+	load_slot(-8 * (index + 2));
+	abi_compare(1152921504606846976);
+	relative(branch("0F83"), 736);
+	load_slot(-8 * (index + 1));
+	machine("48F7D8");
+	abi_room(index);
+	let fits = branch("0F83");
+	relative(branch("E9"), 736);
+	link(fits);
+}
+
+fn abi_empty(int index, int size) -> int {
+	if size != 0 { return 0; }
+	load_slot(-8 * (index + 2));
+	machine("4885C0");
+	branch("0F84")
+}
+
 // Reject a start address inside another loan. The unsigned distance
 // wraps for a lower address, so test both directions for each pair.
 fn abi_disjoint(int first, int other, int size) {
@@ -42,7 +86,8 @@ fn abi_disjoint(int first, int other, int size) {
 	machine("488B8D");
 	word32(-8 * (other + 1));
 	machine("4829C8");
-	abi_compare(size);
+	if size == 0 { abi_room(other); }
+	else { abi_compare(size); }
 	let outside = branch("0F83");
 	relative(branch("E9"), 736);
 	link(outside);
@@ -55,7 +100,10 @@ fn abi_address(string s, int p, int v) -> int {
 	let close = expression(s, index, 1);
 	check(index, result(), 1);
 	let after = expect(s, close, "]");
-	abi_compare((io.load(v + 1) - 1000) / 2);
+	if io.load(v + 1) < 1002 {
+		machine("483B85");
+		word32(io.load(v + 2) - 8);
+	} else { abi_compare((io.load(v + 1) - 1000) / 2); }
 	relative(branch("0F83"), 736);
 	// C elements ascend in memory, unlike native inline frame slots.
 	machine("488B8D");

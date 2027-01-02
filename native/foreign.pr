@@ -25,7 +25,13 @@ fn abi_call(string s, int p, int open) -> int {
 		if spec >= 100 {
 			if token(s, i) != "&" { io.fail(i, "expected & and an inout parameter"); }
 			let v = exclusive(s, i);
-			check(arg, io.load(v + 1), spec - 100);
+			if abi_slice(spec) {
+				let tag = io.load(v + 1);
+				if tag < 1000 || abi_element(tag) != abi_element(spec) { io.fail(arg, "expected matching C buffer"); }
+				abi_length(v);
+				emit(80);
+				n += 1;
+			} else { check(arg, io.load(v + 1), spec - 100); }
 			i = advance(s, advance(s, i));
 		} else {
 			i = expression(s, i, 1);

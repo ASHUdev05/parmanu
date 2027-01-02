@@ -116,7 +116,7 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Parameters may also borrow scalars or fixed arrays with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, raw pointer values and aggregates passed by value are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Parameters may also borrow scalars, fixed arrays or slices with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, raw pointer values and aggregates passed by value are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
 
 ### Calling C from Parmanu
 
@@ -131,7 +131,7 @@ pub fn evaluate(int n) -> int {
 }
 ```
 
-Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, fixed arrays by `inout`) and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, fixed arrays and slices by `inout`) and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
@@ -186,6 +186,24 @@ cc -Wall -Wextra -Werror tests/ffi/buffers.c buffers.o -o buffers
 ```
 
 Parmanu checks the element type and exact length when forwarding a loan. It traps on a negative index or an index at least `N`. The C caller must provide at least `N` initialized, writable, aligned elements. The compiler cannot check the actual allocation size. Borrowed ranges may touch at their boundaries but cannot overlap, including with scalar loans. The C callee must stay within the declared range and must never retain or free the pointer.
+
+### Borrowing dynamic C buffers
+
+Use `inout int[]` or `inout f64[]` when the caller supplies the length. Each slice occupies two consecutive C argument slots, a writable pointer followed by an `int64_t` count of elements. The 16-parameter limit counts both slots. For example, the [dynamic buffer example](../examples/ffi/slices.pr) exports `adjust_last` with this C prototype.
+
+```c
+int64_t adjust_last(int64_t *items, int64_t length, int64_t delta);
+```
+
+Read the element count with `items.len`. The property works on both fixed and dynamic buffers. Pass `&items` to an external slice parameter to forward its pointer and count together. A fixed buffer can supply a slice of the same element type. A dynamic slice cannot satisfy a fixed parameter.
+
+```sh
+parmanu build examples/ffi/slices.pr -o slices.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/slices.c slices.o -o slices
+./slices
+```
+
+The caller must provide a non-null, eight-byte-aligned pointer even for an empty slice. Empty slices occupy no elements and may share an address. Accessing any element of an empty slice traps. Negative lengths, lengths above `2^60 - 1`, address wraparound and overlapping nonempty loans trap before the body runs. C callers must still guarantee enough initialized, writable storage for the supplied length.
 
 ### Scoped tasks
 

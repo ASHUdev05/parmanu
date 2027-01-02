@@ -1,0 +1,9 @@
+package main
+
+extern "C" fn sum_items(inout int[] items) -> int;
+extern "C" fn pair_sum(inout int[2] items) -> int;
+extern "C" fn with_value(inout int[] items, int x) -> int;
+
+pub fn bad(inout int[] a) -> int {
+	pair_sum(&a)
+}

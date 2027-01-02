@@ -118,17 +118,24 @@ fn abi_loans(int f) {
 			relative(branch("0F85"), 736);
 			let size = abi_bytes(io.load(f + 6 + i * 2));
 			// The last byte must be representable without address wrap.
-			abi_compare(1 - size);
-			relative(branch("0F83"), 736);
+			if size == 0 { abi_slice_range(i); }
+			else {
+				abi_compare(1 - size);
+				relative(branch("0F83"), 736);
+			}
+			let empty = abi_empty(i, size);
 			int j = 0;
 			for j < i {
 				if io.load(f + 6 + j * 2) >= 100 {
 					let other = abi_bytes(io.load(f + 6 + j * 2));
+					let skip_pair = abi_empty(j, other);
 					abi_disjoint(i, j, other);
 					abi_disjoint(j, i, size);
+					if skip_pair != 0 { link(skip_pair); }
 				}
 				j += 1;
 			}
+			if empty != 0 { link(empty); }
 		}
 		i += 1;
 	}
@@ -143,6 +150,15 @@ fn abi_expression(string s, int start, int output) {
 		let next = advance(s, i);
 		if count >= 128 { io.fail(i, "object expression exceeds 128 tokens"); }
 		if word_start(s, i) {
+			if token(s, next) == "." {
+				let v = local(s, i);
+				if v == 0 || io.load(v + 1) < 1000 { io.fail(i, "expected a C buffer"); }
+				i = expect(s, advance(s, next), "len");
+				if token(s, i) == "=" { io.fail(i, "buffer length is read-only"); }
+				count += 3;
+				if count > 128 { io.fail(i, "object expression exceeds 128 tokens"); }
+				continue;
+			}
 			if token(s, next) == "(" {
 				let f = lookup(s, w);
 				if f == 0 || f >= io.load(1875302) || local(s, i) != 0 { io.fail(i, "expected an external C function"); }
@@ -184,12 +200,13 @@ fn abi_export(string s, int f) {
 	for n < count {
 		let arg = io.load(f + 5 + n * 2);
 		let kind_id = io.load(f + 6 + n * 2);
-		let loan = abi_scalar(kind_id - 100) || kind_id >= 1102;
+		let loan = abi_scalar(kind_id - 100) || kind_id >= 1100;
 		if !abi_scalar(kind_id) && !loan || io.load(default_slot(f, n)) != 0 {
 			io.fail(arg, "expected a required int or f64 parameter, optionally inout");
 		}
 		if loan { bind(s, arg, kind_id - 100, -8 * (n + 1), 2); }
 		else { bind(s, arg, kind_id, -8 * (n + 1), 0); }
+		if abi_slice(kind_id) { n += 1; }
 		n += 1;
 	}
 	if f < io.load(1875302) { return; }

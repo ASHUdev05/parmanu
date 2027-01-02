@@ -1,0 +1,45 @@
+package main
+
+extern "C" fn sum_items(inout int[] items) -> int;
+
+/**
+ * Adds a delta to the final item before calling C.
+ * @param items Nonempty input buffer.
+ * @param delta Signed adjustment.
+ * @return Sum after the adjustment.
+ */
+pub fn adjust_last(inout int[] items, int delta) -> int {
+	items[items.len - 1] = items[items.len - 1] + delta
+	sum_items(&items)
+}
+
+/**
+ * Passes the fixed extent to a dynamic C function.
+ * @param items Three readings.
+ * @return Sum of the readings.
+ */
+pub fn sum_three(inout int[3] items) -> int {
+	sum_items(&items)
+}
+
+/**
+ * Counts two independent buffers without accessing their elements.
+ * @param left First buffer.
+ * @param right Second buffer.
+ * @return Combined element count.
+ */
+pub fn combined(inout int[] left, inout int[] right) -> int {
+	left.len + right.len
+}
+
+/**
+ * Scales a selected measurement in place.
+ * @param data Measurements.
+ * @param index Position to update.
+ * @param factor Multiplier.
+ * @return Updated measurement.
+ */
+pub fn scale_item(inout f64[] data, int index, f64 factor) -> f64 {
+	data[index] = data[index] * factor
+	data[index]
+}
