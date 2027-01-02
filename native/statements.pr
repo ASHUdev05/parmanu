@@ -368,7 +368,7 @@ fn main() {
 	else if command == 23 { get_dependency(); }
 	else if command == 24 { doc_run(command, io.read()); }
 	else if command == 26 { doc_run(command, ""); }
-	else if command == 4 { io.fail(0, "usage: parmanu build INPUT -o OUTPUT [--target TARGET] [--link FILE.c]... | run INPUT | check INPUT | fmt INPUT [--check | -w | -o OUTPUT] | doc INPUT [--check | OUTPUT.html] | test INPUT -o TEST [--target TARGET] | init MODULE | get MODULE@VERSION [LOCAL_REPO] | verify-lock DIR | digest DIR | version (INPUT is a file, directory or - for stdin)"); }
+	else if command == 4 { io.fail(0, "usage: parmanu build INPUT -o OUTPUT [--target TARGET] [--link FILE]... | run INPUT | check INPUT | fmt INPUT [--check | -w | -o OUTPUT] | doc INPUT [--check | OUTPUT.html] | test INPUT -o TEST [--target TARGET] | init MODULE | get MODULE@VERSION [LOCAL_REPO] | verify-lock DIR | digest DIR | version (INPUT is a file, directory or - for stdin)"); }
 	else if command == 6 || command == 7 || command == 8 { format_source(command); }
 	else if command == 9 || command == 10 { format_directory(command); }
 	else if command == 11 || command == 12 || command == 15 {

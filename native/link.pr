@@ -22,6 +22,14 @@ fn link_path(string path) {
 	}
 }
 
+fn link_input(string path) {
+	link_path(path)
+	let n = byte_length(path)
+	if n > 2 && (token_at(path, n - 2, ".c") || token_at(path, n - 2, ".o") || token_at(path, n - 2, ".a")) { return }
+	if n > 4 && (token_at(path, n - 4, ".obj") || token_at(path, n - 4, ".lib")) { return }
+	io.fail(0, "--link expects a .c, .o, .obj, .a or .lib file")
+}
+
 fn link_driver(string output) -> int {
 	get_begin("zig")
 	get_git_arg("cc")
@@ -39,11 +47,9 @@ fn link_driver(string output) -> int {
 	get_git_end()
 	int i = 0
 	for i < io.load(1048686) {
-		if link_arg(i) != "--link" { io.fail(0, "expected --link FILE.c") }
+		if link_arg(i) != "--link" { io.fail(0, "expected --link FILE") }
 		let source = link_arg(i + 1)
-		link_path(source)
-		let n = byte_length(source)
-		if n < 3 || !token_at(source, n - 2, ".c") { io.fail(0, "--link expects a C source file") }
+		link_input(source)
 		get_git_arg(source)
 		i += 2
 	}

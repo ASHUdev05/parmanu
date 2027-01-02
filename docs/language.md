@@ -175,6 +175,22 @@ parmanu build examples/ffi/multiple.pr -o multiple.exe --link tests/ffi/entry.c 
 
 Place `--target` before the first link argument. Quote paths containing spaces. The driver accepts up to 12 option and value pairs after the optional target. The complete driver command must fit in 8188 bytes, including quoting and separators.
 
+### Linking static libraries
+
+Use `--link` with C sources, precompiled objects (`.o` or `.obj`) and static archives (`.a` or `.lib`). The driver places the Parmanu object first, then passes your inputs in order. Put libraries after the objects that reference them. Only link trusted files built for the target architecture and ABI.
+
+The following commands build the same example for Linux x64 using an object and a static library.
+
+```sh
+zig cc -target x86_64-linux-musl -c tests/ffi/entry.c -o entry.o
+zig cc -target x86_64-linux-musl -c tests/ffi/arrays.c -o arrays.o
+zig ar rcs libmeasure.a arrays.o
+parmanu build examples/ffi/multiple.pr -o multiple --target linux-x64 --link entry.o --link libmeasure.a
+./multiple
+```
+
+For Linux ARM64 use `aarch64-linux-musl` with `linux-arm64`. For Windows use `x86_64-windows-gnu` with `windows-x64` and an executable name ending in `.exe`. A filename extension alone does not guarantee ABI compatibility.
+
 Use a fresh output path in a trusted writable directory. The compiler reserves `OUTPUT.link` for temporary files. Linux requires hard-link support on that filesystem. Paths must fit in 1500 UTF-8 bytes and cannot start with `-` or `@` or contain control characters or double quotes.
 
 ### Calling C from Parmanu main

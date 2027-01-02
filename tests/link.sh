@@ -4,7 +4,7 @@
 set -eu
 if [ "$#" -eq 0 ]; then set -- parmanu; fi
 work=$(mktemp -d target/link-test.XXXXXXXX)
-trap 'rm -f "$work/program example.exe" "$work/entry point.c" "$work/log" "$work/main.pr"; rmdir "$work"' EXIT
+trap 'rm -f "$work/program example.exe" "$work/entry point.c" "$work/log" "$work/main.pr" "$work/entry.o" "$work/arrays.o" "$work/libmeasure.a"; rmdir "$work"' EXIT
 out="$work/program example.exe"
 src="$work/entry point.c"
 cp tests/ffi/imports.c "$src"
@@ -22,6 +22,23 @@ reject() {
 }
 
 cp tests/ffi/arrays.c "$src"
+case $("$@" version) in
+	*windows-x64*) triple=x86_64-windows-gnu ;;
+	*linux-x64*) triple=x86_64-linux-musl ;;
+	*linux-arm64*) triple=aarch64-linux-musl ;;
+	*) exit 1 ;;
+esac
+zig cc -target "$triple" -Wall -Wextra -Werror -c tests/ffi/entry.c -o "$work/entry.o"
+zig cc -target "$triple" -Wall -Wextra -Werror -c "$src" -o "$work/arrays.o"
+zig ar rcs "$work/libmeasure.a" "$work/arrays.o"
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link "$work/entry.o" --link "$work/log"
+grep -q 'expects a .c' "$work/log"
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link "$work/libmeasure.a"
+test ! -e "$out"
+"$@" build examples/ffi/multiple.pr -o "$out" --link "$work/entry.o" --link "$work/libmeasure.a"
+if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+test "$(printf '%s' "$actual" | tr -d '\r')" = 42
+rm "$out"
 reject "$@" build examples/ffi/multiple.pr -o "$out" --link tests/ffi/entry.c --link
 reject "$@" build examples/ffi/multiple.pr -o "$out" --link tests/ffi/entry.c --link @flags.c
 reject "$@" build examples/ffi/multiple.pr -o "$out" --link tests/ffi/entry.c --link "$work/missing.c"
