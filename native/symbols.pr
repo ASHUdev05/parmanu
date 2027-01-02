@@ -82,6 +82,10 @@ fn signature(string s, int start) -> int {
 			if mode != 0 || dynamic { io.fail(i, "channel parameters are scoped handles"); }
 			i = channel_type(s, i);
 		} else { i = parse_type(s, i); }
+		if io.load(1875301) != 0 && token(s, i) == "[" {
+			let element = result();
+			i = abi_buffer_type(s, i, element, mode);
+		}
 		if dynamic && (!object_type(result()) || io.load(record(result()) + 5) != 1) {
 			io.fail(parameter, "expected interface");
 		}
@@ -176,7 +180,12 @@ fn variable(string s, int p) -> int {
 	if io.load(v + 1) == 504 { io.fail(p, "use if let to upgrade a weak reference"); }
 	if object_type(io.load(v + 1)) { io.fail(p, "use a borrow or an explicit move"); }
 	if io.load(v + 3) >= 10 && io.load(v + 3) < 100 { io.fail(p, "value is exclusively borrowed"); }
-	if io.load(v + 1) >= 1000 { return indexed(s, p, v); }
+	if io.load(v + 1) >= 1000 {
+		if io.load(1875301) == 0 { return indexed(s, p, v); }
+		let after = abi_address(s, p, v);
+		machine("488B00");
+		return typed(abi_element(io.load(v + 1)), after);
+	}
 	machine("488B85");
 	word32(io.load(v + 2));
 	if wide(io.load(v + 1)) {

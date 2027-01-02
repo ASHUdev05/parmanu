@@ -1,0 +1,27 @@
+package main
+
+extern "C" fn total(inout int[4] values) -> int;
+
+/**
+ * Adds an adjustment before passing the complete buffer to C.
+ * @param values Four readings.
+ * @param index Reading to change.
+ * @param delta Adjustment to apply.
+ * @return Sum after the adjustment.
+ */
+pub fn adjust_reading(inout int[4] values, int index, int delta) -> int {
+	values[index] = values[index] + delta
+	total(&values)
+}
+
+/**
+ * Copies a selected sample into the second output position.
+ * @param samples Four input samples.
+ * @param output Two output positions.
+ * @param index Selected sample.
+ * @return The combined output.
+ */
+pub fn sample_pair(inout f64[4] samples, inout f64[2] output, int index) -> f64 {
+	output[1] = samples[index]
+	output[0] + output[1]
+}

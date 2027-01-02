@@ -1,0 +1,8 @@
+package main
+
+extern "C" fn sum(inout int[4] values) -> int;
+extern "C" fn update(inout int[4] values, int n) -> int;
+
+pub fn bad(inout int[4] a) -> int {
+	a
+}

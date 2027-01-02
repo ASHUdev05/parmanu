@@ -116,7 +116,7 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Parameters may also use `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, raw pointer values and aggregate values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Parameters may also borrow scalars or fixed arrays with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, raw pointer values and aggregates passed by value are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
 
 ### Calling C from Parmanu
 
@@ -131,7 +131,7 @@ pub fn evaluate(int n) -> int {
 }
 ```
 
-Arguments are evaluated from left to right. Each external function accepts zero to 16 required scalar parameters by value or `inout` and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, fixed arrays by `inout`) and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
@@ -172,6 +172,20 @@ cc -Wall -Wextra -Werror tests/ffi/loans.c loans.o -o loans
 ```
 
 Each pointer must refer to a distinct, initialized, writable scalar for the entire call. Exported functions trap on null, misaligned or duplicate addresses before making changes. C code must guarantee valid storage and exclusive access. An external C function must release its access when it returns and must never retain or free the pointer. See the [loan rules](ownership.md#calls).
+
+### Borrowing fixed C buffers
+
+Use `inout int[N]` for a writable buffer of `int64_t` values or `inout f64[N]` for a writable buffer of doubles. In object builds, `N` is a decimal integer from 1 to 448. Each buffer uses one C pointer argument. No length travels with the pointer.
+
+The [buffer example](../examples/ffi/buffers.pr) updates `values[index]` and passes the entire buffer to C with `total(&values)`. A second function reads from one buffer and writes to another.
+
+```sh
+parmanu build examples/ffi/buffers.pr -o buffers.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/buffers.c buffers.o -o buffers
+./buffers
+```
+
+Parmanu checks the element type and exact length when forwarding a loan. It traps on a negative index or an index at least `N`. The C caller must provide at least `N` initialized, writable, aligned elements. The compiler cannot check the actual allocation size. Borrowed ranges may touch at their boundaries but cannot overlap, including with scalar loans. The C callee must stay within the declared range and must never retain or free the pointer.
 
 ### Scoped tasks
 

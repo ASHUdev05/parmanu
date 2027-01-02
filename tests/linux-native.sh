@@ -25,6 +25,7 @@ for platform in windows-x64 linux-x64 linux-arm64; do
     run ./third build "$root/examples/ffi/mixed.pr" -o "$platform-mixed.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/stack.pr" -o "$platform-stack.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/loans.pr" -o "$platform-loans.o" --target "$platform-obj"
+    run ./third build "$root/examples/ffi/buffers.pr" -o "$platform-buffers.o" --target "$platform-obj"
 done
 for invalid in "$root"/tests/ffi/reject-*.pr; do
     if run ./third build "$invalid" -o rejected.o --target "linux-$arch-obj"; then
@@ -44,10 +45,17 @@ if [ -z "${QEMU:-}" ] && command -v cc >/dev/null; then
     ./stack
     cc -Wall -Wextra -Werror "$root/tests/ffi/loans.c" "linux-$arch-loans.o" -o loans
     ./loans
+    cc -Wall -Wextra -Werror "$root/tests/ffi/buffers.c" "linux-$arch-buffers.o" -o buffers
+    ./buffers
     (
         ulimit -c 0
         expected=132
         if [ "$arch" = arm64 ]; then expected=133; fi
+        for fault in negative upper left right; do
+            status=0
+            ./buffers "$fault" || status=$?
+            test "$status" -eq "$expected"
+        done
         for fault in null alias misaligned; do
             status=0
             ./loans "$fault" || status=$?

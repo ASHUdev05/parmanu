@@ -116,12 +116,16 @@ fn abi_loans(int f) {
 			if arm_target() { raw_code("1F0840F2"); }
 			else { raw_code("A807"); }
 			relative(branch("0F85"), 736);
+			let size = abi_bytes(io.load(f + 6 + i * 2));
+			// The last byte must be representable without address wrap.
+			abi_compare(1 - size);
+			relative(branch("0F83"), 736);
 			int j = 0;
 			for j < i {
 				if io.load(f + 6 + j * 2) >= 100 {
-					machine("483B85");
-					word32(-8 * (j + 1));
-					relative(branch("0F84"), 736);
+					let other = abi_bytes(io.load(f + 6 + j * 2));
+					abi_disjoint(i, j, other);
+					abi_disjoint(j, i, size);
 				}
 				j += 1;
 			}
@@ -145,20 +149,15 @@ fn abi_expression(string s, int start, int output) {
 			} else if local(s, i) == 0 || w == "io" || w == "text" || w == "assert" || w == "switch" || w == "move" || w == "Some" {
 				io.fail(i, "expected a scalar parameter");
 			}
-		} else if !digit(text.byte(s, i)) && w != "&" && w != "=" && w != ";" && w != "," && w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
+		} else if !digit(text.byte(s, i)) && w != "[" && w != "]" && w != "&" && w != "=" && w != ";" && w != "," && w != "+" && w != "-" && w != "*" && w != "/" && w != "%" && w != "(" && w != ")" {
 			io.fail(i, "unsupported object expression");
 		}
 		count += 1;
 		i = next;
 	}
 	i = start;
-	for token(s, i) != "}" && token(s, advance(s, i)) == "=" {
-		let v = local(s, i);
-		if v == 0 || io.load(v + 3) != 2 { io.fail(i, "expected an inout assignment target"); }
-		let rhs = advance(s, advance(s, i));
-		i = expression(s, rhs, 1);
-		check(rhs, result(), io.load(v + 1));
-		save(v);
+	for token(s, i) != "}" && abi_assignment(s, i) {
+		i = abi_assign(s, i);
 		if token(s, i) == ";" { i = advance(s, i); }
 	}
 	if token(s, i) == "}" { io.fail(i, "expected a scalar expression"); }
@@ -185,7 +184,7 @@ fn abi_export(string s, int f) {
 	for n < count {
 		let arg = io.load(f + 5 + n * 2);
 		let kind_id = io.load(f + 6 + n * 2);
-		let loan = abi_scalar(kind_id - 100);
+		let loan = abi_scalar(kind_id - 100) || kind_id >= 1102;
 		if !abi_scalar(kind_id) && !loan || io.load(default_slot(f, n)) != 0 {
 			io.fail(arg, "expected a required int or f64 parameter, optionally inout");
 		}

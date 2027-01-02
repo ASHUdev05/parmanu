@@ -1,0 +1,104 @@
+// Object-only array tags encode a positive element count and a low
+// bit for f64. These slots hold C addresses, never inline frame arrays.
+fn abi_buffer_type(string s, int open, int element, int mode) -> int {
+	if mode != 100 || !abi_scalar(element) { io.fail(open, "expected inout int[N] or inout f64[N]"); }
+	let p = advance(s, open);
+	let count = number(s, p);
+	if count == 0 { io.fail(p, "C buffers require a positive length"); }
+	let close = advance(s, p);
+	if token(s, close) != "]" { io.fail(p, "expected a fixed integer length"); }
+	int i = p;
+	for i < end(s, p) {
+		if !digit(text.byte(s, i)) { io.fail(i, "expected a fixed integer length"); }
+		i += 1;
+	}
+	int tag = 1000 + 2 * count;
+	if element == 35 { tag += 1; }
+	typed(tag, advance(s, close))
+}
+
+fn abi_element(int tag) -> int {
+	if tag % 2 == 1 { return 35; }
+	1
+}
+
+fn abi_bytes(int spec) -> int {
+	if spec < 1100 { return 8; }
+	(spec - 1100) / 2 * 8
+}
+
+// Compare the unsigned value in the accumulator with a constant.
+fn abi_compare(int value) {
+	machine("49B8");
+	put(pos(), value, 8);
+	io.store(1048576, pos() + 8);
+	machine("4C39C0");
+}
+
+// Reject a start address inside another loan. The unsigned distance
+// wraps for a lower address, so test both directions for each pair.
+fn abi_disjoint(int first, int other, int size) {
+	load_slot(-8 * (first + 1));
+	machine("488B8D");
+	word32(-8 * (other + 1));
+	machine("4829C8");
+	abi_compare(size);
+	let outside = branch("0F83");
+	relative(branch("E9"), 736);
+	link(outside);
+}
+
+fn abi_address(string s, int p, int v) -> int {
+	let open = advance(s, p);
+	if token(s, open) != "[" { io.fail(p, "expected an index or a complete buffer loan"); }
+	let index = advance(s, open);
+	let close = expression(s, index, 1);
+	check(index, result(), 1);
+	let after = expect(s, close, "]");
+	abi_compare((io.load(v + 1) - 1000) / 2);
+	relative(branch("0F83"), 736);
+	// C elements ascend in memory, unlike native inline frame slots.
+	machine("488B8D");
+	word32(io.load(v + 2));
+	if arm_target() { raw_code("200C008B"); }
+	else { raw_code("488D04C1"); }
+	after
+}
+
+// Look ahead without emitting an index twice when the final result
+// begins with an array read. The body has already passed token checks.
+fn abi_assignment(string s, int p) -> bool {
+	let next = advance(s, p);
+	if token(s, next) != "[" { return token(s, next) == "="; }
+	int depth = 1;
+	int i = advance(s, next);
+	for depth > 0 {
+		let w = token(s, i);
+		if w == "}" || w == "" { io.fail(i, "expected closing bracket"); }
+		if w == "[" { depth += 1; }
+		if w == "]" { depth -= 1; }
+		i = advance(s, i);
+	}
+	token(s, i) == "="
+}
+
+fn abi_assign(string s, int p) -> int {
+	let v = local(s, p);
+	if v == 0 || io.load(v + 3) != 2 { io.fail(p, "expected an inout assignment target"); }
+	let t = io.load(v + 1);
+	int eq = advance(s, p);
+	if t >= 1000 {
+		eq = abi_address(s, p, v);
+		emit(80);
+	}
+	let rhs = expect(s, eq, "=");
+	let after = expression(s, rhs, 1);
+	if t >= 1000 {
+		check(rhs, result(), abi_element(t));
+		machine("59488901");
+	} else {
+		check(rhs, result(), t);
+		save(v);
+	}
+	after
+}
