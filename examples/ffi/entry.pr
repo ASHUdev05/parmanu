@@ -1,0 +1,23 @@
+package main
+
+extern "C" fn advance_value(inout int value, int step) -> int;
+extern "C" fn scale(f64 value) -> f64;
+extern "C" fn report(int value) -> int;
+
+fn main() {
+	int total = 0
+	for total < 6 {
+		let current = advance_value(&total, 2)
+		if current != total {
+			report(-1)
+			return
+		}
+	}
+	let valid = scale(1.5) == 3.0
+	if valid {
+		total += 36
+		report(total)
+	} else {
+		report(0)
+	}
+}

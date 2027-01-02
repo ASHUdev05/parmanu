@@ -244,6 +244,9 @@ fn abi_expression(string s, int start, int caller) {
 
 fn abi_export(string s, int f) {
 	let name = io.load(f);
+	if io.load(1048680) != 0 && token(s, name) == "main" {
+		io.fail(name, "use fn main() for linked entry");
+	}
 	if class_id(s, token(s, name)) != 0 { io.fail(name, "C function conflicts with a struct constructor"); }
 	let count = io.load(f + 3);
 	let output = io.load(f + 2);
@@ -310,6 +313,11 @@ fn compile_object(string s) {
 	}
 	for text.byte(s, i) >= 0 {
 		let f = io.load(1048578);
+		if io.load(1048680) != 0 && token(s, i) == "fn" {
+			i = signature(s, i);
+			linked_main(s, f, i);
+			continue;
+		}
 		if token(s, i) != "pub" { io.fail(i, "object files require public functions"); }
 		i = signature(s, advance(s, i));
 		abi_export(s, f);

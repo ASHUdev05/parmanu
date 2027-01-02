@@ -82,7 +82,26 @@ fn control(string s, int p) -> int {
 	i
 }
 
+fn assign_local(string s, int p, int next, string op) -> int {
+	let v = local(s, p);
+	if v == 0 { io.fail(p, "unknown variable"); }
+	writable(v, p);
+	if record_result(io.load(v + 1)) { io.fail(p, "cannot reassign an object binding"); }
+	if is_list(io.load(v + 1)) || dictionary(io.load(v + 1)) { io.fail(p, "cannot reassign collection"); }
+	if op != "=" { variable(s, p); emit(80); }
+	let i = expression(s, advance(s, next), 1);
+	check(p, result(), io.load(v + 1));
+	if op != "=" {
+		check(p, result(), 1);
+		binary(text.slice(s, next, next + 1), 1, p);
+	}
+	if wide(io.load(v + 1)) { machine("488995"); word32(io.load(v + 2) + 8); }
+	save(v);
+	i
+}
+
 fn statement(string s, int p) -> int {
+	if io.load(1875301) == 2 { return linked_statement(s, p); }
 	let w = token(s, p);
 	let next = advance(s, p);
 	let op = token(s, next);
@@ -263,20 +282,7 @@ fn statement(string s, int p) -> int {
 		machine("488985");
 		word32(offset);
 	} else if op == "=" || op == "+=" || op == "-=" {
-		let v = local(s, p);
-		if v == 0 { io.fail(p, "unknown variable"); }
-		writable(v, p);
-		if record_result(io.load(v + 1)) { io.fail(p, "cannot reassign an object binding"); }
-		if is_list(io.load(v + 1)) || dictionary(io.load(v + 1)) { io.fail(p, "cannot reassign collection"); }
-		if op != "=" { variable(s, p); emit(80); }
-		i = expression(s, advance(s, next), 1);
-		check(p, result(), io.load(v + 1));
-		if op != "=" {
-			check(p, result(), 1);
-			binary(text.slice(s, next, next + 1), 1, p);
-		}
-		if wide(io.load(v + 1)) { machine("488995"); word32(io.load(v + 2) + 8); }
-		save(v);
+		i = assign_local(s, p, next, op);
 	} else {
 		if w != "return" { i = p; }
 		if w == "return" && (op == ";" || op == "}") { io.store(1048577, 0); }

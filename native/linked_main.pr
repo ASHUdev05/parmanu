@@ -1,0 +1,86 @@
+// A linked main follows the host C startup ABI. It has no Parmanu runtime
+// or data section, so only scalar operations and external calls are valid.
+fn linked_exit() {
+	if arm_target() { raw_code("00008052BF030091FC77C1A8C0035FD6") }
+	else { raw_code("31C0C9C3") }
+}
+
+fn linked_main(string s, int f, int limit) {
+	let name = io.load(f)
+	if token(s, name) != "main" || io.load(f + 2) != 0 || io.load(f + 3) != 0 || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(name, "expected fn main() for linked entry")
+	}
+	let body = io.load(f + 1)
+	int i = body
+	int count = 0
+	for i < limit {
+		if count >= 128 { io.fail(i, "linked main exceeds 128 tokens") }
+		count += 1
+		i = advance(s, i)
+	}
+	io.store(1875301, 2)
+	io.store(1048579, 1100100)
+	io.store(1048580, 1100100)
+	io.store(1048584, 0)
+	io.store(f + 4, pos() - 736)
+	abi_frame(f)
+	// Keep the expression stack below 1024 bytes of frame-relative locals.
+	// ARM uses x28 as its value stack within the 2048-byte ABI frame.
+	if arm_target() { raw_code("9C0310D1") }
+	else { raw_code("4881EC00040000") }
+	block(s, body, 1)
+	linked_exit()
+	io.store(1875301, 1)
+}
+
+fn linked_binding(string s, int p) -> int {
+	let w = token(s, p)
+	int name = p
+	int mutable = 1
+	int wanted = 0
+	int start = advance(s, p)
+	if token(s, start) == ":=" { start = advance(s, start) }
+	else {
+		if w == "let" { mutable = 0; name = start }
+		let kind = token(s, name)
+		if kind == "int" || kind == "bool" || kind == "f64" {
+			name = parse_type(s, name)
+			wanted = result()
+		}
+		identifier(s, name)
+		start = expect(s, advance(s, name), "=")
+	}
+	let after = expression(s, start, 1)
+	let t = result()
+	if !abi_scalar(t) && t != 2 { io.fail(start, "expected scalar initializer") }
+	if wanted != 0 { check(start, t, wanted) }
+	let offset = reserve(1, name)
+	if offset < -1024 { io.fail(name, "linked frame too large") }
+	let v = io.load(1048579)
+	bind(s, name, t, offset, mutable)
+	save(v)
+	after
+}
+
+fn linked_statement(string s, int p) -> int {
+	let w = token(s, p)
+	let next = advance(s, p)
+	let op = token(s, next)
+	if w == "if" || w == "for" { return control(s, p) }
+	if w == "break" || w == "continue" { return loop_jump(s, p) }
+	int i = next
+	if w == "return" {
+		if op != ";" && op != "}" { io.fail(next, "linked main returns no value") }
+		linked_exit()
+		io.store(1048583, 1)
+	} else if w == "let" || w == "int" || w == "f64" || w == "bool" || op == ":=" {
+		i = linked_binding(s, p)
+	} else if op == "=" || op == "+=" || op == "-=" {
+		i = assign_local(s, p, next, op)
+	} else {
+		if op != "(" || !word_start(s, p) { io.fail(p, "expected a statement in linked main") }
+		i = expression(s, p, 1)
+	}
+	if token(s, i) == ";" { i = advance(s, i) }
+	i
+}

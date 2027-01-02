@@ -4,7 +4,7 @@
 set -eu
 if [ "$#" -eq 0 ]; then set -- parmanu; fi
 work=$(mktemp -d target/link-test.XXXXXXXX)
-trap 'rm -f "$work/program example.exe" "$work/entry point.c" "$work/log"; rmdir "$work"' EXIT
+trap 'rm -f "$work/program example.exe" "$work/entry point.c" "$work/log" "$work/main.pr"; rmdir "$work"' EXIT
 out="$work/program example.exe"
 src="$work/entry point.c"
 cp tests/ffi/imports.c "$src"
@@ -30,4 +30,51 @@ rm "$out"
 "$@" build examples/ffi/imports.pr -o "$out" --link "$src"
 test ! -e "$out.link"
 if [ "$#" -eq 2 ]; then "$1" "$out"; else "$out"; fi
-echo "Linked C program, argument validation, cleanup and output preservation passed"
+rm "$out"
+"$@" build examples/ffi/entry.pr -o "$out" --link tests/ffi/entry.c
+if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+test "$(printf '%s' "$actual" | tr -d '\r')" = 42
+rm "$out"
+
+# A bare return exits successfully before the failing C call.
+cat >"$work/main.pr" <<'EOF'
+package main
+extern "C" fn report(int value) -> int;
+fn main() {
+	n := 0
+	int total = 0
+	for {
+		n += 1
+		if n == 1 { continue }
+		total += n
+		if n == 4 { break }
+	}
+	let f64 x = 1.5
+	bool valid = x == 1.5 && total == 9
+	if valid && report(total + 33) == 42 { return }
+	report(0)
+}
+EOF
+"$@" build "$work/main.pr" -o "$out" --link tests/ffi/entry.c
+if [ "$#" -eq 2 ]; then "$1" "$out"; else "$out"; fi
+rm "$out"
+
+bad_entry() {
+	body=$1
+	message=$2
+	shift 2
+	printf '%s\n' 'package main' 'extern "C" fn advance_value(inout int value, int step) -> int;' "$body" >"$work/main.pr"
+	reject "$@" build "$work/main.pr" -o "$out" --link tests/ffi/entry.c
+	grep -F "$message" "$work/log" | grep -q 'line 3, column'
+	test ! -e "$out"
+}
+bad_entry 'fn main(int x) {}' 'expected fn main()' "$@"
+bad_entry 'fn main() -> int { 0 }' 'expected fn main()' "$@"
+bad_entry 'pub fn main() -> int { 0 }' 'use fn main()' "$@"
+bad_entry 'fn main() { return 1 }' 'returns no value' "$@"
+bad_entry 'fn main() { let x = 1; advance_value(&x, 1) }' 'expected mutable binding' "$@"
+bad_entry 'fn main() { int x = 1; advance_value(&x, x) }' 'exclusively borrowed' "$@"
+bad_entry 'fn main() { int x = 1; advance_value(&x, 1.5) }' 'type' "$@"
+bad_entry 'fn main() { io.println(1) }' 'expected a statement' "$@"
+bad_entry 'fn main() { missing() }' 'expected an external C function' "$@"
+echo "Linked C and Parmanu entry points, argument validation, cleanup and output preservation passed"

@@ -291,6 +291,16 @@ fn overflow() { relative(branch("0F80"), 736); }
 fn atom(string s, int p) -> int {
 	let name = token(s, p);
 	let next = advance(s, p);
+	if io.load(1875301) == 2 {
+		if word_start(s, p) && token(s, next) == "(" {
+			if local(s, p) != 0 { io.fail(p, "expected an external C function"); }
+			return abi_call(s, p, next, 0);
+		}
+		if local(s, p) != 0 { return variable(s, p); }
+		if !digit(text.byte(s, p)) && name != "true" && name != "false" && name != "(" && name != "-" && name != "!" {
+			io.fail(p, "expected a scalar or external C call in linked main");
+		}
+	}
 	if io.load(1875301) != 0 && name == "&" { io.fail(p, "a C loan requires an inout argument"); }
 	if io.load(1875301) != 0 && token(s, next) == "." {
 		let v = local(s, p);

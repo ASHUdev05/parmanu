@@ -153,9 +153,24 @@ parmanu build examples/ffi/imports.pr -o demo-arm --target linux-arm64 --link te
 
 The first program exits with status zero when both calculations match. The second command cross-compiles for Linux ARM64. Choose `windows-x64`, `linux-x64` or `linux-arm64` before `--link`. Omit `--target` for the current host. Use an `.exe` suffix for Windows.
 
-The same public functions, data types and expression limits apply as for object files. Directory packages and Parmanu entry points are unsupported in this mode. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
+The same public functions, data types and expression limits apply as for object files. Use one source file per language. Directory packages are unsupported in this mode. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
 
 Use a fresh output path in a trusted writable directory. The compiler reserves `OUTPUT.link` for temporary files. Linux requires hard-link support on that filesystem. Paths must fit in 1500 UTF-8 bytes and cannot start with `-` or `@` or contain control characters or double quotes.
+
+### Calling C from Parmanu main
+
+To start in Parmanu, define `fn main()` after the external declarations and omit `main` from the C file. Build the [Parmanu entry point](../examples/ffi/entry.pr) with its [C helper](../tests/ffi/entry.c) from the repository root.
+
+```sh
+parmanu build examples/ffi/entry.pr -o entry.exe --link tests/ffi/entry.c
+./entry.exe
+```
+
+The example prints `42` and exits successfully. The loop lends a mutable integer to C using `advance_value(&total, 2)`. The loan lasts through the call. Reading `total` again in the same argument list is an error. The C helper must respect the lifetime of the pointer.
+
+A linked entry takes no parameters and has no result, generic parameters or checked errors. A bare `return` or reaching the closing brace exits with status zero. The body supports `int`, `f64` and `bool` locals, scalar expressions, assignments, `if` and `else`, condition loops, `break`, `continue`, and calls to declared external functions. Use `int` and `f64` at the C boundary.
+
+The linked body is limited to 128 tokens including its braces. It runs without the Parmanu runtime. Imports, strings, collections, calls to Parmanu helpers and `io.println` are unavailable here. The example delegates printing to C. Ordinary standalone programs keep their existing entry point and runtime.
 
 ### Mixing integers and doubles
 
