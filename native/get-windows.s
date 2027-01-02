@@ -95,6 +95,9 @@ get_git:
     jae get_failure
     lea rcx, [r15+0x1900000]
     lea rdx, [rip+get_git_name]
+    lea rax, [rip+link_tool]
+    cmp byte ptr [r15+0x6004b8], 27
+    cmove rdx, rax
     xor r8d, r8d
     mov r9d, 4096
     lea rsi, [r15+0x740000]
@@ -156,3 +159,4 @@ get_bool:
     jmp command_end
 get_path_key: .short 80,65,84,72,0
 get_git_name: .short 103,105,116,46,101,120,101,0
+link_tool: .short 122,105,103,46,101,120,101,0

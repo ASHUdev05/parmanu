@@ -1,0 +1,71 @@
+// The runtime exposes output and companion paths through requests 10 and 11.
+// Keep option and response-file prefixes away from the C driver.
+fn link_path(string path) {
+	validate_source(path)
+	let n = byte_length(path)
+	let first = text.byte(path, 0)
+	if n == 0 || n > 1500 || first == 45 || first == 64 {
+		io.fail(0, "invalid linker path")
+	}
+	int i = 0
+	for i < n {
+		let c = text.byte(path, i)
+		if c < 32 || c == 34 { io.fail(0, "invalid linker path") }
+		i += 1
+	}
+}
+
+fn link_driver(string output, string source) -> bool {
+	get_begin("zig")
+	get_git_arg("cc")
+	get_git_arg("-target")
+	if arm_target() { get_git_arg("aarch64-linux-musl") }
+	else if io.load(1048610) == 1 { get_git_arg("x86_64-linux-musl") }
+	else { get_git_arg("x86_64-windows-gnu") }
+	get_git_arg("-s")
+	get_git_arg(source)
+	get_git_start(output)
+	get_append(".link/module.o")
+	get_git_end()
+	get_git_arg("-o")
+	get_git_start(output)
+	get_append(".link/program.exe")
+	get_git_end()
+	get_call(16)
+}
+
+fn link_object(int size) {
+	directory_request(10)
+	let output = io.read()
+	directory_request(11)
+	let source = io.read()
+	link_path(output)
+	link_path(source)
+	let n = byte_length(source)
+	if n < 3 || !token_at(source, n - 2, ".c") { io.fail(0, "--link expects a C source file") }
+	if size > 897152 { io.fail(0, "linked object exceeds staging capacity") }
+	int i = 0
+	for i < size {
+		io.store(1200000 + i, io.load(i))
+		i += 1
+	}
+	io.store(1048672, size)
+	// Create the directory exclusively. Publish only a completed executable.
+	if !get_path(12, output, ".link") { io.fail(0, "cannot create link directory") }
+	let written = get_path(13, output, ".link/module.o")
+	let linked = written && link_driver(output, source)
+	bool moved = false
+	if linked {
+		get_begin(output)
+		get_append(".link/program.exe")
+		get_byte(9)
+		get_append(output)
+		moved = get_call(14)
+	}
+	if !moved || io.load(1048645) != 0 { get_path(17, output, ".link/program.exe") }
+	get_path(17, output, ".link/module.o")
+	if !get_path(18, output, ".link") { io.fail(0, "cannot clean link directory") }
+	if !written { io.fail(0, "cannot stage link object") }
+	if !linked { io.fail(0, "link failed (requires zig on PATH)") }
+	if !moved { io.fail(0, "cannot publish linked executable (use a fresh output path)") }
+}

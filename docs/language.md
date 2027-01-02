@@ -141,6 +141,22 @@ cc -Wall -Wextra -Werror tests/ffi/imports.c imports.o -o imports
 
 Provide the definitions as C source, object files or libraries at link time. Unresolved calls fail when linking the executable. Only use trusted code. C functions run outside Parmanu’s ownership checks. Variadic functions and unwinding through a Parmanu frame are unsupported.
 
+### Linking a C program
+
+Use `--link` to compile one Parmanu file and a trusted C source into a new executable. Install Zig on PATH for this option (tested with 0.14.1). The [Parmanu file](../examples/ffi/imports.pr) exports `evaluate` and declares two external functions. The [C file](../tests/ffi/imports.c) defines them and supplies `main`. Run from the repository root.
+
+```sh
+parmanu build examples/ffi/imports.pr -o demo.exe --link tests/ffi/imports.c
+./demo.exe
+parmanu build examples/ffi/imports.pr -o demo-arm --target linux-arm64 --link tests/ffi/imports.c
+```
+
+The first program exits with status zero when both calculations match. The second command cross-compiles for Linux ARM64. Choose `windows-x64`, `linux-x64` or `linux-arm64` before `--link`. Omit `--target` for the current host. Use an `.exe` suffix for Windows.
+
+The same public functions, data types and expression limits apply as for object files. Directory packages and Parmanu entry points are unsupported in this mode. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
+
+Use a fresh output path in a trusted writable directory. The compiler reserves `OUTPUT.link` for temporary files. Linux requires hard-link support on that filesystem. Paths must fit in 1500 UTF-8 bytes and cannot start with `-` or `@` or contain control characters or double quotes.
+
 ### Mixing integers and doubles
 
 The [mixed C example](../examples/ffi/mixed.pr) receives alternating doubles and integers, calls C with the arguments in a different order, and returns a double. For example, `weighted(1.25, 6, -2.5, 4)` returns `-2.0`. Use `1.0` for an `f64` parameter. The compiler rejects an `int` argument such as `1` in that position. Remainder (`%`) requires integers.

@@ -10,6 +10,8 @@ get_request:
     b.ls get_allowed
     b file_error
 installer_request:
+    cmp x3,#27
+    b.eq get_allowed
     cmp x3,#21
     b.ne file_error
 get_allowed:
@@ -63,6 +65,11 @@ get_second:
     b.eq get_syscall
     mov x8,#276 // renameat2, RENAME_NOREPLACE
     mov x4,#1
+    ldr x5,[x14,#0x4b8]
+    cmp x5,#27
+    b.ne get_syscall
+    mov x4,#0
+    mov x8,#37 // linkat, matching the x64 publication path
 get_syscall:
     svc #0
     cmp x0,#0
@@ -70,6 +77,15 @@ get_syscall:
     done
 get_argument:
     mov x7,#0x710000
+    cmp x3,#27
+    b.ne regular_arg
+    ldr x9,[x24,#40]
+    cmp x12,#10
+    b.eq get_copy
+    add x7,x7,#4,lsl #12
+    ldr x9,[x14,#0x568]
+    b get_copy
+regular_arg:
     ldr x9,[x24,#24]
     cmp x12,#10
     b.eq get_copy

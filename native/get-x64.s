@@ -9,6 +9,8 @@ get_request:
     jbe get_allowed
     jmp file_error
 installer_request:
+    cmp byte ptr [r15+0x6004b8], 27
+    je get_allowed
     cmp byte ptr [r15+0x6004b8], 21
     jne file_error
 get_allowed:
@@ -40,7 +42,15 @@ get_arg_ready:
     lea rdi, [r15+rdx]
 .ifdef LINUX
     mov r9, [r15+0x600500]
+    cmp byte ptr [r15+0x6004b8], 27
+    jne regular_arg
+    mov rsi, [r9+40]
+    cmp eax, 10
+    cmovne rsi, [r15+0x600568]
+    jmp get_length_start
+regular_arg:
     mov rsi, [r9+rax*8-56]
+get_length_start:
     test rsi, rsi
     jz get_empty
     xor ecx, ecx
@@ -51,6 +61,13 @@ get_length:
     cmp byte ptr [rsi+rcx-1], 0
     jne get_length
 .else
+    cmp byte ptr [r15+0x6004b8], 27
+    jne regular_arg
+    mov r8, [r15+0x600520]
+    cmp eax, 10
+    cmovne r8, [r15+0x600568]
+    jmp get_encode
+regular_arg:
     mov r8, [r15+0x600560]
     cmp eax, 10
     je get_encode
@@ -150,6 +167,11 @@ get_second:
     mov rdx, -100
     mov r8d, 1
     mov eax, 316 # renameat2, RENAME_NOREPLACE
+    cmp byte ptr [r15+0x6004b8], 27
+    jne get_syscall
+    # Publish the executable exclusively even on WSL mounts without renameat2.
+    xor r8d, r8d
+    mov eax, 265 # linkat
     jmp get_syscall
 get_replace:
     mov eax, 82

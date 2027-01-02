@@ -242,8 +242,29 @@ check_source:
     call word_is
     jmp open_input
 command_build:
+    cmp rcx, 9
+    je link_target
     cmp rcx, 7
     jne default_target
+    mov rsi, [r9+48]
+    cmp byte ptr [rsi], 45
+    jne usage
+    cmp byte ptr [rsi+1], 45
+    jne usage
+    cmp byte ptr [rsi+2], 108
+    jne explicit_target
+    mov rax, [r9+56]
+    mov [r15+0x600568], rax
+    lea rdi, [rip+link_word]
+    call word_is
+    jmp target_done
+link_target:
+    mov rsi, [r9+64]
+    lea rdi, [rip+link_word]
+    call word_is
+    mov rax, [r9+72]
+    mov [r15+0x600568], rax
+explicit_target:
     mov rsi, [r9+48]
     lea rdi, [rip+target_word]
     call word_is
@@ -337,12 +358,21 @@ input_ready:
     jne input_mode_ready
     mov byte ptr [r15+0x6004b8], 24
 input_mode_ready:
+    cmp qword ptr [r15+0x600568], 0
+    je link_ready
+    cmp eax, 1
+    jne usage
+    mov byte ptr [r15+0x6004b8], 27
+    mov qword ptr [r15+0x1000340], 1
+link_ready:
 command_end:
     ret
 
 # Directory command state is separate from the input and formatter buffers.
 # Each of 64 frames holds fd, prefix length, cursor, limit and getdents64 data.
 walk_root:
+    cmp qword ptr [r15+0x600568], 0
+    jne usage
     cmp byte ptr [r15+0x6004b8], 0
     jne file_error
     mov eax, 3

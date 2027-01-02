@@ -891,7 +891,7 @@ arg_next:
 arg_start:
     test r11d, r11d
     jnz arg_byte
-    cmp ecx, 7
+    cmp ecx, 9
     jae usage
     mov [r15+rcx*8+0x600500], r9
     inc ecx
@@ -1022,8 +1022,29 @@ check_source:
     mov byte ptr [r15+0x600490], 2
     jmp open_input
 command_build:
+    cmp ecx, 9
+    je link_target
     cmp ecx, 7
     jne default_target
+    mov rdx, [r15+0x600528]
+    cmp word ptr [rdx], 45
+    jne usage
+    cmp word ptr [rdx+2], 45
+    jne usage
+    cmp word ptr [rdx+4], 108
+    jne explicit_target
+    mov rax, [r15+0x600530]
+    mov [r15+0x600568], rax
+    lea r8, [rip+link_word]
+    call word_is
+    jmp target_done
+link_target:
+    mov rdx, [r15+0x600538]
+    lea r8, [rip+link_word]
+    call word_is
+    mov rax, [r15+0x600540]
+    mov [r15+0x600568], rax
+explicit_target:
     mov rdx, [r15+0x600528]
     lea r8, [rip+target_word]
     call word_is
@@ -1130,6 +1151,13 @@ input_ready:
     jne input_mode_ready
     mov byte ptr [r15+0x6004b8], 24
 input_mode_ready:
+    cmp qword ptr [r15+0x600568], 0
+    je link_ready
+    cmp eax, 1
+    jne usage
+    mov byte ptr [r15+0x6004b8], 27
+    mov qword ptr [r15+0x1000340], 1
+link_ready:
     test eax, eax
     jnz command_end
     mov eax, 1
@@ -1156,6 +1184,8 @@ usage:
 # 64 frames hold a search handle, path prefix length and WIN32_FIND_DATAW.
 # Keep the native path in UTF-16 and return a UTF-8 view to Parmanu.
 walk_root:
+    cmp qword ptr [r15+0x600568], 0
+    jne usage
     cmp byte ptr [r15+0x6004b8], 0
     jne file_error
     lea rdx, [r15+0x750000]
@@ -1614,6 +1644,7 @@ doc_word: .asciz "doc"
 version_word: .asciz "version"
 output_word: .asciz "-o"
 target_word: .asciz "--target"
+link_word: .asciz "--link"
 exe_word: .asciz ".exe"
 open_error: .ascii "cannot open file\n"
 .include "get-x64.s"

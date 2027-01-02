@@ -118,5 +118,6 @@ fn finish_object(string s, int count) {
 	}
 	if coff { coff_object(size, symbols, count, strings); }
 	else { elf_object(size, symbols, strings); }
-	io.flush(pos());
+	if io.load(1048680) != 0 { link_object(pos()); }
+	else { io.flush(pos()); }
 }

@@ -218,8 +218,32 @@ check_source:
     bl match_word
     b open_input
 command_build:
+    cmp x3,#9
+    b.eq link_target
     cmp x3,#7
     b.ne default_target
+    ldr x4,[x24,#48]
+    ldrb w6,[x4]
+    cmp w6,#45
+    b.ne usage
+    ldrb w6,[x4,#1]
+    cmp w6,#45
+    b.ne usage
+    ldrb w6,[x4,#2]
+    cmp w6,#108
+    b.ne explicit_target
+    adr x5,link_word
+    bl match_word
+    ldr x6,[x24,#56]
+    str x6,[x14,#0x568]
+    b target_done
+link_target:
+    ldr x4,[x24,#64]
+    adr x5,link_word
+    bl match_word
+    ldr x6,[x24,#72]
+    str x6,[x14,#0x568]
+explicit_target:
     ldr x4,[x24,#48]
     adr x5,target_word
     bl match_word
@@ -313,12 +337,24 @@ input_ready:
     mov x14,#0x600000
     str x26,[x14,#0x4b8]
 input_mode_ready:
+    mov x14,#0x600000
+    ldr x6,[x14,#0x568]
+    cbz x6,link_ready
+    cmp x26,#1
+    b.ne usage
+    mov x6,#27
+    str x6,[x14,#0x4b8]
+    mov x6,#0x1000000
+    str x26,[x6,#0x340]
+link_ready:
     mov x0,x26
 command_done:
     done
 // Match the Linux x64 64-frame directory stack. getdents64 shares its layout.
 walk_root:
     mov x14,#0x600000
+    ldr x3,[x14,#0x568]
+    cbnz x3,usage
     ldr x3,[x14,#0x4b8]
     cbnz x3,file_error
     mov x0,x19
@@ -1095,6 +1131,7 @@ write_flag: .asciz "-w"
 test_word: .asciz "test"
 output_word: .asciz "-o"
 target_word: .asciz "--target"
+link_word: .asciz "--link"
 .balign 4
 // The allocation length precedes the first element, as on Linux x64.
 append_item:
