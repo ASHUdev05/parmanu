@@ -21,6 +21,17 @@ reject() {
 	test ! -e "$out.link"
 }
 
+cp tests/ffi/arrays.c "$src"
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link tests/ffi/entry.c --link
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link tests/ffi/entry.c --link @flags.c
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link tests/ffi/entry.c --link "$work/missing.c"
+test ! -e "$out"
+"$@" build examples/ffi/multiple.pr -o "$out" --link tests/ffi/entry.c --link "$src"
+if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+test "$(printf '%s' "$actual" | tr -d '\r')" = 42
+rm "$out"
+cp tests/ffi/imports.c "$src"
+
 for package in examples/shop examples/ffi/meter; do
 	"$@" build "$package" -o "$out" --link tests/ffi/entry.c
 	if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi

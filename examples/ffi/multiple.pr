@@ -1,0 +1,11 @@
+package main
+import "std/io"
+
+extern "C" fn advance_value(inout int value, int step) -> int;
+extern "C" fn first_value(inout int[] items) -> int;
+
+fn main() {
+	int[2] steps = [2, 3]
+	int value = 40
+	io.println(advance_value(&value, first_value(&steps)))
+}

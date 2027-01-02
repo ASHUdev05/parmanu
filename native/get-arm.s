@@ -83,7 +83,13 @@ get_argument:
     cmp x12,#10
     b.eq get_copy
     add x7,x7,#4,lsl #12
+    mov x5,#0x1000000
+    ldr x6,[x5,#0x368]
+    ldr x5,[x5,#0x370]
+    cmp x6,x5
+    b.hs file_error
     ldr x9,[x14,#0x568]
+    ldr x9,[x9,x6,lsl #3]
     b get_copy
 regular_arg:
     ldr x9,[x24,#24]
@@ -158,7 +164,7 @@ get_close:
     cset x0,eq
     done
 get_git:
-    sub sp,sp,#160
+    sub sp,sp,#288
     adr x4,get_git_path
     stp x4,x9,[sp]
     mov x3,#2
@@ -168,7 +174,7 @@ get_split:
     cmp w4,#9
     b.ne get_split
     strb wzr,[x9,#-1]
-    cmp x3,#16
+    cmp x3,#32
     b.hs file_error
     str x9,[sp,x3,lsl #3]
     add x3,x3,#1
@@ -197,12 +203,12 @@ get_wait:
     tbnz x0,#63,get_wait_failed
     ldr w4,[sp]
     cbnz w4,get_wait_failed
-    add sp,sp,#160
+    add sp,sp,#288
 get_success:
     mov x0,#1
     done
 get_wait_failed:
-    add sp,sp,#160
+    add sp,sp,#288
 get_failure:
     mov x0,#0
     done

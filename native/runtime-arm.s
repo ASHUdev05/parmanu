@@ -282,10 +282,9 @@ check_source:
     bl match_word
     b open_input
 command_build:
-    cmp x3,#9
-    b.eq link_target
     cmp x3,#7
-    b.ne default_target
+    b.lo default_target
+    tbz x3,#0,usage
     ldr x4,[x24,#48]
     ldrb w6,[x4]
     cmp w6,#45
@@ -294,19 +293,25 @@ command_build:
     cmp w6,#45
     b.ne usage
     ldrb w6,[x4,#2]
-    cmp w6,#108
-    b.ne explicit_target
-    adr x5,link_word
-    bl match_word
-    ldr x6,[x24,#56]
+    cmp w6,#116
+    b.eq link_target
+    sub x3,x3,#5
+    cmp x3,#24
+    b.hi usage
+    add x6,x24,#48
     str x6,[x14,#0x568]
+    mov x6,#0x1000000
+    str x3,[x6,#0x370]
     b target_done
 link_target:
-    ldr x4,[x24,#64]
-    adr x5,link_word
-    bl match_word
-    ldr x6,[x24,#72]
+    sub x3,x3,#7
+    cbz x3,explicit_target
+    cmp x3,#24
+    b.hi usage
+    add x6,x24,#64
     str x6,[x14,#0x568]
+    mov x6,#0x1000000
+    str x3,[x6,#0x370]
 explicit_target:
     ldr x4,[x24,#48]
     adr x5,target_word
@@ -1205,7 +1210,6 @@ write_flag: .asciz "-w"
 test_word: .asciz "test"
 output_word: .asciz "-o"
 target_word: .asciz "--target"
-link_word: .asciz "--link"
 .balign 4
 // The allocation length precedes the first element, as on Linux x64.
 append_item:

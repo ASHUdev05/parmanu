@@ -4,7 +4,10 @@
 // 19 freezes a staging name. 20 selects the next directory walk root.
 fn get_byte(int c) {
 	let i = io.load(1048673)
-	if i >= 8189 { io.fail(0, "installer argument too long") }
+	if i >= 8189 {
+		if io.load(1048680) != 0 { io.fail(0, "link command too long") }
+		io.fail(0, "installer argument too long")
+	}
 	io.store(1070000 + i, c)
 	io.store(1048673, i + 1)
 }

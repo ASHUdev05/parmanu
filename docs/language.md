@@ -152,7 +152,7 @@ Provide the definitions as C source, object files or libraries at link time. Unr
 
 ### Linking a C program
 
-Use `--link` to compile one Parmanu file and a trusted C source into a new executable. Install Zig on PATH for this option (tested with 0.14.1). The [Parmanu file](../examples/ffi/imports.pr) exports `evaluate` and declares two external functions. The [C file](../tests/ffi/imports.c) defines them and supplies `main`. Run from the repository root.
+Use `--link` to compile Parmanu code and trusted C sources into a new executable. Install Zig on PATH for this option (tested with 0.14.1). The [Parmanu file](../examples/ffi/imports.pr) exports `evaluate` and declares two external functions. The [C file](../tests/ffi/imports.c) defines them and supplies `main`. Run from the repository root.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o demo.exe --link tests/ffi/imports.c
@@ -162,7 +162,18 @@ parmanu build examples/ffi/imports.pr -o demo-arm --target linux-arm64 --link te
 
 The first program exits with status zero when both calculations match. The second command cross-compiles for Linux ARM64. Choose `windows-x64`, `linux-x64` or `linux-arm64` before `--link`. Omit `--target` for the current host. Use an `.exe` suffix for Windows.
 
-Public C exports keep the data types and expression limits of object files. With a Parmanu entry point, the input can also be a package directory. Use one C source file. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
+Public C exports keep the data types and expression limits of object files. With a Parmanu entry point, the input can also be a package directory.
+
+### Linking multiple C files
+
+Repeat `--link` once per input. The [two-source example](../examples/ffi/multiple.pr) calls `advance_value` from the first file and `first_value` from the second. It prints `42`.
+
+```sh
+parmanu build examples/ffi/multiple.pr -o multiple.exe --link tests/ffi/entry.c --link tests/ffi/arrays.c
+./multiple.exe
+```
+
+Place `--target` before the first link argument. Quote paths containing spaces. The driver accepts up to 12 option and value pairs after the optional target. The complete driver command must fit in 8188 bytes, including quoting and separators.
 
 Use a fresh output path in a trusted writable directory. The compiler reserves `OUTPUT.link` for temporary files. Linux requires hard-link support on that filesystem. Paths must fit in 1500 UTF-8 bytes and cannot start with `-` or `@` or contain control characters or double quotes.
 

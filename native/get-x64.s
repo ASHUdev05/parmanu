@@ -46,7 +46,12 @@ get_arg_ready:
     jne regular_arg
     mov rsi, [r9+40]
     cmp eax, 10
-    cmovne rsi, [r15+0x600568]
+    je get_length_start
+    mov rcx, [r15+0x1000368]
+    cmp rcx, [r15+0x1000370]
+    jae file_error
+    mov rsi, [r15+0x6005f8]
+    mov rsi, [rsi+rcx*8]
     jmp get_length_start
 regular_arg:
     mov rsi, [r9+rax*8-56]
@@ -65,7 +70,12 @@ get_length:
     jne regular_arg
     mov r8, [r15+0x600520]
     cmp eax, 10
-    cmovne r8, [r15+0x600568]
+    je get_encode
+    mov rcx, [r15+0x1000368]
+    cmp rcx, [r15+0x1000370]
+    jae file_error
+    mov r8, [r15+0x6005f8]
+    mov r8, [r8+rcx*8]
     jmp get_encode
 regular_arg:
     mov r8, [r15+0x600560]
@@ -206,7 +216,7 @@ get_close:
     jnz get_failure
     jmp get_success
 get_git:
-    sub rsp, 160
+    sub rsp, 288
     lea rax, [rip+get_git_path]
     mov [rsp], rax
     mov [rsp+8], rdi
@@ -219,7 +229,7 @@ get_split:
     cmp al, 9
     jne get_split
     mov byte ptr [rdi-1], 0
-    cmp ecx, 16
+    cmp ecx, 32
     jae file_error
     mov [rsp+rcx*8], rdi
     inc ecx
@@ -244,10 +254,10 @@ get_wait:
     js get_wait_failed
     cmp dword ptr [rsp], 0
     jne get_wait_failed
-    add rsp, 160
+    add rsp, 288
     jmp get_success
 get_wait_failed:
-    add rsp, 160
+    add rsp, 288
     jmp get_failure
 get_child:
     mov rdx, [r15+0x600500]

@@ -1,4 +1,11 @@
-// The runtime exposes output and companion paths through requests 10 and 11.
+// Request 10 exposes the output. Request 11 reuses a buffer, so consume
+// each argument before requesting the next one.
+fn link_arg(int index) -> string {
+	io.store(1048685, index)
+	directory_request(11)
+	io.read()
+}
+
 // Keep option and response-file prefixes away from the C driver.
 fn link_path(string path) {
 	validate_source(path)
@@ -15,7 +22,7 @@ fn link_path(string path) {
 	}
 }
 
-fn link_driver(string output, string source) -> bool {
+fn link_driver(string output) -> int {
 	get_begin("zig")
 	get_git_arg("cc")
 	get_git_arg("-target")
@@ -27,26 +34,41 @@ fn link_driver(string output, string source) -> bool {
 		get_git_arg("-lapi-ms-win-core-synch-l1-2-0")
 	}
 	get_git_arg("-s")
-	get_git_arg(source)
 	get_git_start(output)
 	get_append(".link/module.o")
 	get_git_end()
+	int i = 0
+	for i < io.load(1048686) {
+		if link_arg(i) != "--link" { io.fail(0, "expected --link FILE.c") }
+		let source = link_arg(i + 1)
+		link_path(source)
+		let n = byte_length(source)
+		if n < 3 || !token_at(source, n - 2, ".c") { io.fail(0, "--link expects a C source file") }
+		get_git_arg(source)
+		i += 2
+	}
 	get_git_arg("-o")
 	get_git_start(output)
 	get_append(".link/program.exe")
 	get_git_end()
-	get_call(16)
+	// Staging uses the same argument buffer. Save the validated command
+	// in the retired function arena before creating anything on disk.
+	get_byte(0)
+	let length = io.load(1048673)
+	package_copy(1090000, 1070000, length)
+	length
+}
+
+fn run_link_driver(int length) -> bool {
+	package_copy(1070000, 1090000, length)
+	directory_request(16) == 1
 }
 
 fn link_object(int size) {
 	directory_request(10)
 	let output = io.read()
-	directory_request(11)
-	let source = io.read()
 	link_path(output)
-	link_path(source)
-	let n = byte_length(source)
-	if n < 3 || !token_at(source, n - 2, ".c") { io.fail(0, "--link expects a C source file") }
+	let length = link_driver(output)
 	if size > 897152 { io.fail(0, "linked object exceeds staging capacity") }
 	int i = 0
 	for i < size {
@@ -57,7 +79,7 @@ fn link_object(int size) {
 	// Create the directory exclusively. Publish only a completed executable.
 	if !get_path(12, output, ".link") { io.fail(0, "cannot create link directory") }
 	let written = get_path(13, output, ".link/module.o")
-	let linked = written && link_driver(output, source)
+	let linked = written && run_link_driver(length)
 	bool moved = false
 	if linked {
 		get_begin(output)

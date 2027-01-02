@@ -978,7 +978,7 @@ arg_next:
 arg_start:
     test r11d, r11d
     jnz arg_byte
-    cmp ecx, 9
+    cmp ecx, 31
     jae usage
     mov [r15+rcx*8+0x600500], r9
     inc ecx
@@ -1109,28 +1109,32 @@ check_source:
     mov byte ptr [r15+0x600490], 2
     jmp open_input
 command_build:
-    cmp ecx, 9
-    je link_target
-    cmp ecx, 7
-    jne default_target
+    cmp rcx, 7
+    jb default_target
+    test ecx, 1
+    jz usage
     mov rdx, [r15+0x600528]
     cmp word ptr [rdx], 45
     jne usage
     cmp word ptr [rdx+2], 45
     jne usage
-    cmp word ptr [rdx+4], 108
-    jne explicit_target
-    mov rax, [r15+0x600530]
-    mov [r15+0x600568], rax
-    lea r8, [rip+link_word]
-    call word_is
+    cmp word ptr [rdx+4], 116
+    je link_target
+    sub ecx, 5
+    cmp ecx, 24
+    ja usage
+    lea rax, [r15+0x600528]
+    mov [r15+0x6005f8], rax
+    mov [r15+0x1000370], rcx
     jmp target_done
 link_target:
-    mov rdx, [r15+0x600538]
-    lea r8, [rip+link_word]
-    call word_is
-    mov rax, [r15+0x600540]
-    mov [r15+0x600568], rax
+    sub ecx, 7
+    jz explicit_target
+    cmp ecx, 24
+    ja usage
+    lea rax, [r15+0x600538]
+    mov [r15+0x6005f8], rax
+    mov [r15+0x1000370], rcx
 explicit_target:
     mov rdx, [r15+0x600528]
     lea r8, [rip+target_word]
@@ -1238,7 +1242,7 @@ input_ready:
     jne input_mode_ready
     mov byte ptr [r15+0x6004b8], 24
 input_mode_ready:
-    cmp qword ptr [r15+0x600568], 0
+    cmp qword ptr [r15+0x6005f8], 0
     je link_ready
     cmp eax, 1
     jne usage
@@ -1271,7 +1275,7 @@ usage:
 # 64 frames hold a search handle, path prefix length and WIN32_FIND_DATAW.
 # Keep the native path in UTF-16 and return a UTF-8 view to Parmanu.
 walk_root:
-    cmp qword ptr [r15+0x600568], 0
+    cmp qword ptr [r15+0x6005f8], 0
     je walk_mode
     cmp byte ptr [r15+0x600490], 1
     jne usage
@@ -1677,7 +1681,7 @@ create_destination:
 # Clear the staging words before image emission, including header padding.
 package_input:
     # Keep normal directory mode until the complete package is in memory.
-    cmp qword ptr [r15+0x600568], 0
+    cmp qword ptr [r15+0x6005f8], 0
     je package_map
     mov byte ptr [r15+0x6004b8], 27
 package_map:
@@ -1740,7 +1744,6 @@ doc_word: .asciz "doc"
 version_word: .asciz "version"
 output_word: .asciz "-o"
 target_word: .asciz "--target"
-link_word: .asciz "--link"
 exe_word: .asciz ".exe"
 open_error: .ascii "cannot open file\n"
 .include "get-x64.s"
