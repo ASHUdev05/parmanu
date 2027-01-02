@@ -395,9 +395,10 @@ fn declare_file(string s, int start) {
 		else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i, exported); }
 		else {
 			let f = io.load(1048578);
-			if linked_runtime() && exported { io.store(1875301, 1); }
+			let c_export = linked_runtime() && exported && io.load(1048642) == 0;
+			if c_export { io.store(1875301, 1); }
 			i = signature(s, i);
-			if linked_runtime() && exported {
+			if c_export {
 				io.store(1875301, 0);
 				io.store(function_export(f), 2);
 			} else if exported {
@@ -413,7 +414,7 @@ fn compile_source(int command) {
 	let count = io.load(1048642);
 	// Check the first boundary before taking any UTF-8 slices.
 	if count > 0 { scalar(s, 0); }
-	if io.load(1048680) != 0 && has_linked_main(s) {
+	if io.load(1048680) != 0 && (count != 0 || has_linked_main(s)) {
 		io.store(1048681, 1);
 		io.store(1875301, 0);
 	}
@@ -428,7 +429,7 @@ fn compile_source(int command) {
 	io.store(1048581, 1200000);
 	io.store(1048590, 40);
 	io.store(1048599, 91);
-	if linked_runtime() { linked_declarations(s, package_header(s, 0, 0, false)); }
+	if linked_runtime() && count == 0 { linked_declarations(s, package_header(s, 0, 0, false)); }
 	else if count == 0 { declare_file(s, package_header(s, 0, 0, false)); }
 	else { index_packages(s, count); }
 	io.store(1048648, 0);

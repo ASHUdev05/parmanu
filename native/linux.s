@@ -372,7 +372,11 @@ command_end:
 # Each of 64 frames holds fd, prefix length, cursor, limit and getdents64 data.
 walk_root:
     cmp qword ptr [r15+0x600568], 0
+    je walk_mode
+    cmp r8d, 1
     jne usage
+    mov qword ptr [r15+0x1000340], 1
+walk_mode:
     cmp byte ptr [r15+0x6004b8], 0
     jne file_error
     mov eax, 3

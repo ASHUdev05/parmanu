@@ -1,0 +1,13 @@
+package units
+
+extern "C" fn scale(f64 value) -> f64;
+
+/**
+ * Doubles a reading after verifying the scale factor.
+ * @param value Reading in source units.
+ * @return The converted reading, or zero if the scale check fails.
+ */
+pub fn doubled(int value) -> int {
+	if scale(1.0) != 2.0 { return 0 }
+	value * 2
+}

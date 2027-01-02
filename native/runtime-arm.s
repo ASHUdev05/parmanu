@@ -418,7 +418,12 @@ command_done:
 walk_root:
     mov x14,#0x600000
     ldr x3,[x14,#0x568]
-    cbnz x3,usage
+    cbz x3,walk_mode
+    cmp x26,#1
+    b.ne usage
+    mov x3,#0x1000000
+    str x26,[x3,#0x340]
+walk_mode:
     ldr x3,[x14,#0x4b8]
     cbnz x3,file_error
     mov x0,x19
@@ -470,6 +475,11 @@ walk_request:
     b format_input
 // Restore a single contiguous input and zero the future image workspace.
 package_input:
+    ldr x3,[x14,#0x568]
+    cbz x3,package_map
+    mov x3,#27
+    str x3,[x14,#0x4b8]
+package_map:
     mov x1,#0x1000000
     ldr x2,[x1,#0x210]
     cmp x2,#512

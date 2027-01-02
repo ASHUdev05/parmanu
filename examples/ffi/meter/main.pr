@@ -1,0 +1,6 @@
+package main
+import "std/io"
+
+fn main() {
+	io.println(measure(19))
+}

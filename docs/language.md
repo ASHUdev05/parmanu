@@ -153,7 +153,7 @@ parmanu build examples/ffi/imports.pr -o demo-arm --target linux-arm64 --link te
 
 The first program exits with status zero when both calculations match. The second command cross-compiles for Linux ARM64. Choose `windows-x64`, `linux-x64` or `linux-arm64` before `--link`. Omit `--target` for the current host. Use an `.exe` suffix for Windows.
 
-Public C exports keep the data types and expression limits of object files. Use one source file per language. Directory packages are unsupported in this mode. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
+Public C exports keep the data types and expression limits of object files. With a Parmanu entry point, the input can also be a package directory. Use one C source file. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
 
 Use a fresh output path in a trusted writable directory. The compiler reserves `OUTPUT.link` for temporary files. Linux requires hard-link support on that filesystem. Paths must fit in 1500 UTF-8 bytes and cannot start with `-` or `@` or contain control characters or double quotes.
 
@@ -187,7 +187,18 @@ Expected output
 ready
 ```
 
-In this mode, top-level `pub fn` declarations are C exports. Keep helpers private for calls from Parmanu. A prefix of empty-body structs immediately before external declarations or public functions describes C layouts for those exports. Declare ordinary Parmanu structs after the external declarations. The two layouts are separate.
+In a single linked file, top-level `pub fn` declarations are C exports. Keep helpers private for calls from Parmanu. A prefix of empty-body structs immediately before external declarations or public functions describes C layouts for those exports. Declare ordinary Parmanu structs after the external declarations. The two layouts are separate.
+
+### Linking a package directory
+
+Build the [meter package](../examples/ffi/meter/main.pr) with its [C helper](../tests/ffi/entry.c). The executable prints `42`.
+
+```sh
+parmanu build examples/ffi/meter -o meter.exe --link tests/ffi/entry.c
+./meter.exe
+```
+
+A directory must supply a Parmanu entry point. Normal module discovery, lock checks and file-local imports apply. In a directory, `pub fn` retains its package visibility. Place private `extern "C"` declarations immediately after imports in any file. Sibling files in that package can call them regardless of file order. Imported packages can declare their own C functions. Declare each C symbol once across the build and share it through a Parmanu wrapper.
 
 ### Mixing integers and doubles
 

@@ -1,0 +1,8 @@
+package main
+import "github.com/example/meter/units"
+
+fn measure(int start) -> int {
+	int value = start
+	advance_value(&value, 2)
+	units.doubled(value)
+}

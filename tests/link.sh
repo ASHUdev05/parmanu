@@ -17,7 +17,17 @@ reject() {
 	test ! -e "$out.link"
 }
 
-reject "$@" build examples/shop -o "$out" --link "$src"
+for package in examples/shop examples/ffi/meter; do
+	"$@" build "$package" -o "$out" --link tests/ffi/entry.c
+	if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+	test "$(printf '%s' "$actual" | tr -d '\r')" = 42
+	rm "$out"
+done
+printf 'package main\nfn main() { unknown() }\n' >"$work/main.pr"
+reject "$@" build "$work" -o "$out" --link "$src"
+grep -q 'main.pr' "$work/log"
+grep -q 'unknown function' "$work/log"
+test ! -e "$out"
 reject "$@" build examples/ffi/imports.pr -o "$out" --target linux-x64-obj --link "$src"
 reject "$@" build examples/ffi/imports.pr -o "$out" --link @flags.c
 reject "$@" build examples/ffi/imports.pr -o "$out" --link tests/ffi/caller.c

@@ -41,7 +41,14 @@ fn lookup(string s, string name) -> int {
 fn package_function(string s, string name, int pkg) -> int {
 	int f = 1050000;
 	for f < io.load(1048578) {
-		if io.load(function_package(f)) == pkg && io.load(owner(f)) == 0 && token(s, io.load(f)) == name { return f; }
+		if io.load(function_package(f)) == pkg && io.load(owner(f)) == 0 {
+			let at = io.load(f);
+			// The external pass can register a later file before the current
+			// bounded signature pass. Only read its already validated name.
+			if f < io.load(1875302) && text.byte(s, at) < 0 {
+				if token(io.read(), at) == name { return f; }
+			} else if token(s, at) == name { return f; }
+		}
 		f += 40;
 	}
 	0

@@ -66,15 +66,30 @@ fn linked_declarations(string s, int start) {
 	}
 	io.store(1048684, io.load(1048590))
 	io.store(1875302, 1050000)
+	i = linked_externals(s, i)
+	declare_file(s, i)
+}
+
+// External symbols occupy the first function records even when a caller
+// sorts before the declaration. Names share the linker's global namespace.
+fn linked_externals(string s, int start) -> int {
+	int i = start
+	io.store(1875301, 1)
 	for token(s, i) == "extern" {
 		let f = io.load(1048578)
 		io.store(1875302, f + 40)
 		let decl = expect(s, advance(s, i), "\"C\"")
 		i = signature(s, decl)
+		let name = io.load(f)
+		int other = 1050000
+		for other < f {
+			if token(s, io.load(other)) == token(s, name) { io.fail(name, "duplicate external C symbol") }
+			other += 40
+		}
 		abi_export(s, f)
 	}
 	io.store(1875301, 0)
-	declare_file(s, i)
+	i
 }
 
 // Only the adapter and C exports are visible to the linker. Function

@@ -213,13 +213,15 @@ fn package_header(string s, int start, int pkg, bool discover) -> int {
 // Record file-local imports and body positions before resolving signatures.
 // Each file still has a hard end so malformed input cannot consume its sibling.
 fn index_packages(string s, int count) {
+	if linked_runtime() { io.store(1875302, 1050000) }
 	int unit = 0
 	for unit < count {
 		select_file(unit)
 		let slot = 1048704 + unit * 2
 		let source = text.slice(s, 0, io.load(slot + 2) - 2)
 		let body = package_header(source, io.load(slot), io.load(1048648), false)
-		io.store(1871200 + unit, body)
+		if linked_runtime() { io.store(1871200 + unit, linked_externals(source, body)) }
+		else { io.store(1871200 + unit, body) }
 		unit += 1
 	}
 	visit_package(s, 0)

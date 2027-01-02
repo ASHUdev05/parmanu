@@ -1272,7 +1272,11 @@ usage:
 # Keep the native path in UTF-16 and return a UTF-8 view to Parmanu.
 walk_root:
     cmp qword ptr [r15+0x600568], 0
+    je walk_mode
+    cmp byte ptr [r15+0x600490], 1
     jne usage
+    mov qword ptr [r15+0x1000340], 1
+walk_mode:
     cmp byte ptr [r15+0x6004b8], 0
     jne file_error
     lea rdx, [r15+0x750000]
@@ -1672,6 +1676,11 @@ create_destination:
 # Request 5 repacks the sorted source bytes and paths into the input buffer.
 # Clear the staging words before image emission, including header padding.
 package_input:
+    # Keep normal directory mode until the complete package is in memory.
+    cmp qword ptr [r15+0x600568], 0
+    je package_map
+    mov byte ptr [r15+0x6004b8], 27
+package_map:
     mov rcx, [r15+0x1000210]
     cmp rcx, 512
     ja file_error
