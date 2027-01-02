@@ -116,7 +116,16 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to 16 required parameters and one result. The result and value parameters can be `int`, `f64` or small structs. Parameters may also borrow scalars, fixed arrays, slices or structs with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics and raw pointer values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to 16 required parameters and at most one result. The result and value parameters can be `int`, `f64` or small structs. Parameters may also borrow scalars, fixed arrays, slices or structs with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics and raw pointer values are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+
+### C procedures
+
+Omit the arrow and result type to match C `void`. A [public procedure](../examples/ffi/procedures.pr) can finish after assigning to borrowed parameters or end with a call to another procedure. The [C caller](../tests/ffi/procedures.c) exercises both directions. Using a procedure as a value is a type error.
+
+```sh
+parmanu build examples/ffi/procedures.pr -o procedures.exe --link tests/ffi/procedures.c
+./procedures.exe
+```
 
 ### Calling C from Parmanu
 
@@ -131,7 +140,7 @@ pub fn evaluate(int n) -> int {
 }
 ```
 
-Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, small structs by value, fixed arrays, slices and structs by `inout`) and returns one scalar or small struct. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, small structs by value, fixed arrays, slices and structs by `inout`) and returns void, a scalar or a small struct. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
@@ -168,7 +177,7 @@ parmanu build examples/ffi/entry.pr -o entry.exe --link tests/ffi/entry.c
 
 The example prints `42` and exits successfully. The loop lends a mutable integer to C using `advance_value(&total, 2)`. The loan lasts through the call. Reading `total` again in the same argument list is an error. The C helper must respect the lifetime of the pointer.
 
-A linked entry takes no parameters and has no result, generic parameters or checked errors. A bare `return` or reaching the closing brace exits with status zero. Declare C functions after imports and before Parmanu helpers. Runtime code can call them with `int` or `f64` arguments, including `inout`, and a scalar result. Calls into C are unavailable inside scoped workers.
+A linked entry takes no parameters and has no result, generic parameters or checked errors. A bare `return` or reaching the closing brace exits with status zero. Declare C functions after imports and before Parmanu helpers. Runtime code can call them with `int` or `f64` arguments, including `inout`, and either a scalar result or no result. Calls into C are unavailable inside scoped workers.
 
 ### Using the runtime in linked programs
 

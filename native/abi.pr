@@ -232,13 +232,20 @@ fn abi_expression(string s, int start, int caller) {
 		i = abi_assign(s, i);
 		if token(s, i) == ";" { i = advance(s, i); }
 	}
-	if token(s, i) == "}" { io.fail(i, "expected a result expression"); }
+	if token(s, i) == "}" {
+		if output == 0 { return; }
+		io.fail(i, "expected a result expression");
+	}
 	if object_type(output) {
 		abi_struct_result(s, i, caller);
 		return;
 	}
 	let after = expression(s, i, 1);
 	check(i, result(), output);
+	if output == 0 && token(s, after) == ";" {
+		expect(s, advance(s, after), "}");
+		return;
+	}
 	expect(s, after, "}");
 }
 
@@ -250,8 +257,8 @@ fn abi_export(string s, int f) {
 	if class_id(s, token(s, name)) != 0 { io.fail(name, "C function conflicts with a struct constructor"); }
 	let count = io.load(f + 3);
 	let output = io.load(f + 2);
-	if !abi_scalar(output) && !object_type(output) || io.load(f + 37) != 0 || throws_type(f) != 0 {
-		io.fail(name, "expected a non-generic C function with one scalar or small struct result");
+	if output != 0 && !abi_scalar(output) && !object_type(output) || io.load(f + 37) != 0 || throws_type(f) != 0 {
+		io.fail(name, "expected a non-generic C function returning void, a scalar or a small struct");
 	}
 	if object_type(output) && record_words(output) > 3 { io.fail(name, "C struct result exceeds 16 bytes"); }
 	int i = name;

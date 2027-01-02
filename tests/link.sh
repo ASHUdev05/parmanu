@@ -9,6 +9,10 @@ out="$work/program example.exe"
 src="$work/entry point.c"
 cp tests/ffi/imports.c "$src"
 
+"$@" build examples/ffi/procedures.pr -o "$out" --link tests/ffi/procedures.c
+if [ "$#" -eq 2 ]; then "$1" "$out"; else "$out"; fi
+rm "$out"
+
 reject() {
 	if "$@" >"$work/log" 2>&1; then
 		echo "unexpected success: $*" >&2
@@ -86,6 +90,8 @@ bad_entry 'fn main() { let x = 1; advance_value(&x, 1) }' 'expected mutable bind
 bad_entry 'fn main() { int x = 1; advance_value(&x, x) }' 'exclusively borrowed' "$@"
 bad_entry 'fn main() { int x = 1; advance_value(&x, 1.5) }' 'type' "$@"
 bad_entry 'fn main() { missing() }' 'unknown function' "$@"
+bad_entry 'extern "C" fn reset_value(inout int n); fn main() { int n = 1; let x = reset_value(&n) }' 'expected a value' "$@"
+bad_entry 'pub fn invalid() { 42 }' 'type mismatch' "$@"
 bad_entry 'fn work() { int n = 0; advance_value(&n, 1) } fn main() { scope { spawn work() } }' 'external calls are unavailable in workers' "$@"
 
 "$@" build examples/ffi/runtime.pr -o "$out" --link tests/ffi/entry.c

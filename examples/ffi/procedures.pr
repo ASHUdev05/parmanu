@@ -1,0 +1,19 @@
+package main
+
+extern "C" fn reset_value(inout int value);
+
+/**
+ * Clears a borrowed integer using the C implementation.
+ * @param value Integer to clear.
+ */
+pub fn clear_value(inout int value) {
+	reset_value(&value)
+}
+
+/**
+ * Writes a fixed result without returning a value.
+ * @param value Integer to update.
+ */
+pub fn set_answer(inout int value) {
+	value = 42
+}
