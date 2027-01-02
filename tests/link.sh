@@ -92,7 +92,20 @@ bad_entry 'fn main() { int x = 1; advance_value(&x, 1.5) }' 'type' "$@"
 bad_entry 'fn main() { missing() }' 'unknown function' "$@"
 bad_entry 'extern "C" fn reset_value(inout int n); fn main() { int n = 1; let x = reset_value(&n) }' 'expected a value' "$@"
 bad_entry 'pub fn invalid() { 42 }' 'type mismatch' "$@"
+bad_entry 'extern "C" fn read_pair(inout int[2] a); fn main() { int[1] a = [1]; read_pair(&a) }' 'C buffer length mismatch' "$@"
+bad_entry 'extern "C" fn use_array(inout int[] a); fn main() { let a = [1, 2]; use_array(&a) }' 'expected mutable binding' "$@"
+bad_entry 'extern "C" fn use_array(inout int[] a); fn main() { bool[1] a = [true]; use_array(&a) }' 'expected an int array' "$@"
+bad_entry 'extern "C" fn pair(inout int[] a, inout int[] b); fn main() { int[2] a = [1, 2]; pair(&a, &a) }' 'overlapping exclusive borrows' "$@"
+bad_entry 'extern "C" fn pair(inout int[] a, int b); fn main() { int[2] a = [1, 2]; pair(&a, a[0]) }' 'exclusively borrowed' "$@"
 bad_entry 'fn work() { int n = 0; advance_value(&n, 1) } fn main() { scope { spawn work() } }' 'external calls are unavailable in workers' "$@"
+
+"$@" build examples/ffi/arrays.pr -o "$out" --link tests/ffi/arrays.c
+if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+test "$(printf '%s' "$actual" | tr -d '\r')" = 'true
+3 6 1
+10 5 6 7
+10'
+rm "$out"
 
 "$@" build examples/ffi/runtime.pr -o "$out" --link tests/ffi/entry.c
 if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi

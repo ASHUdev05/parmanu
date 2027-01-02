@@ -30,10 +30,13 @@ fn abi_call(string s, int p, int open, int caller) -> int {
 		if token(s, i) == ")" || token(s, i) == "," { io.fail(i, "missing C argument"); }
 		let arg = i;
 		let spec = io.load(f + 6 + n * 2);
-		if linked_runtime() && io.load(1875301) == 0 && !abi_scalar(spec) && !abi_scalar(spec - 100) {
-			io.fail(i, "runtime calls require scalar C arguments");
-		}
-		if object_type(spec) {
+		let runtime = linked_runtime() && io.load(1875301) == 0;
+		if runtime && spec >= 1100 {
+			i = linked_buffer(s, i, spec);
+			if abi_slice(spec) { n += 1; }
+		} else if runtime && !abi_scalar(spec) && !abi_scalar(spec - 100) {
+			io.fail(i, "runtime calls require scalars or integer buffers");
+		} else if object_type(spec) {
 			abi_value_argument(s, i, spec);
 			i = advance(s, i);
 			if abi_pair(spec) {
@@ -59,6 +62,7 @@ fn abi_call(string s, int p, int open, int caller) -> int {
 		n += 1;
 	}
 	if token(s, i) != ")" { io.fail(i, "unexpected C argument"); }
+	let buffers = linked_buffers(mark, false);
 	if arm_target() {
 		// Allow a pair to spill with one register still available.
 		// Reserve sixteen stack words, followed by LR and alignment.
@@ -104,11 +108,12 @@ fn abi_call(string s, int p, int open, int caller) -> int {
 		if count <= 4 && !indirect { raw_code("488B642420"); }
 		else { raw_code("488BA42488000000"); }
 	}
-	release(mark);
 	if output == 35 {
 		if arm_target() { raw_code("0000669E"); }
 		else { raw_code("66480F7EC0"); }
 	}
+	if buffers { linked_buffers(mark, true); }
+	release(mark);
 	typed(output, advance(s, i))
 }
 

@@ -62,13 +62,17 @@ fn indexed(string s, int p, int v) -> int {
 }
 
 fn exclusive(string s, int start) -> int {
+	exclusive_address(s, start, 0)
+}
+
+fn exclusive_address(string s, int start, int displacement) -> int {
 	let p = expect(s, start, "&");
 	let v = local(s, p);
 	if v == 0 || io.load(v + 3) == 0 { io.fail(p, "expected mutable binding"); }
 	if io.load(v + 3) >= 10 { io.fail(p, "overlapping exclusive borrows"); }
 	if io.load(v + 3) == 2 { machine("488B85"); }
 	else { machine("488D85"); }
-	word32(io.load(v + 2));
+	word32(io.load(v + 2) + displacement);
 	emit(80);
 	io.store(v + 3, io.load(v + 3) + 10);
 	let top = io.load(1048586);

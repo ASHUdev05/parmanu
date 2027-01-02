@@ -177,7 +177,27 @@ parmanu build examples/ffi/entry.pr -o entry.exe --link tests/ffi/entry.c
 
 The example prints `42` and exits successfully. The loop lends a mutable integer to C using `advance_value(&total, 2)`. The loan lasts through the call. Reading `total` again in the same argument list is an error. The C helper must respect the lifetime of the pointer.
 
-A linked entry takes no parameters and has no result, generic parameters or checked errors. A bare `return` or reaching the closing brace exits with status zero. Declare C functions after imports and before Parmanu helpers. Runtime code can call them with `int` or `f64` arguments, including `inout`, and either a scalar result or no result. Calls into C are unavailable inside scoped workers.
+A linked entry takes no parameters and has no result, generic parameters or checked errors. A bare `return` or reaching the closing brace exits with status zero. Declare C functions after imports and before Parmanu helpers. Runtime code can call them with `int` or `f64` arguments, including `inout`, mutable `int` arrays and either a scalar result or no result. Calls into C are unavailable inside scoped workers.
+
+### Lending integer arrays to C
+
+Pass an entire mutable local `int` array with `&`. A parameter declared `inout int[3]` requires exactly three elements and passes one `int64_t *`. An `inout int[]` parameter accepts any supported array length and passes the pointer followed by an `int64_t` element count. The [array example](../examples/ffi/arrays.pr) lends two arrays to a [C function](../tests/ffi/arrays.c) and reads the changes after it returns.
+
+```sh
+parmanu build examples/ffi/arrays.pr -o arrays.exe --link tests/ffi/arrays.c
+./arrays.exe
+```
+
+Expected output
+
+```text
+true
+3 6 1
+10 5 6 7
+10
+```
+
+The loan begins when the argument is evaluated. Passing the same array twice or reading it in a later argument is an error. The C function must stay within bounds, release access on return and never save or free the pointer. Local slices, immutable arrays and other element types cannot be lent this way. Converting between the local and C element orders takes time proportional to the array length.
 
 ### Using the runtime in linked programs
 

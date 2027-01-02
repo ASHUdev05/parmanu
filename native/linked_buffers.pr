@@ -1,0 +1,54 @@
+// A local array grows down from its first slot. C indexes up from the
+// lowest address. Only lend complete, mutable arrays of signed integers.
+fn linked_buffer(string s, int p, int spec) -> int {
+	let name = expect(s, p, "&")
+	let v = local(s, name)
+	if v == 0 { io.fail(name, "expected a local integer array") }
+	let tag = io.load(v + 1)
+	if tag < 1009 || tag % 8 != 1 || abi_element(spec) != 1 {
+		io.fail(name, "expected an int array and an int C buffer")
+	}
+	let length = (tag - 1000) / 8
+	if !abi_slice(spec) && length * 8 != abi_bytes(spec) {
+		io.fail(name, "C buffer length mismatch")
+	}
+	exclusive_address(s, p, (1 - length) * 8)
+	if abi_slice(spec) {
+		emit(184)
+		word32(length)
+		emit(80)
+	}
+	advance(s, name)
+}
+
+// Swap only after evaluating all arguments, and restore before releasing
+// the loans. Nested calls have their own marks. Preserve the scalar result
+// while restoring the original order. The swap needs one temporary word.
+fn linked_buffers(int mark, bool restoring) -> bool {
+	if !linked_runtime() || io.load(1875301) != 0 { return false }
+	int i = mark
+	bool changed = false
+	if restoring { emit(80) }
+	for i < io.load(1048586) {
+		let v = io.load(1150000 + i)
+		if v > 0 && io.load(v + 1) >= 1009 {
+			int first = io.load(v + 2)
+			let length = (io.load(v + 1) - 1000) / 8
+			int last = first - (length - 1) * 8
+			for first > last {
+				load_slot(first)
+				emit(80)
+				load_slot(last)
+				store_slot(first)
+				machine("4889C158")
+				store_slot(last)
+				first -= 8
+				last += 8
+				changed = true
+			}
+		}
+		i += 1
+	}
+	if restoring { machine("4889C158") }
+	changed
+}
