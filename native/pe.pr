@@ -1,4 +1,8 @@
 fn api(int base, int index, string name) {
+	if base < 0 {
+		linked_import(index, name);
+		return;
+	}
 	// The loader uses the unbound address table for lookup when the original
 	// thunk is zero. Leave a null terminator before the DLL and import names.
 	let offset = io.load(1048641);
@@ -9,6 +13,47 @@ fn api(int base, int index, string name) {
 	io.store(1048641, next);
 	put(base + 128 + index * 8, 2097152 + offset, 4);
 	ascii(base + offset + 2, name);
+}
+
+fn windows_apis(int data) {
+	io.store(1048641, 432);
+	api(data, 0, "GetStdHandle");
+	api(data, 1, "ReadFile");
+	api(data, 2, "WriteFile");
+	api(data, 3, "ExitProcess");
+	api(data, 4, "GetProcessHeap");
+	api(data, 5, "HeapAlloc");
+	api(data, 6, "HeapReAlloc");
+	api(data, 7, "HeapFree");
+	api(data, 8, "GetCommandLineW");
+	api(data, 9, "CreateFileW");
+	api(data, 10, "GetConsoleMode");
+	api(data, 11, "MultiByteToWideChar");
+	api(data, 12, "WriteConsoleW");
+	api(data, 13, "ReadConsoleW");
+	api(data, 14, "WideCharToMultiByte");
+	api(data, 15, "CloseHandle");
+	api(data, 16, "GetFileAttributesW");
+	api(data, 17, "MoveFileExW");
+	api(data, 18, "DeleteFileW");
+	api(data, 19, "FlushFileBuffers");
+	api(data, 20, "FindFirstFileW");
+	api(data, 21, "FindNextFileW");
+	api(data, 22, "FindClose");
+	api(data, 23, "GetLastError");
+	api(data, 24, "GetTempPathW");
+	api(data, 25, "GetCurrentProcessId");
+	api(data, 26, "CreateProcessW");
+	api(data, 27, "WaitForSingleObject");
+	api(data, 28, "GetExitCodeProcess");
+	api(data, 29, "CreateDirectoryW");
+	api(data, 30, "RemoveDirectoryW");
+	api(data, 31, "SetFileAttributesW");
+	api(data, 32, "GetEnvironmentVariableW");
+	api(data, 33, "SearchPathW");
+	// Reserve space for a second descriptor and its address table.
+	io.store(1048641, 88);
+	api(data, 34, "CreateThread");
 }
 
 // Position-independent Windows x64 image, separate executable and writable sections.
@@ -66,44 +111,7 @@ fn finish_pe() {
 	put(data + 12, 2097568, 4);
 	put(data + 16, 2097280, 4);
 	ascii(data + 416, "KERNEL32.dll");
-	io.store(1048641, 432);
-	api(data, 0, "GetStdHandle");
-	api(data, 1, "ReadFile");
-	api(data, 2, "WriteFile");
-	api(data, 3, "ExitProcess");
-	api(data, 4, "GetProcessHeap");
-	api(data, 5, "HeapAlloc");
-	api(data, 6, "HeapReAlloc");
-	api(data, 7, "HeapFree");
-	api(data, 8, "GetCommandLineW");
-	api(data, 9, "CreateFileW");
-	api(data, 10, "GetConsoleMode");
-	api(data, 11, "MultiByteToWideChar");
-	api(data, 12, "WriteConsoleW");
-	api(data, 13, "ReadConsoleW");
-	api(data, 14, "WideCharToMultiByte");
-	api(data, 15, "CloseHandle");
-	api(data, 16, "GetFileAttributesW");
-	api(data, 17, "MoveFileExW");
-	api(data, 18, "DeleteFileW");
-	api(data, 19, "FlushFileBuffers");
-	api(data, 20, "FindFirstFileW");
-	api(data, 21, "FindNextFileW");
-	api(data, 22, "FindClose");
-	api(data, 23, "GetLastError");
-	api(data, 24, "GetTempPathW");
-	api(data, 25, "GetCurrentProcessId");
-	api(data, 26, "CreateProcessW");
-	api(data, 27, "WaitForSingleObject");
-	api(data, 28, "GetExitCodeProcess");
-	api(data, 29, "CreateDirectoryW");
-	api(data, 30, "RemoveDirectoryW");
-	api(data, 31, "SetFileAttributesW");
-	api(data, 32, "GetEnvironmentVariableW");
-	api(data, 33, "SearchPathW");
-	// Reserve space for a second descriptor and its address table.
-	io.store(1048641, 88);
-	api(data, 34, "CreateThread");
+	windows_apis(data);
 	if io.load(1875300) != 0 {
 		// Keep the address-wait API set optional for older programs.
 		// Import names occupy 0x580..0x5cb, below the decimal scratch area.

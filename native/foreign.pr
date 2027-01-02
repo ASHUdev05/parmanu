@@ -1,11 +1,15 @@
-// Object compilation reuses the worker call table for relocation pairs.
-// Each pair records a .text offset and a zero-based function index.
+// Qualified worker calls grow upward. Relocation pairs grow down from
+// the opposite end so both can coexist in a linked program.
 fn abi_relocation(int f) {
+	record_relocation(pos() - object_start(), (f - 1050000) / 40);
+}
+
+fn record_relocation(int offset, int symbol) {
 	let n = io.load(1875303);
-	let slot = 1880000 + n * 2;
-	if slot >= 1950000 { io.fail(io.load(f), "too many external calls"); }
-	io.store(slot, pos() - 736);
-	io.store(slot + 1, (f - 1050000) / 40);
+	let slot = 1949998 - n * 2;
+	if slot < 1880000 + io.load(1876700) * 3 { io.fail(0, "too many external calls"); }
+	io.store(slot, offset);
+	io.store(slot + 1, symbol);
 	io.store(1875303, n + 1);
 }
 
@@ -26,6 +30,9 @@ fn abi_call(string s, int p, int open, int caller) -> int {
 		if token(s, i) == ")" || token(s, i) == "," { io.fail(i, "missing C argument"); }
 		let arg = i;
 		let spec = io.load(f + 6 + n * 2);
+		if linked_runtime() && io.load(1875301) == 0 && !abi_scalar(spec) && !abi_scalar(spec - 100) {
+			io.fail(i, "runtime calls require scalar C arguments");
+		}
 		if object_type(spec) {
 			abi_value_argument(s, i, spec);
 			i = advance(s, i);
@@ -108,7 +115,7 @@ fn abi_call(string s, int p, int open, int caller) -> int {
 fn abi_relocations(bool coff) {
 	int n = 0;
 	for n < io.load(1875303) {
-		let slot = 1880000 + n * 2;
+		let slot = 1949998 - n * 2;
 		let symbol = io.load(slot + 1);
 		word32(io.load(slot));
 		if coff {

@@ -20,7 +20,12 @@ fn class_id(string s, string name) -> int {
 
 fn package_class(string s, string name, int pkg) -> int {
 	int t = 40;
-	for t < io.load(1048590) {
+	int limit = io.load(1048590);
+	if linked_runtime() && io.load(1048684) != 0 {
+		if io.load(1875301) != 0 { limit = io.load(1048684); }
+		else { t = io.load(1048684); }
+	}
+	for t < limit {
 		if io.load(type_package(t)) == pkg && token(s, io.load(record(t))) == name { return t; }
 		t += 1;
 	}

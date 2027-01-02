@@ -24,14 +24,14 @@ fn elf_object(int size, int symbols, int strings) {
 	put(62, 3, 2);
 	// Section zero and symbol zero stay empty. Both name tables
 	// share one string section. Request a non-executable stack.
-	object_section(128, 1, 1, 736, size, 16);
+	object_section(128, 1, 1, object_start(), size, 16);
 	put(136, 6, 8);
 	object_section(192, 7, 2, symbols, strings - symbols, 8);
 	put(232, 3, 4);
 	put(236, 1, 4);
 	put(248, 24, 8);
 	object_section(256, 15, 3, strings, pos() - strings, 1);
-	object_section(320, 23, 1, 736, 0, 1);
+	object_section(320, 23, 1, object_start(), 0, 1);
 	ascii(strings + 1, ".text");
 	ascii(strings + 7, ".symtab");
 	ascii(strings + 15, ".strtab");
@@ -54,7 +54,7 @@ fn coff_object(int size, int symbols, int count, int strings) {
 	put(12, count, 4);
 	ascii(20, ".text");
 	put(36, size, 4);
-	put(40, 736, 4);
+	put(40, object_start(), 4);
 	let calls = io.load(1875303);
 	if calls != 0 {
 		put(44, symbols - calls * 10, 4);
@@ -66,7 +66,24 @@ fn coff_object(int size, int symbols, int count, int strings) {
 }
 
 fn finish_object(string s, int count) {
-	let size = pos() - 736;
+	let size = pos() - object_start();
+	int total = count;
+	if linked_runtime() {
+		put(512 + 248, size, 4);
+		if io.load(1048610) == 0 {
+			// The linked entry uses 35 kernel APIs and VirtualAlloc.
+			int imports = 36;
+			if io.load(1875300) != 0 { imports = 38; }
+			int index = 0;
+			for index < imports {
+				let offset = 256 + index * 5;
+				put(512 + offset, 233, 1);
+				record_relocation(offset + 1, count + index);
+				index += 1;
+			}
+			total += imports;
+		}
+	}
 	for pos() % 8 != 0 { raw_byte(0); }
 	let coff = io.load(1048610) == 0;
 	abi_relocations(coff);
@@ -75,7 +92,7 @@ fn finish_object(string s, int count) {
 	int names = strings + 39;
 	if io.load(1875303) != 0 { names += 11; }
 	if coff {
-		strings = symbols + 18 * count;
+		strings = symbols + 18 * total;
 		names = strings + 4;
 	}
 	if names > 1046528 { io.fail(0, "object symbol table too large"); }
@@ -97,7 +114,7 @@ fn finish_object(string s, int count) {
 		} else {
 			let at = symbols + (n + 1) * 24;
 			int limit = size;
-			if n + 1 < count { limit = io.load(f + 44); }
+			if n + 1 < count && (!linked_runtime() || n + 2 < count) { limit = io.load(f + 44); }
 			put(at, pos() - strings, 4);
 			put(at + 4, 18, 1);
 			if f >= io.load(1875302) {
@@ -116,7 +133,19 @@ fn finish_object(string s, int count) {
 		}
 		n += 1;
 	}
-	if coff { coff_object(size, symbols, count, strings); }
+	if coff {
+		if linked_runtime() {
+			io.store(1048682, symbols + 18 * count);
+			io.store(1048683, strings);
+			windows_apis(-1);
+			linked_import(35, "VirtualAlloc");
+			if io.load(1875300) != 0 {
+				linked_import(36, "WaitOnAddress");
+				linked_import(37, "WakeByAddressAll");
+			}
+		}
+		coff_object(size, symbols, total, strings);
+	}
 	else { elf_object(size, symbols, strings); }
 	if io.load(1048680) != 0 { link_object(pos()); }
 	else { io.flush(pos()); }

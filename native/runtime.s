@@ -64,10 +64,98 @@ main_slot:
 .org 232
     jmp next_char
 .org 240
+# The C linker resolves main to this entry. Only the linked object writer
+# fills the byte count and the Windows jump table. Normal entry skips both.
+    jmp linked_start
+.org 248
+linked_bytes: .long 0
+.org 256
+.ifndef LINUX
+linked_apis:
+    .space 38*5
+.endif
+linked_start:
+    push rbp
+    push rbx
+    push rsi
+    push rdi
+    push r12
+    push r13
+    push r14
+    push r15
+    sub rsp, 40
+.ifdef LINUX
+    lea r12, [rsi-8]
+    xor edi, edi
+    mov esi, 0x3900000
+    mov edx, 3
+    mov r10d, 0x22
+    mov r8, -1
+    xor r9d, r9d
+    mov eax, 9
+    syscall
+    test rax, rax
+    js linked_failed
+.else
+    xor ecx, ecx
+    mov edx, 0x3900000
+    mov r8d, 0x3000
+    mov r9d, 4
+    call linked_apis+35*5
+    test rax, rax
+    jz linked_failed
+.endif
+    mov r15, rax
+    # String handles contain offsets into the standalone image. Mirror its
+    # bytes in non-executable storage. All calls stay in the linked text.
+    lea rdi, [r15+0x401000]
+    lea rsi, [rip+entry]
+    mov ecx, [rip+linked_bytes]
+    rep movsb
+.ifdef LINUX
+    mov [r15+0x600500], r12
+    mov qword ptr [r15+0x600408], 1
+    mov qword ptr [r15+0x600410], 2
+.else
+    lea rax, [rip+linked_apis]
+    lea rdi, [r15+0x600080]
+    mov ecx, 35
+linked_import:
+    stosq
+    add rax, 5
+    loop linked_import
+    add rax, 5
+    mov [r15+0x600040], rax
+    add rax, 5
+    mov [r15+0x600048], rax
+    call init_handles
+.endif
+    call main_slot
+    xor eax, eax
+    jmp linked_done
+linked_failed:
+    mov eax, 1
+linked_done:
+    add rsp, 40
+    pop r15
+    pop r14
+    pop r13
+    pop r12
+    pop rdi
+    pop rsi
+    pop rbx
+    pop rbp
+    ret
 .ifndef LINUX
 startup:
     lea r15, [rip+entry]
     sub r15, 0x401000
+    sub rsp, 40
+    call init_handles
+    call main_slot
+    xor ecx, ecx
+    call qword ptr [r15+0x600098]
+init_handles:
     sub rsp, 40
     mov ecx, -10
     call qword ptr [r15+0x600080]
@@ -80,9 +168,8 @@ startup:
     mov [r15+0x600410], rax
     call qword ptr [r15+0x6000a0]
     mov [r15+0x600470], rax
-    call main_slot
-    xor ecx, ecx
-    call qword ptr [r15+0x600098]
+    add rsp, 40
+    ret
 
 read_input:
     mov rax, [r15+0x6004b0]
@@ -1718,6 +1805,7 @@ task_reclaim:
     mov rbp, rsp
     and rsp, -16
     sub rsp, 48
+    mov [rcx+24], r15 # Windows does not need the Linux kernel TID slot.
     mov r9, rcx
     lea r8, [rip+task_child]
     xor edx, edx
@@ -1739,8 +1827,7 @@ task_child:
     push r12
     push r13
     push r14
-    lea r15, [rip+entry]
-    sub r15, 0x401000
+    mov r15, [rcx+24]
     push qword ptr [rcx+16]
     call qword ptr [rcx+8]
     add rsp, 8

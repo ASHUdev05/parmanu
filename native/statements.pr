@@ -101,7 +101,6 @@ fn assign_local(string s, int p, int next, string op) -> int {
 }
 
 fn statement(string s, int p) -> int {
-	if io.load(1875301) == 2 { return linked_statement(s, p); }
 	let w = token(s, p);
 	let next = advance(s, p);
 	let op = token(s, next);
@@ -396,8 +395,12 @@ fn declare_file(string s, int start) {
 		else if decl == "class" || decl == "interface" || decl == "struct" { i = class_decl(s, i, exported); }
 		else {
 			let f = io.load(1048578);
+			if linked_runtime() && exported { io.store(1875301, 1); }
 			i = signature(s, i);
-			if exported {
+			if linked_runtime() && exported {
+				io.store(1875301, 0);
+				io.store(function_export(f), 2);
+			} else if exported {
 				if io.load(1048646) > 0 { check_exports(f); }
 				io.store(function_export(f), 1);
 			}
@@ -410,6 +413,10 @@ fn compile_source(int command) {
 	let count = io.load(1048642);
 	// Check the first boundary before taking any UTF-8 slices.
 	if count > 0 { scalar(s, 0); }
+	if io.load(1048680) != 0 && has_linked_main(s) {
+		io.store(1048681, 1);
+		io.store(1875301, 0);
+	}
 	if io.load(1875301) != 0 {
 		if command != 1 || count != 0 { io.fail(0, "object output requires build with one source file"); }
 		compile_object(s);
@@ -421,18 +428,30 @@ fn compile_source(int command) {
 	io.store(1048581, 1200000);
 	io.store(1048590, 40);
 	io.store(1048599, 91);
-	if count == 0 { declare_file(s, package_header(s, 0, 0, false)); }
+	if linked_runtime() { linked_declarations(s, package_header(s, 0, 0, false)); }
+	else if count == 0 { declare_file(s, package_header(s, 0, 0, false)); }
 	else { index_packages(s, count); }
 	io.store(1048648, 0);
 	let entry = lookup(s, "main");
 	init_entry();
 	if command == 5 { test_harness(s); }
 	else if entry == 0 || io.load(entry + 37) != 0 || io.load(entry + 2) != 0 || io.load(entry + 3) != 0 {
+		if linked_runtime() && entry != 0 { io.fail(io.load(entry), "expected fn main() for linked entry"); }
 		io.fail(0, "expected fn main()");
 	}
 	int f = 1050000;
+	if linked_runtime() {
+		f = io.load(1875302);
+		if entry < f || io.load(function_export(entry)) == 2 || throws_type(entry) != 0 {
+			io.fail(io.load(entry), "expected fn main() for linked entry");
+		}
+	}
 	for f < io.load(1048578) {
-		if io.load(f + 37) != -1 && io.load(record(io.load(owner(f))) + 5) == 0 { compile_function(s, f); }
+		if linked_runtime() && io.load(function_export(f)) == 2 {
+			io.store(1875301, 1);
+			abi_export(s, f);
+			io.store(1875301, 0);
+		} else if io.load(f + 37) != -1 && io.load(record(io.load(owner(f))) + 5) == 0 { compile_function(s, f); }
 		f += 40;
 	}
 	verify_workers(s);
@@ -450,5 +469,6 @@ fn compile_source(int command) {
 		relative(io.load(patch), io.load(io.load(patch + 1) + 4));
 		patch += 2;
 	}
-	if command != 2 { finish_image(); }
+	if linked_runtime() { finish_linked(s, entry); }
+	else if command != 2 { finish_image(); }
 }

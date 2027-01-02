@@ -1,0 +1,40 @@
+package main
+import "std/io"
+
+extern "C" fn advance_value(inout int value, int step) -> int;
+extern "C" fn scale(f64 value) -> f64;
+
+class Reading(pub string label, pub int value) {
+	/** Prints the label and the measured value. */
+	pub fn show() {
+		io.println("{self.label}: {self.value}")
+	}
+}
+
+fn next_reading(inout int total) -> int {
+	advance_value(&total, 2)
+}
+
+fn main() {
+	int total = 0
+	List<int> samples = List<int>()
+	for total < 6 {
+		let value = next_reading(&total)
+		samples.append(value)
+	}
+	let selected = samples.where(n => n > 2).select(n => n * n).toList()
+	if selected.sum() != 52 {
+		io.println("unexpected sum")
+		return
+	}
+	let result = Reading("योग", selected.sum())
+	result.show()
+	if let first = samples.get(0) {
+		io.println(first)
+	}
+	if scale(1.5) == 3.0 {
+		io.println("ready")
+	} else {
+		io.println("unexpected scale")
+	}
+}

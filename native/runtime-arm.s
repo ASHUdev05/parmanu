@@ -5,6 +5,7 @@
     ldr x14,[x28],#8
     br x14
 .endm
+runtime_begin:
     b startup
 .org 8
     b print_char
@@ -65,6 +66,69 @@ main_slot:
     b trap
 .org 232
     b next_char
+.org 240
+    b linked_start
+.org 248
+linked_bytes: .word 0
+linked_start:
+    stp x19,x20,[sp,#-96]!
+    stp x21,x22,[sp,#16]
+    stp x23,x24,[sp,#32]
+    stp x25,x26,[sp,#48]
+    stp x27,x28,[sp,#64]
+    stp x29,x30,[sp,#80]
+    sub x24,x1,#8
+    // The driver links above 64 MiB. A hint never replaces another mapping.
+    mov x0,#0x400000
+    mov x1,#0x3500000
+    mov x2,#3
+    mov x3,#0x22
+    mov x4,#-1
+    mov x5,#0
+    mov x8,#222
+    svc #0
+    mov x9,#0x400000
+    cmp x0,x9
+    b.ne linked_failed
+    // Retain the unmapped stack guard below the standalone value stack.
+    mov x0,#0x1900000
+    mov x1,#0x500000
+    mov x8,#215
+    svc #0
+    cbnz x0,linked_failed
+    mov x9,#0x400000
+    add x9,x9,#512
+    adr x10,runtime_begin
+    ldr w11,linked_bytes
+linked_copy:
+    ldrb w12,[x10],#1
+    strb w12,[x9],#1
+    subs w11,w11,#1
+    b.ne linked_copy
+    mov x19,#0
+    mov x20,#1
+    mov x22,#0
+    mov x23,#0
+    mov x25,#0x800000
+    mov x26,#0
+    mov x27,#0x610000
+    mov x28,#0x2600000
+    adr x14,linked_success
+    str x14,[x28,#-8]!
+    b main_slot
+linked_failed:
+    mov x0,#1
+    b linked_done
+linked_success:
+    mov x0,#0
+linked_done:
+    ldp x29,x30,[sp,#80]
+    ldp x27,x28,[sp,#64]
+    ldp x25,x26,[sp,#48]
+    ldp x23,x24,[sp,#32]
+    ldp x21,x22,[sp,#16]
+    ldp x19,x20,[sp],#96
+    ret
 startup:
     mov x26,#0
     mov x19,#0

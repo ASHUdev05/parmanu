@@ -279,7 +279,7 @@ fn abi_export(string s, int f) {
 		n += 1;
 	}
 	if f < io.load(1875302) { return; }
-	io.store(f + 4, pos() - 736);
+	io.store(f + 4, pos() - object_start());
 	abi_frame(f);
 	abi_loans(f);
 	abi_expression(s, expect(s, io.load(f + 1), "{"), f);
@@ -313,11 +313,6 @@ fn compile_object(string s) {
 	}
 	for text.byte(s, i) >= 0 {
 		let f = io.load(1048578);
-		if io.load(1048680) != 0 && token(s, i) == "fn" {
-			i = signature(s, i);
-			linked_main(s, f, i);
-			continue;
-		}
 		if token(s, i) != "pub" { io.fail(i, "object files require public functions"); }
 		i = signature(s, advance(s, i));
 		abi_export(s, f);

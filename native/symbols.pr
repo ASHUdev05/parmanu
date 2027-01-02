@@ -213,6 +213,8 @@ fn variable(string s, int p) -> int {
 }
 
 fn fixup(int f) {
+	if f < io.load(1875302) { io.fail(io.load(f), "expected a direct C call"); }
+	if linked_runtime() && io.load(function_export(f)) == 2 { io.fail(io.load(f), "C export requires a C caller"); }
 	let at = io.load(1048581);
 	if at >= 1800000 { io.fail(0, "too many calls"); }
 	io.store(at, branch("E8"));

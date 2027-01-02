@@ -153,7 +153,7 @@ parmanu build examples/ffi/imports.pr -o demo-arm --target linux-arm64 --link te
 
 The first program exits with status zero when both calculations match. The second command cross-compiles for Linux ARM64. Choose `windows-x64`, `linux-x64` or `linux-arm64` before `--link`. Omit `--target` for the current host. Use an `.exe` suffix for Windows.
 
-The same public functions, data types and expression limits apply as for object files. Use one source file per language. Directory packages are unsupported in this mode. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
+Public C exports keep the data types and expression limits of object files. Use one source file per language. Directory packages are unsupported in this mode. For multiple C files, libraries or custom flags, use the separate object and linker commands above.
 
 Use a fresh output path in a trusted writable directory. The compiler reserves `OUTPUT.link` for temporary files. Linux requires hard-link support on that filesystem. Paths must fit in 1500 UTF-8 bytes and cannot start with `-` or `@` or contain control characters or double quotes.
 
@@ -168,9 +168,26 @@ parmanu build examples/ffi/entry.pr -o entry.exe --link tests/ffi/entry.c
 
 The example prints `42` and exits successfully. The loop lends a mutable integer to C using `advance_value(&total, 2)`. The loan lasts through the call. Reading `total` again in the same argument list is an error. The C helper must respect the lifetime of the pointer.
 
-A linked entry takes no parameters and has no result, generic parameters or checked errors. A bare `return` or reaching the closing brace exits with status zero. The body supports `int`, `f64` and `bool` locals, scalar expressions, assignments, `if` and `else`, condition loops, `break`, `continue`, and calls to declared external functions. Use `int` and `f64` at the C boundary.
+A linked entry takes no parameters and has no result, generic parameters or checked errors. A bare `return` or reaching the closing brace exits with status zero. Declare C functions after imports and before Parmanu helpers. Runtime code can call them with `int` or `f64` arguments, including `inout`, and a scalar result. Calls into C are unavailable inside scoped workers.
 
-The linked body is limited to 128 tokens including its braces. It runs without the Parmanu runtime. Imports, strings, collections, calls to Parmanu helpers and `io.println` are unavailable here. The example delegates printing to C. Ordinary standalone programs keep their existing entry point and runtime.
+### Using the runtime in linked programs
+
+A private `fn main()` uses the ordinary Parmanu runtime. Its body and private helpers have no special 128-token limit. They can import `std/io` and `std/text`, use collections and classes, and handle checked errors. The [runtime example](../examples/ffi/runtime.pr) calls C through a helper, transforms a list, and prints a Unicode label from a method.
+
+```sh
+parmanu build examples/ffi/runtime.pr -o runtime.exe --link tests/ffi/entry.c
+./runtime.exe
+```
+
+Expected output
+
+```text
+योग: 52
+2
+ready
+```
+
+In this mode, top-level `pub fn` declarations are C exports. Keep helpers private for calls from Parmanu. A prefix of empty-body structs immediately before external declarations or public functions describes C layouts for those exports. Declare ordinary Parmanu structs after the external declarations. The two layouts are separate.
 
 ### Mixing integers and doubles
 

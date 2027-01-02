@@ -21,7 +21,7 @@ fn qualified_calls(int f) -> int { 1876800 + (f - 1050000) / 40 }
 fn remember_call(int member, int target) {
 	let head = qualified_calls(io.load(1876701));
 	let slot = 1880000 + io.load(1876700) * 3;
-	if slot + 3 > 1950000 { io.fail(member, "too many qualified call targets"); }
+	if slot + 3 > 1950000 - io.load(1875303) * 2 { io.fail(member, "too many qualified call targets"); }
 	io.store(1876700, io.load(1876700) + 1);
 	io.store(slot, io.load(head));
 	io.store(slot + 1, member);
@@ -45,6 +45,7 @@ fn check_qualified_call(string s, int f, int member) -> bool {
 }
 
 fn check_helper(string s, int p, int f) {
+	if f < io.load(1875302) { io.fail(p, "external calls are unavailable in workers"); }
 	if f == 0 || io.load(f + 37) != 0 || throws_type(f) != 0 {
 		io.fail(p, "expected a non-throwing scalar helper");
 	}

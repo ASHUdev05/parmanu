@@ -22,6 +22,10 @@ fn link_driver(string output, string source) -> bool {
 	if arm_target() { get_git_arg("aarch64-linux-musl") }
 	else if io.load(1048610) == 1 { get_git_arg("x86_64-linux-musl") }
 	else { get_git_arg("x86_64-windows-gnu") }
+	if arm_target() && linked_runtime() { get_git_arg("-Wl,--image-base=0x4000000") }
+	if io.load(1048610) == 0 && linked_runtime() && io.load(1875300) != 0 {
+		get_git_arg("-lapi-ms-win-core-synch-l1-2-0")
+	}
 	get_git_arg("-s")
 	get_git_arg(source)
 	get_git_start(output)

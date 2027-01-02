@@ -1,86 +1,97 @@
-// A linked main follows the host C startup ABI. It has no Parmanu runtime
-// or data section, so only scalar operations and external calls are valid.
-fn linked_exit() {
-	if arm_target() { raw_code("00008052BF030091FC77C1A8C0035FD6") }
-	else { raw_code("31C0C9C3") }
+// A linked main uses the standalone compiler pipeline and a C startup
+// adapter. Files without a private main remain C-callable object builds.
+fn linked_runtime() -> bool { io.load(1048681) != 0 }
+
+fn object_start() -> int {
+	if linked_runtime() { return 512 }
+	736
 }
 
-fn linked_main(string s, int f, int limit) {
-	let name = io.load(f)
-	if token(s, name) != "main" || io.load(f + 2) != 0 || io.load(f + 3) != 0 || io.load(f + 37) != 0 || throws_type(f) != 0 {
-		io.fail(name, "expected fn main() for linked entry")
+fn has_linked_main(string s) -> bool {
+	int i = skip(s, validate_from(s, 0))
+	int depth = 0
+	bool exported = false
+	for text.byte(s, i) >= 0 {
+		let w = token(s, i)
+		let next = advance(s, i)
+		if depth == 0 && !exported && w == "fn" && token(s, next) == "main" { return true }
+		if w == "{" { depth += 1 }
+		if w == "}" { depth -= 1 }
+		exported = w == "pub"
+		i = next
 	}
-	let body = io.load(f + 1)
-	int i = body
-	int count = 0
-	for i < limit {
-		if count >= 128 { io.fail(i, "linked main exceeds 128 tokens") }
-		count += 1
+	false
+}
+
+// The Windows runtime calls the same APIs through an address table in both
+// modes. Each linked table entry points at a five-byte COFF jump thunk.
+fn linked_import(int index, string name) {
+	let at = io.load(1048682) + 18 * index
+	let length = byte_length(name)
+	if length <= 8 { ascii(at, name) }
+	else {
+		put(at + 4, pos() - io.load(1048683), 4)
+		int i = 0
+		for i < length {
+			raw_byte(text.byte(name, i))
+			i += 1
+		}
+		raw_byte(0)
+	}
+	put(at + 14, 32, 2)
+	put(at + 16, 2, 1)
+}
+
+// A prefix of structs immediately before extern declarations uses the
+// C layout. Structs in the program body keep their runtime discriminator.
+fn c_struct_prefix(string s, int start) -> bool {
+	int i = start
+	for token(s, i) == "struct" {
+		for token(s, i) != "{" {
+			if text.byte(s, i) < 0 { return false }
+			i = advance(s, i)
+		}
+		i = advance(s, i)
+		if token(s, i) != "}" { return false }
 		i = advance(s, i)
 	}
-	io.store(1875301, 2)
-	io.store(1048579, 1100100)
-	io.store(1048580, 1100100)
-	io.store(1048584, 0)
-	io.store(f + 4, pos() - 736)
-	abi_frame(f)
-	// Keep the expression stack below 1024 bytes of frame-relative locals.
-	// ARM uses x28 as its value stack within the 2048-byte ABI frame.
-	if arm_target() { raw_code("9C0310D1") }
-	else { raw_code("4881EC00040000") }
-	block(s, body, 1)
-	linked_exit()
+	token(s, i) == "extern" || token(s, i) == "pub" && token(s, advance(s, i)) == "fn"
+}
+
+fn linked_declarations(string s, int start) {
+	int i = start
 	io.store(1875301, 1)
+	if c_struct_prefix(s, i) {
+		for token(s, i) == "struct" { i = class_decl(s, i, false) }
+	}
+	io.store(1048684, io.load(1048590))
+	io.store(1875302, 1050000)
+	for token(s, i) == "extern" {
+		let f = io.load(1048578)
+		io.store(1875302, f + 40)
+		let decl = expect(s, advance(s, i), "\"C\"")
+		i = signature(s, decl)
+		abi_export(s, f)
+	}
+	io.store(1875301, 0)
+	declare_file(s, i)
 }
 
-fn linked_binding(string s, int p) -> int {
-	let w = token(s, p)
-	int name = p
-	int mutable = 1
-	int wanted = 0
-	int start = advance(s, p)
-	if token(s, start) == ":=" { start = advance(s, start) }
-	else {
-		if w == "let" { mutable = 0; name = start }
-		let kind = token(s, name)
-		if kind == "int" || kind == "bool" || kind == "f64" {
-			name = parse_type(s, name)
-			wanted = result()
+// Only the adapter and C exports are visible to the linker. Function
+// fixups have already been applied, so their records can be compacted.
+fn finish_linked(string s, int entry) {
+	let main_name = io.load(entry)
+	int dest = io.load(1875302)
+	int f = dest
+	for f < io.load(1048578) {
+		if io.load(function_export(f)) == 2 {
+			io.store(dest, io.load(f))
+			io.store(dest + 4, io.load(f + 4))
+			dest += 40
 		}
-		identifier(s, name)
-		start = expect(s, advance(s, name), "=")
+		f += 40
 	}
-	let after = expression(s, start, 1)
-	let t = result()
-	if !abi_scalar(t) && t != 2 { io.fail(start, "expected scalar initializer") }
-	if wanted != 0 { check(start, t, wanted) }
-	let offset = reserve(1, name)
-	if offset < -1024 { io.fail(name, "linked frame too large") }
-	let v = io.load(1048579)
-	bind(s, name, t, offset, mutable)
-	save(v)
-	after
-}
-
-fn linked_statement(string s, int p) -> int {
-	let w = token(s, p)
-	let next = advance(s, p)
-	let op = token(s, next)
-	if w == "if" || w == "for" { return control(s, p) }
-	if w == "break" || w == "continue" { return loop_jump(s, p) }
-	int i = next
-	if w == "return" {
-		if op != ";" && op != "}" { io.fail(next, "linked main returns no value") }
-		linked_exit()
-		io.store(1048583, 1)
-	} else if w == "let" || w == "int" || w == "f64" || w == "bool" || op == ":=" {
-		i = linked_binding(s, p)
-	} else if op == "=" || op == "+=" || op == "-=" {
-		i = assign_local(s, p, next, op)
-	} else {
-		if op != "(" || !word_start(s, p) { io.fail(p, "expected a statement in linked main") }
-		i = expression(s, p, 1)
-	}
-	if token(s, i) == ";" { i = advance(s, i) }
-	i
+	io.store(dest, main_name)
+	io.store(dest + 4, 240)
+	finish_object(s, (dest - 1050000) / 40 + 1)
 }

@@ -71,10 +71,38 @@ bad_entry() {
 bad_entry 'fn main(int x) {}' 'expected fn main()' "$@"
 bad_entry 'fn main() -> int { 0 }' 'expected fn main()' "$@"
 bad_entry 'pub fn main() -> int { 0 }' 'use fn main()' "$@"
-bad_entry 'fn main() { return 1 }' 'returns no value' "$@"
+bad_entry 'fn main() { return 1 }' 'type mismatch' "$@"
 bad_entry 'fn main() { let x = 1; advance_value(&x, 1) }' 'expected mutable binding' "$@"
 bad_entry 'fn main() { int x = 1; advance_value(&x, x) }' 'exclusively borrowed' "$@"
 bad_entry 'fn main() { int x = 1; advance_value(&x, 1.5) }' 'type' "$@"
-bad_entry 'fn main() { io.println(1) }' 'expected a statement' "$@"
-bad_entry 'fn main() { missing() }' 'expected an external C function' "$@"
+bad_entry 'fn main() { missing() }' 'unknown function' "$@"
+bad_entry 'fn work() { int n = 0; advance_value(&n, 1) } fn main() { scope { spawn work() } }' 'external calls are unavailable in workers' "$@"
+
+"$@" build examples/ffi/runtime.pr -o "$out" --link tests/ffi/entry.c
+if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+test "$(printf '%s' "$actual" | tr -d '\r')" = 'योग: 52
+2
+ready'
+rm "$out"
+
+# Exercise the C ABI in both directions in a runtime-backed executable.
+sed 's/int main(void)/int64_t check_results(void)/' tests/ffi/results.c >"$src"
+sed '/^extern "C" fn calibrate/i\
+extern "C" fn check_results() -> int;' examples/ffi/results.pr >"$work/main.pr"
+printf '\nfn main() { io.println(check_results()) }\n' >>"$work/main.pr"
+"$@" build "$work/main.pr" -o "$out" --link "$src"
+if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+test "$(printf '%s' "$actual" | tr -d '\r')" = 0
+rm "$out"
+
+# Compare channel wakeups and resource cleanup with the standalone runtime.
+for name in blocking destruction checked; do
+	"$@" build "examples/$name.pr" -o "$out"
+	if [ "$#" -eq 2 ]; then expected=$("$1" "$out"); else expected=$("$out"); fi
+	rm "$out"
+	"$@" build "examples/$name.pr" -o "$out" --link tests/ffi/entry.c
+	if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+	test "$actual" = "$expected"
+	rm "$out"
+done
 echo "Linked C and Parmanu entry points, argument validation, cleanup and output preservation passed"
