@@ -110,6 +110,12 @@ fn class_decl(string s, int start, bool exported) -> int {
 		}
 		i = advance(s, i);
 	}
+	if io.load(1875301) != 0 {
+		abi_check_struct(t, name);
+		let body = expect(s, i, "{");
+		if token(s, body) != "}" { io.fail(body, "C struct declarations cannot contain methods"); }
+		return advance(s, body);
+	}
 	if token(s, i) == "extends" {
 		i = advance(s, i);
 		let after_base = parse_type(s, i);

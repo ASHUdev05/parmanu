@@ -116,7 +116,7 @@ cc -Wall -Wextra -Werror tests/ffi/caller.c math.o -o caller
 
 The caller exits with status zero on success. Choose `linux-arm64-obj` for AArch64 ELF or `windows-x64-obj` for AMD64 COFF. Link the output with a C toolchain for the same target. The object needs no Parmanu runtime.
 
-Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Parameters may also borrow scalars, fixed arrays or slices with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, raw pointer values and aggregates passed by value are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
+Use ASCII export names, zero to 16 required parameters and one result. Each may be `int` or `f64`. Parameters may also borrow scalars, fixed arrays, slices or structs with `inout`. A body of up to 128 tokens can assign to `inout` parameters before its final expression. Expressions support parameters, integer and decimal literals, parentheses and `+`, `-`, `*`, `/`, `%`. Integer overflow and integer division by zero trap in the calling process. Package imports, calls to other Parmanu functions, checked errors, generics, raw pointer values and aggregates passed by value are unsupported. These restrictions apply to object builds. Ordinary executable builds still require `main`.
 
 ### Calling C from Parmanu
 
@@ -131,7 +131,7 @@ pub fn evaluate(int n) -> int {
 }
 ```
 
-Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, fixed arrays and slices by `inout`) and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
+Arguments are evaluated from left to right. Each external function accepts zero to 16 required parameters (scalars by value or `inout`, fixed arrays, slices and structs by `inout`) and returns one scalar. Match `int` with `int64_t` and `f64` with `double` in C. The compiler checks the Parmanu declaration and call sites. You must ensure the C definition matches. A linker usually cannot detect a mismatched signature.
 
 ```sh
 parmanu build examples/ffi/imports.pr -o imports.o --target linux-x64-obj
@@ -204,6 +204,20 @@ cc -Wall -Wextra -Werror tests/ffi/slices.c slices.o -o slices
 ```
 
 The caller must provide a non-null, eight-byte-aligned pointer even for an empty slice. Empty slices occupy no elements and may share an address. Accessing any element of an empty slice traps. Negative lengths, lengths above `2^60 - 1`, address wraparound and overlapping nonempty loans trap before the body runs. C callers must still guarantee enough initialized, writable storage for the supplied length.
+
+### Borrowing C structs
+
+In an object build, declare structs before external and public functions. Write `struct Point(pub f64 x, pub f64 y) {}` and pass `inout Point point` to match a C `struct point *`. The [nested reading example](../examples/ffi/records.pr) updates `reading.position.x` and passes the whole record to C using `&reading`.
+
+Use a nonempty field list with public `int`, `f64` or previously declared struct fields, and an empty body. The matching C struct must have the same field order, types and natural alignment. Each scalar occupies eight bytes. Nested structs are embedded inline without Parmanu type tags. Avoid packed layouts, bit fields and unions.
+
+```sh
+parmanu build examples/ffi/records.pr -o records.o --target linux-x64-obj
+cc -Wall -Wextra -Werror tests/ffi/records.c records.o -o records
+./records
+```
+
+A struct loan covers every byte of the record. The C caller must supply valid, writable storage for the entire call. Passing a second writable pointer into the same record traps on entry. A forwarded struct must have the declared type even when another struct has the same layout.
 
 ### Scoped tasks
 

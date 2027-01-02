@@ -152,6 +152,18 @@ fn abi_expression(string s, int start, int output) {
 		if word_start(s, i) {
 			if token(s, next) == "." {
 				let v = local(s, i);
+				if v != 0 && object_type(io.load(v + 1)) {
+					i = next;
+					count += 1;
+					for token(s, i) == "." {
+						let member = advance(s, i);
+						identifier(s, member);
+						i = advance(s, member);
+						count += 2;
+						if count > 128 { io.fail(member, "object expression exceeds 128 tokens"); }
+					}
+					continue;
+				}
 				if v == 0 || io.load(v + 1) < 1000 { io.fail(i, "expected a C buffer"); }
 				i = expect(s, advance(s, next), "len");
 				if token(s, i) == "=" { io.fail(i, "buffer length is read-only"); }
@@ -200,9 +212,9 @@ fn abi_export(string s, int f) {
 	for n < count {
 		let arg = io.load(f + 5 + n * 2);
 		let kind_id = io.load(f + 6 + n * 2);
-		let loan = abi_scalar(kind_id - 100) || kind_id >= 1100;
+		let loan = abi_scalar(kind_id - 100) || object_type(kind_id - 100) || kind_id >= 1100;
 		if !abi_scalar(kind_id) && !loan || io.load(default_slot(f, n)) != 0 {
-			io.fail(arg, "expected a required int or f64 parameter, optionally inout");
+			io.fail(arg, "expected a scalar parameter or an inout C loan");
 		}
 		if loan { bind(s, arg, kind_id - 100, -8 * (n + 1), 2); }
 		else { bind(s, arg, kind_id, -8 * (n + 1), 0); }
@@ -232,6 +244,7 @@ fn compile_object(string s) {
 	io.store(1048576, 736);
 	if arm_target() { raw_code("000020D4"); }
 	else { raw_code("0F0B"); }
+	for token(s, i) == "struct" { i = class_decl(s, i, false); }
 	// External symbols precede definitions in both object formats.
 	io.store(1875302, 1050000);
 	for token(s, i) == "extern" {

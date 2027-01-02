@@ -294,6 +294,11 @@ fn atom(string s, int p) -> int {
 	if io.load(1875301) != 0 && name == "&" { io.fail(p, "a C loan requires an inout argument"); }
 	if io.load(1875301) != 0 && token(s, next) == "." {
 		let v = local(s, p);
+		if v != 0 && object_type(io.load(v + 1)) {
+			let after = abi_member(s, p, v);
+			machine("488B00");
+			return after;
+		}
 		if v == 0 || io.load(v + 1) < 1000 { io.fail(p, "expected a C buffer"); }
 		if io.load(v + 3) != 2 { io.fail(p, "value is exclusively borrowed"); }
 		abi_length(v);

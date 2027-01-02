@@ -27,6 +27,7 @@ for platform in windows-x64 linux-x64 linux-arm64; do
     run ./third build "$root/examples/ffi/loans.pr" -o "$platform-loans.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/buffers.pr" -o "$platform-buffers.o" --target "$platform-obj"
     run ./third build "$root/examples/ffi/slices.pr" -o "$platform-slices.o" --target "$platform-obj"
+    run ./third build "$root/examples/ffi/records.pr" -o "$platform-records.o" --target "$platform-obj"
 done
 for invalid in "$root"/tests/ffi/reject-*.pr; do
     if run ./third build "$invalid" -o rejected.o --target "linux-$arch-obj"; then
@@ -50,10 +51,15 @@ if [ -z "${QEMU:-}" ] && command -v cc >/dev/null; then
     ./buffers
     cc -Wall -Wextra -Werror "$root/tests/ffi/slices.c" "linux-$arch-slices.o" -o slices
     ./slices
+    cc -Wall -Wextra -Werror "$root/tests/ffi/records.c" "linux-$arch-records.o" -o records
+    ./records
     (
         ulimit -c 0
         expected=132
         if [ "$arch" = arm64 ]; then expected=133; fi
+        status=0
+        ./records alias || status=$?
+        test "$status" -eq "$expected"
         for fault in empty negative big wrap upper left right; do
             status=0
             ./slices "$fault" || status=$?

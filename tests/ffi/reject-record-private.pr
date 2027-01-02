@@ -1,0 +1,11 @@
+package main
+
+struct Item(private int id) {}
+struct Other(pub int id) {}
+
+extern "C" fn change(inout Item item, int n) -> int;
+extern "C" fn adjust(inout Other other) -> int;
+
+pub fn bad(inout Item item) -> int {
+	0
+}

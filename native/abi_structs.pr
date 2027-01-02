@@ -1,0 +1,39 @@
+// All supported C fields are naturally aligned eight-byte values or
+// earlier structs built from them. No padding or run-time tags are needed.
+fn abi_check_struct(int t, int name) {
+	let r = record(t);
+	if io.load(r + 1) == 0 { io.fail(name, "empty C struct"); }
+	int n = 0;
+	for n < io.load(r + 1) {
+		let slot = r + 8 + n * 3;
+		let k = io.load(slot + 1);
+		if io.load(slot + 2) != 0 || !abi_scalar(k) && !object_type(k) {
+			io.fail(io.load(slot), "expected a public int, f64 or C struct field");
+		}
+		n += 1;
+	}
+}
+
+// Resolve a chain of inline fields to one offset from the borrowed base.
+// load_slot returns the original pointer even for stack-passed arguments.
+fn abi_member(string s, int p, int v) -> int {
+	if io.load(v + 3) != 2 { io.fail(p, "value is exclusively borrowed"); }
+	int t = io.load(v + 1);
+	int i = advance(s, p);
+	int offset = 0;
+	for object_type(t) {
+		if token(s, i) != "." { io.fail(i, "expected a scalar C struct field"); }
+		let member = advance(s, i);
+		let slot = field(s, t, member);
+		if slot == 0 { io.fail(member, "unknown C struct field"); }
+		offset += field_offset(t, slot) - 8;
+		t = io.load(slot + 1);
+		i = advance(s, member);
+	}
+	load_slot(io.load(v + 2));
+	if offset != 0 {
+		machine("488D80");
+		word32(offset);
+	}
+	typed(t, i)
+}

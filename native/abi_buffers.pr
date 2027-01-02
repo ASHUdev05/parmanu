@@ -38,6 +38,7 @@ fn abi_element(int tag) -> int {
 }
 
 fn abi_bytes(int spec) -> int {
+	if object_type(spec - 100) { return (record_words(spec - 100) - 1) * 8; }
 	if spec < 1100 { return 8; }
 	(spec - 1100) / 2 * 8
 }
@@ -117,6 +118,11 @@ fn abi_address(string s, int p, int v) -> int {
 // begins with an array read. The body has already passed token checks.
 fn abi_assignment(string s, int p) -> bool {
 	let next = advance(s, p);
+	if token(s, next) == "." {
+		int i = next;
+		for token(s, i) == "." { i = advance(s, advance(s, i)); }
+		return token(s, i) == "=";
+	}
 	if token(s, next) != "[" { return token(s, next) == "="; }
 	int depth = 1;
 	int i = advance(s, next);
@@ -135,18 +141,20 @@ fn abi_assign(string s, int p) -> int {
 	if v == 0 || io.load(v + 3) != 2 { io.fail(p, "expected an inout assignment target"); }
 	let t = io.load(v + 1);
 	int eq = advance(s, p);
-	if t >= 1000 {
+	int target = t;
+	if object_type(t) {
+		eq = abi_member(s, p, v);
+		target = result();
+		emit(80);
+	} else if t >= 1000 {
 		eq = abi_address(s, p, v);
+		target = abi_element(t);
 		emit(80);
 	}
 	let rhs = expect(s, eq, "=");
 	let after = expression(s, rhs, 1);
-	if t >= 1000 {
-		check(rhs, result(), abi_element(t));
-		machine("59488901");
-	} else {
-		check(rhs, result(), t);
-		save(v);
-	}
+	check(rhs, result(), target);
+	if object_type(t) || t >= 1000 { machine("59488901"); }
+	else { save(v); }
 	after
 }

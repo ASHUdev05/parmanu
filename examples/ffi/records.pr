@@ -1,0 +1,30 @@
+package main
+
+struct Point(pub f64 x, pub f64 y) {}
+struct Reading(pub int id, pub Point position, pub int count) {}
+
+extern "C" fn observe(inout Reading reading, int step) -> f64;
+
+/**
+ * Updates a nested position before handing the reading back to C.
+ * @param reading Exclusive reference to a reading.
+ * @param dx Horizontal displacement.
+ * @param step Count increment for the observer.
+ * @return Observation plus the updated vertical position.
+ */
+pub fn translate(inout Reading reading, f64 dx, int step) -> f64 {
+	reading.position.x = reading.position.x + dx
+	reading.count = reading.count + 1
+	observe(&reading, step) + reading.position.y
+}
+
+/**
+ * Copies a counter into a separate scalar.
+ * @param reading Source reading.
+ * @param target Independent destination.
+ * @return Copied counter.
+ */
+pub fn copy_count(inout Reading reading, inout int target) -> int {
+	target = reading.count
+	target
+}
