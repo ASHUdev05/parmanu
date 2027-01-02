@@ -30,6 +30,61 @@ fn link_input(string path) {
 	io.fail(0, "--link expects a .c, .o, .obj, .a or .lib file")
 }
 
+fn link_library(string name) {
+	int i = 0
+	for text.byte(name, i) >= 0 {
+		let c = text.byte(name, i)
+		if !letter(c) && !digit(c) && !(i > 0 && (c == 45 || c == 46 || c == 43)) {
+			io.fail(0, "expected a library name, use --link for a path")
+		}
+		i += 1
+	}
+	if i == 0 || i > 255 { io.fail(0, "invalid library name") }
+	get_git_start("-l")
+	get_append(name)
+	get_git_end()
+}
+
+fn link_inputs() -> bool {
+	bool input = false
+	bool sections = false
+	bool retain = false
+	int i = 0
+	for i < io.load(1048686) {
+		let option = link_arg(i)
+		if option == "--link" {
+			let source = link_arg(i + 1)
+			link_input(source)
+			get_git_arg(source)
+			input = true
+		} else if option == "--link-dir" {
+			let path = link_arg(i + 1)
+			link_path(path)
+			get_git_start("-L")
+			get_append(path)
+			// Do not let a final backslash escape the closing Windows quote.
+			if io.load(1048645) == 0 && text.byte(path, byte_length(path) - 1) == 92 { get_byte(46) }
+			get_git_end()
+		} else if option == "--link-lib" {
+			link_library(link_arg(i + 1))
+			input = true
+		} else if option == "--link-option" {
+			if sections { io.fail(0, "duplicate section option") }
+			let value = link_arg(i + 1)
+			if value == "gc-sections" { get_git_arg("-Wl,--gc-sections") }
+			else if value == "no-gc-sections" {
+				get_git_arg("-Wl,--no-gc-sections")
+				retain = true
+			}
+			else { io.fail(0, "expected gc-sections or no-gc-sections") }
+			sections = true
+		} else { io.fail(0, "expected --link, --link-dir, --link-lib or --link-option") }
+		i += 2
+	}
+	if !input { io.fail(0, "expected a link input or library") }
+	retain
+}
+
 fn link_driver(string output) -> int {
 	get_begin("zig")
 	get_git_arg("cc")
@@ -41,18 +96,14 @@ fn link_driver(string output) -> int {
 	if io.load(1048610) == 0 && linked_runtime() && io.load(1875300) != 0 {
 		get_git_arg("-lapi-ms-win-core-synch-l1-2-0")
 	}
-	get_git_arg("-s")
 	get_git_start(output)
 	get_append(".link/module.o")
 	get_git_end()
-	int i = 0
-	for i < io.load(1048686) {
-		if link_arg(i) != "--link" { io.fail(0, "expected --link FILE") }
-		let source = link_arg(i + 1)
-		link_input(source)
-		get_git_arg(source)
-		i += 2
-	}
+	let retain = link_inputs()
+	// Zig's stripped Windows builds discard unreferenced COMDAT sections
+	// even with --no-gc-sections. Keep these sections without source debug info.
+	if retain && io.load(1048610) == 0 { get_git_arg("-g0") }
+	else { get_git_arg("-s") }
 	get_git_arg("-o")
 	get_git_start(output)
 	get_append(".link/program.exe")
@@ -95,6 +146,7 @@ fn link_object(int size) {
 		moved = get_call(14)
 	}
 	if !moved || io.load(1048645) != 0 { get_path(17, output, ".link/program.exe") }
+	if io.load(1048610) == 0 { get_path(17, output, ".link/program.pdb") }
 	get_path(17, output, ".link/module.o")
 	if !get_path(18, output, ".link") { io.fail(0, "cannot clean link directory") }
 	if !written { io.fail(0, "cannot stage link object") }

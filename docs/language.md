@@ -191,6 +191,24 @@ parmanu build examples/ffi/multiple.pr -o multiple --target linux-x64 --link ent
 
 For Linux ARM64 use `aarch64-linux-musl` with `linux-arm64`. For Windows use `x86_64-windows-gnu` with `windows-x64` and an executable name ending in `.exe`. A filename extension alone does not guarantee ABI compatibility.
 
+### Configuring the linker
+
+Use `--link-dir` to add a search directory and `--link-lib` to request a library by name. For example, after building `entry.o` and `libmeasure.a` above, run the following from the same directory.
+
+```sh
+parmanu build examples/ffi/multiple.pr -o measured --target linux-x64 --link entry.o --link-dir . --link-lib measure --link-option gc-sections
+./measured
+```
+
+The driver passes `-L.` and `-lmeasure` to Zig. Supply a bare name without a path, prefix or extension. Library search follows the target toolchain’s rules. Use an explicit `--link` archive path to select a particular file. A named library can be the only link input.
+
+| Option | Meaning |
+| --- | --- |
+| `--link-option gc-sections` | Ask the linker to discard unreferenced sections. |
+| `--link-option no-gc-sections` | Ask the linker to retain unreferenced sections. |
+
+These options affect the binary at link time. They do not enable runtime garbage collection. Specify at most one section policy or leave it out for the linker default. The driver rejects raw flags and response files. Use the standalone object targets and your own linker for other settings.
+
 Use a fresh output path in a trusted writable directory. The compiler reserves `OUTPUT.link` for temporary files. Linux requires hard-link support on that filesystem. Paths must fit in 1500 UTF-8 bytes and cannot start with `-` or `@` or contain control characters or double quotes.
 
 ### Calling C from Parmanu main

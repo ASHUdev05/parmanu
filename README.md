@@ -4,7 +4,7 @@
 
 [Documentation](https://parmanu-lang.github.io/docs/) · [Prerelease quickstart](https://parmanu-lang.github.io/docs/#/v0.1.0-dev/quickstart) · [Feature support](https://parmanu-lang.github.io/docs/#/main/status)
 
-Parmanu is an experimental, self-hosted programming language for Windows x64, Linux x64 and Linux ARM64. Files use `.pr`. The native compiler writes PE or ELF executables directly. It does not invoke Rust, a C compiler, an assembler, or a linker during normal builds. The optional [C linking mode](docs/language.md#linking-a-c-program) uses Zig to build a program with a Parmanu or C entry point.
+Parmanu is an experimental, self-hosted programming language for Windows x64, Linux x64 and Linux ARM64. Files use `.pr`. The native compiler writes PE or ELF executables directly. It does not invoke Rust, a C compiler, an assembler, or a linker during normal builds. The optional [C linking mode](docs/language.md#linking-a-c-program) uses Zig to combine C sources, objects and static libraries with a Parmanu or C entry point.
 
 ```parmanu
 package main

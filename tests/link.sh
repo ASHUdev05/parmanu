@@ -23,19 +23,66 @@ reject() {
 
 cp tests/ffi/arrays.c "$src"
 case $("$@" version) in
-	*windows-x64*) triple=x86_64-windows-gnu ;;
-	*linux-x64*) triple=x86_64-linux-musl ;;
-	*linux-arm64*) triple=aarch64-linux-musl ;;
+	*windows-x64*) triple=x86_64-windows-gnu; host=windows-x64 ;;
+	*linux-x64*) triple=x86_64-linux-musl; host=linux-x64 ;;
+	*linux-arm64*) triple=aarch64-linux-musl; host=linux-arm64 ;;
 	*) exit 1 ;;
 esac
 zig cc -target "$triple" -Wall -Wextra -Werror -c tests/ffi/entry.c -o "$work/entry.o"
 zig cc -target "$triple" -Wall -Wextra -Werror -c "$src" -o "$work/arrays.o"
 zig ar rcs "$work/libmeasure.a" "$work/arrays.o"
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link-lib ../measure
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link-dir "$work"
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link-option -o
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link-option gc-sections --link-option no-gc-sections
+reject "$@" build examples/ffi/multiple.pr -o "$out" --link-dir "$work" --link-lib missing_measure
+test ! -e "$out"
+for policy in gc-sections no-gc-sections; do
+	"$@" build examples/ffi/multiple.pr -o "$out" --link "$work/entry.o" --link-dir "$work" --link-lib measure --link-option "$policy"
+	if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+	test "$(printf '%s' "$actual" | tr -d '\r')" = 42
+	rm "$out"
+done
+if [ "$host" = windows-x64 ]; then
+	# This immediate is PCASEGCA in the x64 object. Test the actual section
+	# policy and staging cleanup, even if the driver accepts both flags.
+	printf 'unsigned long long probe(void) { return 0x4143474553414350ULL; }\n' >"$src"
+	zig cc -target "$triple" -ffunction-sections -c "$src" -o "$work/arrays.o"
+	grep -aq PCASEGCA "$work/arrays.o"
+	for policy in gc-sections no-gc-sections; do
+		"$@" build examples/ffi/entry.pr -o "$out" --link "$work/entry.o" --link "$work/arrays.o" --link-option "$policy"
+		if [ "$policy" = no-gc-sections ]; then
+			grep -aq PCASEGCA "$out"
+		elif grep -aq PCASEGCA "$out"; then
+			exit 1
+		fi
+		test ! -e "$out.link"
+		rm "$out"
+	done
+	cp tests/ffi/arrays.c "$src"
+fi
 reject "$@" build examples/ffi/multiple.pr -o "$out" --link "$work/entry.o" --link "$work/log"
 grep -q 'expects a .c' "$work/log"
 reject "$@" build examples/ffi/multiple.pr -o "$out" --link "$work/libmeasure.a"
 test ! -e "$out"
 "$@" build examples/ffi/multiple.pr -o "$out" --link "$work/entry.o" --link "$work/libmeasure.a"
+if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
+test "$(printf '%s' "$actual" | tr -d '\r')" = 42
+rm "$out"
+# Exercise the last argument slot with a target and a named archive only.
+zig ar rcs "$work/libmeasure.a" "$work/entry.o"
+check_limit() {
+	set -- "$@" build examples/ffi/multiple.pr -o "$out" --target "$host"
+	n=0
+	while [ "$n" -lt 11 ]; do
+		set -- "$@" --link-dir "$work"
+		n=$((n + 1))
+	done
+	reject "$@" --link-lib measure --link-option gc-sections
+	test ! -e "$out"
+	"$@" --link-lib measure
+}
+check_limit "$@"
 if [ "$#" -eq 2 ]; then actual=$("$1" "$out"); else actual=$("$out"); fi
 test "$(printf '%s' "$actual" | tr -d '\r')" = 42
 rm "$out"
